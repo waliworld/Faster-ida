@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.3
+
 Saved logs include CPU map scale queue, work and completion times for each active feed. A failed status or probe file write is retried.
 
 ## 1.16.2

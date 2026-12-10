@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.3
+
 On the Logs page, a failed QR update cleans up its unused file and can retry the same hotspot address.
 
 ## 1.7.2

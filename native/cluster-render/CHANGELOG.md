@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.6
+
 Saved logs include per-target host flush duration and refusal counts. Map submission skips long gaps in the frame clock in constant time.
 
 ## 1.9.5
