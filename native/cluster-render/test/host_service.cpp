@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
 #include <string>
 
@@ -37,6 +38,8 @@ int main(int argc, char **argv)
     FakeGpu gpu;
     FakePort port;
     ServiceConfig sc;
+    const char *trim = std::getenv("CR_TEST_TRIM_EXACT_VIDEO_ROWS");
+    sc.trim_exact_video_rows = trim && std::string(trim) == "1";
     TargetSpec m, p, h;
     m.name = "map"; m.slot = 0x100; m.scene_id = 0x010004f0; m.width = 1088; m.height = 480; m.linger_ms = 1500;
     m.take_over_stock = true;
@@ -49,6 +52,8 @@ int main(int argc, char **argv)
         sc.scene_files.owner = getuid();
     }
     sc.socket_path = argv[1];
+    if (const char *status = std::getenv("CR_TEST_STATUS_PATH"))
+        sc.status_path = status;
     sc.backend = "host";
     Service svc(&gpu, &port, sc);
     port.m = &svc.slots();

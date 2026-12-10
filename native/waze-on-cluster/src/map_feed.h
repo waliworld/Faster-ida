@@ -287,7 +287,7 @@ public:
     /* The renderer's own status text (targets, layers, the upload cap),
      * asked for again once the last request is answered. */
     void request_report();
-    const std::string &report() const { return report_; }
+    std::string report() const { return worker_.timing_report() + report_; }
     /* Another app's layer on the cluster asks for the other videos' upload
      * bandwidth (cluster-render PROTOCOL.md "Bandwidth for a layer"): the renderer
      * writes this feed's layer at most this many times a second, and a

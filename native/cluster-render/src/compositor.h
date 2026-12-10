@@ -175,6 +175,7 @@
 
 #include "asset.h"
 #include "canvas.h"
+#include "duration_stats.h"
 #include "governor.h"
 #include "graph.h"
 #include "layer.h"
@@ -493,7 +494,7 @@ public:
     /* The layer if it exists and belongs to owner. */
     Layer *layer(uint64_t owner, uint32_t id);
     /* After a change of layer->params: placed and arranged again. */
-    void changed(Layer *l);
+    void changed(Layer *l, bool position_only = false);
     void remove(uint64_t owner, uint32_t id);
     void remove_owner(uint64_t owner);
     /* owner has anything on target: a layer (also one a host of target
@@ -567,6 +568,7 @@ public:
      * (INFERRED: the RAMSES client sends the flush's scene actions through
      * vsomeip, which blocks once its queue to the display backs up). */
     void set_slow_flush_ms(int ms) { slow_flush_us_ = (int64_t)ms * 1000; }
+    void set_trim_exact_video_rows(bool on) { trim_exact_video_rows_ = on; }
     /* A scene content's edits flush at most once in this long (the
      * service's tick, 1000 / fps; 0: as they come); lines coming faster
      * wait for the next. */
@@ -600,6 +602,11 @@ public:
     std::vector<const Layer *> layers() const;
     /* The sum of the target's layers' write_stats(). */
     WriteStats write_stats(int target) const;
+    std::string flush_report() const;  /* per target, since renderer start */
+    int64_t render_flush_us() const { return render_flush_us_; }
+    unsigned render_flushes() const { return render_flushes_; }
+    uint64_t arrangement_passes() const { return arrangement_passes_; }
+    uint64_t position_updates() const { return position_updates_; }
     std::vector<const Asset *> assets() const;
     uint64_t owner_of(uint32_t id) const;
 
@@ -707,6 +714,8 @@ private:
         bool held_back = false;   /* the last render held a layer's write for the budget */
         uint64_t tag = 0;
         bool flush_failing = false;
+        crk::DurationStats flush_time;
+        uint64_t flush_refused = 0;
         /* The fade (above): where it is, what the layers were last
          * given and when, and while fading out, the layers drawn when the
          * target was last wanted. */
@@ -943,9 +952,13 @@ private:
     crk::UploadPacer pacer_;
     crk::UploadPacer share_;
     int64_t slow_flush_us_ = 150000;
+    int64_t render_flush_us_ = 0;
+    unsigned render_flushes_ = 0;
+    uint64_t arrangement_passes_ = 0, position_updates_ = 0;
     int64_t file_tick_ms_ = 0;
     int fade_ms_ = 0;
     bool instancing_ = true;
+    bool trim_exact_video_rows_ = false;
     /* Bytes written this second, flushed or not: the link counts as
      * carrying load (for the governor's evidence and healthy time) from
      * kLoadBytes a second. */

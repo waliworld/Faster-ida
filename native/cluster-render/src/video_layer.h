@@ -77,6 +77,7 @@ struct VideoParams {
     /* Its target on screen again (on_screen_again): a frame that came before
      * waits up to this long for a newer one before it is written (0: none). */
     int fresh_ms = 0;
+    bool trim_exact_rows = false;    /* leave identical edge rows unwritten on a partial exact update */
 };
 
 /* A host's edge (PROTOCOL.md "host"): the picture's rows kEdgeInset in

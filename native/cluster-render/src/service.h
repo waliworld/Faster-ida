@@ -38,6 +38,7 @@ struct ServiceConfig {
     std::vector<TargetSpec> targets;
     GovernorConfig budget;   /* ceiling 5500, floor 2000, step 500 KB/s */
     int upload_burst_ms = 250;
+    bool trim_exact_video_rows = false;
     int slow_flush_ms = 150;
     int fps = 30;                /* the loop's tick while a target is up */
     int fade_ms = 250;           /* a target's layers fade in when it is shown, and out before it is released */
@@ -104,15 +105,19 @@ private:
     std::unique_ptr<Compositor> comp_;
     std::unique_ptr<Server> server_;
     int64_t status_ms_ = 0;
+    int64_t timing_sample_ms_ = -1;
+    uint64_t timing_generation_ = 0;
+    std::string timing_snapshot_;
+    crk::DurationStats client_time_, arrange_time_, slot_time_, stage_time_, flush_time_;
     std::string status_key_;   /* stable state key of the status file as last written */
     struct StatusStamp {
         bool valid = false;
-        uint64_t comp = 0, slots = 0, port = 0, server = 0, gov = 0, memory = 0;
+        uint64_t comp = 0, slots = 0, port = 0, server = 0, gov = 0, memory = 0, timing = 0;
         bool console_live = true;
         bool operator==(const StatusStamp &o) const
         {
             return valid == o.valid && comp == o.comp && slots == o.slots && port == o.port && server == o.server &&
-                   gov == o.gov && memory == o.memory && console_live == o.console_live;
+                   gov == o.gov && memory == o.memory && timing == o.timing && console_live == o.console_live;
         }
     };
     StatusStamp status_stamp_;

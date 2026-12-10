@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Saved logs time socket handling, arrangement, staging and flush separately. Position-only effect updates reuse the existing arrangement when no scene or layer host can change it.
+
+## 1.9.6
+
+Saved logs include per-target host flush duration and refusal counts. Map submission skips long gaps in the frame clock in constant time.
+
+## 1.9.5
+
+With `trim_exact_video_rows` enabled, partial exact video updates leave identical rows at the edges of their changed tiles in place, saving upload bandwidth for small changes. The setting is off by default.
+
 ## 0.9.4
 
 On iDrive 7, the cluster map no longer stays black after a head-unit restart: when BMW's navigation map fails to load into the map area, which makes the cluster hide that area, the map is mapped again and shows.

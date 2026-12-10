@@ -76,9 +76,13 @@ public:
     {
         if (fps_ == 0)
             return;
-        do
-            n_++;
-        while (deadline(n_) <= now_ms);
+        ++n_;
+        if (deadline(n_) <= now_ms) {
+            /* floor(n * 1000 / fps) must be at least elapsed + 1. Split
+             * the product into whole seconds and the millisecond tail. */
+            const uint64_t next_ms = uint64_t(now_ms - start_ms_) + 1;
+            n_ = (next_ms / 1000) * fps_ + ((next_ms % 1000) * fps_ + 999) / 1000;
+        }
     }
 
 private:

@@ -9,6 +9,7 @@
 #endif
 
 #include <algorithm>
+#include <chrono>
 
 #include "log.h"
 
@@ -28,6 +29,7 @@ Service::Service(Gpu *gpu, Port *port, const ServiceConfig &cfg) : cfg_(cfg), sl
         budget.start_bps = memory_->start_kb() * 1024;
     comp_.reset(new Compositor(gpu, &slots_, budget, cfg_.upload_burst_ms));
     comp_->set_slow_flush_ms(cfg_.slow_flush_ms);
+    comp_->set_trim_exact_video_rows(cfg_.trim_exact_video_rows);
     comp_->set_file_tick_ms(1000 / std::max(1, cfg_.fps));
     comp_->set_fade_ms(cfg_.fade_ms);
     comp_->set_instancing(cfg_.instancing);
@@ -115,13 +117,37 @@ int Service::timeout_ms(int64_t now_ms) const
 
 void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t now_ms)
 {
+    const bool timing = !cfg_.status_path.empty();
+    auto sample_us = [timing]() -> int64_t {
+        if (!timing)
+            return 0;
+        return std::chrono::duration_cast<std::chrono::microseconds>(
+                   std::chrono::steady_clock::now().time_since_epoch()).count();
+    };
+    const int64_t start = sample_us();
     server_->handle(fds, first, now_ms);
+    const int64_t read = sample_us();
     comp_->arrange(now_ms);
+    const int64_t arranged = sample_us();
     slots_.follow(now_ms);
     slots_.tick(now_ms);
     server_->tick(now_ms);
+    const int64_t slotted = sample_us();
     comp_->render(now_ms);
+    const int64_t rendered = sample_us();
     server_->report(now_ms);
+    const int64_t reported = sample_us();
+    /* Keep work-bearing passes and unexpectedly slow passes. Idle polls
+     * must not keep rewriting the status snapshot. */
+    if (timing && (comp_->render_flushes() || reported - start > 16667 ||
+                   std::any_of(fds.begin() + first, fds.end(), [](const pollfd &fd) { return fd.revents != 0; }))) {
+        const int64_t flush = comp_->render_flush_us();
+        client_time_.add((read - start) + (reported - rendered));
+        arrange_time_.add(arranged - read);
+        slot_time_.add(slotted - arranged);
+        stage_time_.add(std::max<int64_t>(0, rendered - slotted - flush));
+        flush_time_.add(flush);
+    }
     if (second_ms_ < 0)
         second_ms_ = now_ms;
     else if (now_ms - second_ms_ >= 1000)
@@ -138,6 +164,24 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
 void Service::write_status(int64_t now_ms)
 {
     status_ms_ = now_ms;
+    if (timing_sample_ms_ < 0 || now_ms - timing_sample_ms_ >= 5000) {
+        timing_sample_ms_ = now_ms;
+        std::string snapshot = comp_->flush_report();
+        if (client_time_.us.n) {
+            snapshot += "host loop passes (since start)\n";
+            snapshot += "  socket handling: " + client_time_.text() + "\n";
+            snapshot += "  arrangement: " + arrange_time_.text() +
+                        ", rebuilt " + std::to_string(comp_->arrangement_passes()) +
+                        ", position-only updates " + std::to_string(comp_->position_updates()) + "\n";
+            snapshot += "  slot and control: " + slot_time_.text() + "\n";
+            snapshot += "  render staging: " + stage_time_.text() + "\n";
+            snapshot += "  flush total per pass: " + flush_time_.text() + "\n";
+        }
+        if (snapshot != timing_snapshot_) {
+            timing_snapshot_ = snapshot;
+            ++timing_generation_;
+        }
+    }
     StatusStamp stamp;
     stamp.valid = true;
     stamp.comp = comp_->status_generation();
@@ -146,15 +190,16 @@ void Service::write_status(int64_t now_ms)
     stamp.server = server_->status_generation();
     stamp.gov = comp_->governor().generation();
     stamp.memory = memory_->generation();
+    stamp.timing = timing_generation_;
     stamp.console_live = slots_.console_live(now_ms);
     if (stamp == status_stamp_)
         return;
-    const std::string key = server_->status_key(now_ms);
+    const std::string key = server_->status_key(now_ms) + timing_snapshot_;
     if (key == status_key_) {
         status_stamp_ = stamp;
         return;
     }
-    const std::string text = server_->status_text(now_ms);
+    const std::string text = server_->status_text(now_ms) + timing_snapshot_;
     const std::string tmp = cfg_.status_path + ".tmp";
     int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0)

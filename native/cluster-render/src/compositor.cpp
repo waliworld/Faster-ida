@@ -558,7 +558,9 @@ uint32_t Compositor::add_video(uint64_t owner, int target, const LayerParams &lp
     if (!id)
         return 0;
     Entry &e = layers_[id];
-    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, block_fx_, vp, now_ms));
+    VideoParams settings = vp;
+    settings.trim_exact_rows = trim_exact_video_rows_;
+    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, block_fx_, settings, now_ms));
     e.layer->params = lp;
     e.owner = owner;
     e.pixel_bytes = bytes;
@@ -2006,12 +2008,21 @@ uint64_t Compositor::owner_of(uint32_t id) const
     return e ? e->owner : 0;
 }
 
-void Compositor::changed(Layer *l)
+void Compositor::changed(Layer *l, bool position_only)
 {
-    mark_arrangement_dirty();
     Target &t = targets_[l->target()];
     CanvasEntry *in = nullptr;
-    if (find(l->id(), &in) && in) {
+    const bool on_canvas = find(l->id(), &in) && in;
+    /* Ordinary effect moves keep their stack keys and visibility. Hosts
+     * can choose a different anchor based on overlap, so keep their full
+     * arrangement path. The touched layer still updates video coverage. */
+    if (position_only && !on_canvas && layer_hosts_.empty() && scenes_.empty()) {
+        ++status_gen_;
+        ++position_updates_;
+    } else {
+        mark_arrangement_dirty();
+    }
+    if (on_canvas) {
         l->place();
         in->canvas->touch();
         if (t.graph)
@@ -2281,6 +2292,7 @@ void Compositor::arrange(int64_t now_ms)
             break;
         }
     arrangement_dirty_ = false;
+    ++arrangement_passes_;
     status_gen_++;
     items_.resize(targets_.size());
     for (size_t ti = 0; ti < targets_.size(); ti++) {
@@ -2555,6 +2567,8 @@ void Compositor::fade(int ti, Target &t, int64_t now_ms)
 
 void Compositor::render(int64_t now_ms)
 {
+    render_flush_us_ = 0;
+    render_flushes_ = 0;
     now_ms_ = now_ms;
     /* The HUD's share of the budget, while a target that writes from it is
      * asked for and has a layer: up to kSharePct of each refill, what it does
@@ -2865,6 +2879,10 @@ bool Compositor::flush(int ti, Target &t, int64_t now_ms)
             load(made, now_ms);
     }
     const int64_t took = clock_us_() - t0;
+    render_flush_us_ += took;
+    ++render_flushes_;
+    t.flush_time.add(took);
+    t.flush_refused += !ok;
     if (!ok)
         evidence(spec, Evidence::FlushFailure, now_ms, spec.name);
     else if (took >= slow_flush_us_)
@@ -3557,6 +3575,18 @@ std::vector<const Layer *> Compositor::layers() const
     return out;
 }
 
+std::string Compositor::flush_report() const
+{
+    std::string report;
+    for (size_t i = 0; i < targets_.size(); ++i) {
+        const Target &t = targets_[i];
+        if (t.flush_time.us.n)
+            report += "host flush " + slots_->targets()[i].name + ": " + t.flush_time.text() +
+                      ", refused " + std::to_string(t.flush_refused) + "\n";
+    }
+    return report;
+}
+
 WriteStats Compositor::write_stats(int target) const
 {
     WriteStats sum;
@@ -3820,6 +3850,7 @@ Compositor::VideoPlan Compositor::compose_plan(int ti, const std::vector<VideoSp
     vp.level_bits = 0;
     vp.dirty_threshold = UINT32_MAX;
     vp.dirty_settle_ms = 0;
+    vp.trim_exact_rows = trim_exact_video_rows_;
     vp.fps = 0;
     vp.pan_blocks = true;
     vp.always_packed = true;   /* only if every video it draws is */

@@ -1121,8 +1121,11 @@ bool Server::apply(Layer *l, const cr::Json &j, std::string *err)
         m->mesh = mp;
     if (fx && look != fx->look())
         fx->set_look(look);
+    const size_t position_fields = j.count("x") + j.count("y");
+    const bool position_only = fx && position_fields && j.size() == position_fields + 2 &&
+                               j.count("op") && j.count("ref");
     l->params = p;
-    comp_->changed(l);
+    comp_->changed(l, position_only);
     return true;
 }
 

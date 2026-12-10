@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.7.3
+
+On the Logs page, a failed QR update cleans up its unused file and can retry the same hotspot address.
+
+## 1.7.2
+
+This local bench catalog installs the Faster-ida renderer and map producer with the Maps on cluster app.
+
 ## 0.7.1
 
 While the turn card is on and the navigation guides with the map on the

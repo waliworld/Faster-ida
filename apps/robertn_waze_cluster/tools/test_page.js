@@ -850,6 +850,28 @@ async function main() {
         assert.strictEqual(fs.statSync(qr1).mode & 0o777, 0o644, 'the HMI reads it');
         console.log('ok   Logs opens the Logs page; the app stays shown; the page shows the address and its QR code');
 
+        const app = OnlineApp.instance;
+        const getBundle = rhmi.getResourceBundle;
+        let failedQr;
+        rhmi.getResourceBundle = () => ({
+            ...getBundle(),
+            createResourceHandles([file]) {
+                failedQr = file;
+                return getBundle().createResourceHandles([file]).then(() => {
+                    throw new Error('rejected QR handle');
+                });
+            }
+        });
+        await app._showQr(lserver.url + '?retry');
+        rhmi.getResourceBundle = getBundle;
+        assert(failedQr && !fs.existsSync(failedQr) && !rhmi.handles.has(failedQr), 'pending QR retired on failure');
+        assert(fs.existsSync(qr1) && rhmi.handles.has(qr1), 'last successful QR remains available');
+        await app._showQr(lserver.url + '?retry');
+        assert(byName.wocLogsQr.text !== qr1 && !fs.existsSync(qr1), 'the same URL can retry');
+        await app._showQr(lserver.url);
+        const qrBeforeSave = byName.wocLogsQr.text;
+        console.log('ok   rejected QR resource is retired and the same address can retry');
+
         byName.wocLogsSave.emit('action');
         ['wocCaptureStatus', 'wocLogsStatus', 'wocLogsUrl'].forEach((n) => assert(/^[A-Z][a-z ]+: [A-Z0-9h]/.test(byName[n].text), byName[n].text));
         await until('saved', () => byName.wocLogsStatus.text === 'Saved logs: 1' &&
@@ -860,8 +882,8 @@ async function main() {
 
         lserver.url = 'http://172.16.222.97:8475/fedcba9876543210fedcba9876543210/';
         lserver.announce();
-        await until('a new QR code', () => byName.wocLogsUrl.text === `Address: ${lserver.url}` && byName.wocLogsQr.text !== qr1);
-        await until('the old one gone', () => !fs.existsSync(qr1) && !rhmi.handles.has(qr1));
+        await until('a new QR code', () => byName.wocLogsUrl.text === `Address: ${lserver.url}` && byName.wocLogsQr.text !== qrBeforeSave);
+        await until('the old one gone', () => !fs.existsSync(qrBeforeSave) && !rhmi.handles.has(qrBeforeSave));
         lserver.url = null;
         lserver.announce();
         await until('no address', () => byName.wocLogsUrl.text === 'Address: Wi-Fi hotspot off');

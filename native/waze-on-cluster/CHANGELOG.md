@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+Vertical-only resizing avoids intermediate row copies while preserving the box-filter output. The CPU filter supports exact 2x on both axes for callers that need it.
+
+## 1.16.3
+
+Saved logs include CPU map scale queue, work and completion times for each active feed. A failed status or probe file write is retried.
+
+## 1.16.2
+
+The CPU map scaler uses a faster, pixel-identical filter when the output is exactly half the source's width and height.
+
 ## 0.16.1
 
 Reading CarPlay's guidance for the turn card cannot crash CarPlay. On a

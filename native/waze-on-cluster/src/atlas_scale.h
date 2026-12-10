@@ -11,9 +11,8 @@
  * pixel), separable, in integer arithmetic: each plane is scaled on its
  * own, so U, V and Y never mix. Weights are computed once per size. Values
  * are rounded to the given level bits afterwards (yuv_atlas.h
- * round_levels), as the decoder thread rounds the full frame. Only
- * downscaling: an output larger than the source in either direction is
- * refused. */
+ * round_levels), as the decoder thread rounds the full frame. Supports
+ * downscaling and exact doubling on both axes. */
 #ifndef WOC_ATLAS_SCALE_H
 #define WOC_ATLAS_SCALE_H
 
@@ -27,18 +26,19 @@
 #include <thread>
 #include <vector>
 
+#include "duration_stats.h"
+
 namespace woc {
 
 class AtlasScaler {
 public:
-    /* Source w x h and destination dw x dh frames (all even, dw <= w,
-     * dh <= h); false if not. With crop_w: only the crop_w x crop_h part at
-     * crop_x, crop_y of the source (all even, inside it) is scaled, dw <=
-     * crop_w and dh <= crop_h (a part shown elsewhere: MapFeed's host). */
+    /* Source w x h and destination dw x dh frames, all even. With crop_w,
+     * scale only the even crop at crop_x, crop_y within the source. The
+     * output fits within the input or is exactly twice its size on both axes. */
     bool configure(uint32_t w, uint32_t h, uint32_t dw, uint32_t dh, unsigned level_bits, uint32_t crop_x = 0,
                    uint32_t crop_y = 0, uint32_t crop_w = 0, uint32_t crop_h = 0);
     bool configured() const { return dw_ != 0; }
-    size_t dst_bytes() const { return (size_t)dw_ * (dh_ + dh_ / 2); }
+    size_t dst_bytes() const { return (size_t)dw_ * ((size_t)dh_ + dh_ / 2); }
 
     /* src: a w x atlas_height(h) atlas; *dst is resized to dst_bytes(). */
     void scale(const uint8_t *src, std::vector<uint8_t> *dst);
@@ -140,6 +140,8 @@ public:
     bool take(std::vector<uint8_t> *out, uint64_t *id, const ScaleShape &shape, std::vector<uint8_t> *in = nullptr);
     /* Frames scaled since start. */
     uint64_t frames() const { return frames_.load(); }
+    /* Completed work observed by take(), reported on the offering thread. */
+    std::string timing_report() const;
 
 private:
     enum Stage { kIdle, kQueued, kDone };
@@ -157,7 +159,11 @@ private:
     /* The offering thread's while idle; the worker's while queued. */
     std::vector<uint8_t> in_, out_;
     uint64_t id_ = 0;
-    ScaleShape shape_, made_;
+    ScaleShape shape_, made_, last_taken_;
+    /* Handed over along with each frame by stage_'s release/acquire. */
+    int64_t queued_us_ = 0, began_us_ = 0, done_us_ = 0;
+    crk::DurationStats queue_, scale_, consume_;
+    uint64_t unusable_ = 0;
     AtlasScaler scaler_;
     std::thread thread_;
 };

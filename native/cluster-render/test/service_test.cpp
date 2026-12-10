@@ -4752,6 +4752,50 @@ static void fresh_frames()
     }
 }
 
+/* A public effect-layer replay for an ordinary move, a z-order edit and
+ * then a move with hosting enabled. The fake graph records what was flushed. */
+static void effect_position_updates()
+{
+    Rig r;
+    Raw theme(r.path);
+    theme.send(R"({"op":"hello","app":"effect-move","proto":1})");
+    theme.send(R"({"op":"layer","ref":1,"kind":"effect","target":"panel","x":20,"y":20,"w":240,"h":180,"z":0,"fs":"void main(){gl_FragColor=vec4(1.0);}"})");
+    theme.send(R"({"op":"layer","ref":2,"kind":"effect","target":"panel","x":40,"y":40,"w":240,"h":180,"z":1,"fs":"void main(){gl_FragColor=vec4(0.5);}"})");
+    r.pump(800);
+
+    const FakeGraph *g = r.gpu.graph("panel");
+    const std::vector<int> before = g ? g->visible() : std::vector<int>();
+    if (before.size() != 2) {
+        ok("effect move fixture: both effects shown", false);
+        return;
+    }
+    auto &comp = r.svc->compositor();
+    const uint64_t rebuilt = comp.arrangement_passes(), moved = comp.position_updates();
+    theme.send(R"({"op":"set","ref":1,"x":70,"y":65})");
+    r.pump(50);
+    const Rect &r1 = g->shown.quads.at(before[0]).r;
+    ok("effect move: changed bounds are flushed with the same order, without rearranging",
+       comp.arrangement_passes() == rebuilt && comp.position_updates() == moved + 1 &&
+       g->visible() == before && r1.x == 70 && r1.y == 65 && r1.w == 240 && r1.h == 180);
+
+    theme.send(R"({"op":"set","ref":1,"x":80,"z":3})");
+    r.pump(50);
+    auto expected = before;
+    std::reverse(expected.begin(), expected.end());
+    ok("effect move with z: full rearrangement changes the order",
+       comp.arrangement_passes() > rebuilt && g->visible() == expected);
+
+    theme.send(R"({"op":"host","target":"map","into":"panel","x":90,"y":65,"w":150,"h":120,"src_x":0,"src_y":0,"src_w":150,"src_h":120})");
+    r.pump(200);
+    const uint64_t hosted = comp.arrangement_passes();
+    theme.send(R"({"op":"set","ref":1,"x":600})");
+    r.pump(50);
+    ok("effect move with a map host: the overlap can change hosting, so rearrange",
+       has(r.svc->server().status_text(r.now), "effect-move hosts map from its layers") &&
+       comp.arrangement_passes() > hosted && comp.position_updates() == moved + 1 &&
+       g->shown.quads.at(before[0]).r.x == 600);
+}
+
 /* Static shown targets idle at 250 ms; active work (time_fps, fade, video
  * frame clock) tightens timeout_ms; status.txt is written on state change and
  * skipped while only ages or periodic counts tick. */
@@ -4789,10 +4833,15 @@ static void idle_cadence_and_status_file()
     ok("static shown target: does not spin at 30 Hz",
        ev.layer[fx] == "shown" && r.svc->timeout_ms(r.now) == 250);
 
-    /* Advance past 1 s so status.txt is written once, then record inode/mtime. */
-    r.pump(1100);
+    /* Let the first active snapshot settle, then record inode/mtime. */
+    r.pump(6100);
     struct stat st0, st1;
     const bool written0 = stat(status_path.c_str(), &st0) == 0;
+    std::ifstream status_input(status_path);
+    const std::string snapshot((std::istreambuf_iterator<char>(status_input)), {});
+    ok("status.txt: host loop timings distinguish receiving, arrangement, staging and flush",
+       has(snapshot, "socket handling: ") && has(snapshot, "arrangement: ") &&
+       has(snapshot, "render staging: ") && has(snapshot, "flush total per pass: "));
     for (int i = 0; i < 6; i++) {
         periodic_lines++;
         r.port.refresh_slots();
@@ -5368,6 +5417,7 @@ int main()
     text_helper();
     text_held();
     over_band();
+    effect_position_updates();
     idle_cadence_and_status_file();
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);
     return failures ? 1 : 0;

@@ -126,6 +126,12 @@ bool crs::service_config(const cld::Config &cfg, int generation, ServiceConfig *
     sc.loss_guard.ignition_ms = guard_ignition;
     sc.slow_flush_ms = (int)cfg.num("slow_flush_ms");
     sc.upload_burst_ms = (int)cfg.num("upload_burst_ms");
+    const long trim_exact_video_rows = cfg.num("trim_exact_video_rows");
+    if (trim_exact_video_rows != 0 && trim_exact_video_rows != 1) {
+        *err = "trim_exact_video_rows (0, 1) out of range";
+        return false;
+    }
+    sc.trim_exact_video_rows = trim_exact_video_rows == 1;
     sc.fps = (int)cfg.num("fps");
     sc.fade_ms = (int)cfg.num("fade_ms");
     sc.instancing = instancing == 1;
