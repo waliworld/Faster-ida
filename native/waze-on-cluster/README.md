@@ -455,6 +455,28 @@ sources are left out.
   The Logs page serves them to a phone on the car's Wi-Fi hotspot, at the
   address it shows, while the page is open and for 15 minutes after a save.
 
+### CarPlay full cluster page bench test
+
+Waze on Cluster normally requests the map-only view on CarPlay builds that
+support that request. Set `WOC_CARPLAY_FULL_CLUSTER_PAGE=1` in the bench
+build's `patchd` environment and use CarPlay's **Patch** button in Maps on
+cluster to try the phone's full cluster page. The bench plan uses the
+existing map stream and its usual 1088×480 resolution, with the full-page
+safe area. On firmware that already requests the full page, both runs use
+the same presentation. To restore the default, unset the variable, restart
+the bench daemon and use **Patch** again.
+
+Start with the map in its own cluster slot and Maps on cluster's **Turn
+card** off so the app's overlay cannot cover the phone's UI. Confirm that
+Apple Maps can show its own maneuver card in the full-page view. Then
+compare Waze during an active route with its main CarPlay page in the
+background in both modes. Check for a banner or an icon when Waze reports
+an alert. If it appears in the map's own slot, repeat with iDrive 8.5
+hosting the map to check whether the style's crop keeps it visible.
+
+The log archive identifies the plan and its geometry. Use a bench or ask a
+passenger to observe the cluster to confirm what appears on the display.
+
 ### Processes
 
 Each Node process costs the head unit tens of MB of RAM, so the tool runs

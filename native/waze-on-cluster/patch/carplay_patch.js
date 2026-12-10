@@ -89,7 +89,7 @@
  *
  *   carplay_patch.js status  [--target <file>] [--kombi <dir>]
  *   carplay_patch.js probe   [<file>]
- *   carplay_patch.js plan    --panel high|mid [--sink <url> | --capture <fifo>] [--res WxH|stock] [--safe WxH+X+Y|full] --out <file> [--target <file>] [--kombi <dir>] [--unproven]
+ *   carplay_patch.js plan    --panel high|mid [--sink <url> | --capture <fifo>] [--res WxH|stock] [--safe WxH+X+Y|full] [--full-cluster-page] --out <file> [--target <file>] [--kombi <dir>] [--unproven]
  *   carplay_patch.js overlay --plan <file> [--target <file>]
  *   carplay_patch.js revert  [--target <file>] [--yes] [--drop-backup]
  *   carplay_patch.js verify  [--target <file>]
@@ -589,7 +589,7 @@ function restorePlan(target, cur, c) {
  * the edited image does not read as exactly the requested state, at the
  * same sites, changed only in the edit regions; null when it does) }. The
  * in-memory plan (plan) comes from here. */
-function edited(buf, c, orig, panel, sinkUrl, wantRes) {
+function edited(buf, c, orig, panel, sinkUrl, wantRes, fullPage) {
     var slotLen = locator.SINK_STOCK.length;
     var loc = c.loc, out = Buffer.from(buf), changed = [];
     function put(what, off, bytes) {
@@ -624,8 +624,10 @@ function edited(buf, c, orig, panel, sinkUrl, wantRes) {
         put(resText, o, wantRes ? resBuf.slice(i * 8, i * 8 + 8) : orig.slice(o, o + 8));
     });
 
-    /* The URL edits, in every mode, where the build has them. */
-    var writes = { mapurl: c.mapurl.state !== 'absent', showui: c.showui.state !== 'absent', res: wantRes };
+    /* Keep the existing initial display URL. On the bench, let ShowUI use
+     * the factory full-page presentation, as on builds without this edit. */
+    var showUiState = c.showui.state === 'absent' ? 'absent' : fullPage ? 'original' : 'patched';
+    var writes = { mapurl: c.mapurl.state !== 'absent', showui: showUiState === 'patched', res: wantRes };
     if (writes.mapurl) c.mapurl.sites.forEach(function (s) { put('map URL -> ' + MAP_URL, s[0], Buffer.from(s[1], 'hex')); });
     if (writes.showui) c.showui.sites.forEach(function (s) { put('ShowUI URL -> ' + SHOWUI_URL, s[0], Buffer.from(s[1], 'hex')); });
 
@@ -638,7 +640,7 @@ function edited(buf, c, orig, panel, sinkUrl, wantRes) {
         : cc.selfstart.state !== 'patched' ? 'self-start'
         : cc.res.state !== (wantRes ? 'patched' : 'original') ? 'resolution'
         : cc.mapurl.state !== (writes.mapurl ? 'patched' : 'absent') ? 'map URL'
-        : cc.showui.state !== (writes.showui ? 'patched' : 'absent') ? 'ShowUI URL'
+        : cc.showui.state !== showUiState ? 'ShowUI URL'
         : !onlyRegionsDiffer(buf, out, regions(c)) ? 'bytes outside the edit regions' : null;
     return { out: out, changed: changed, writes: writes, wrong: wrong };
 }
@@ -845,7 +847,7 @@ function overlay(buf, text) {
  * 'unreadable'), variant (the coding's KI_KOMBI_VARIANT, coding.js NUMBER;
  * null when unreadable), writes,
  * planSha256. */
-function cmdPlan(target, panel, capture, sink, res, safe, kombiDir, outFile) {
+function cmdPlan(target, panel, capture, sink, res, safe, kombiDir, outFile, fullPage) {
     var hu = headUnit.refused();
     if (hu) die('refusing: ' + hu);
     if (!outFile) die('plan needs --out <file>');
@@ -859,8 +861,8 @@ function cmdPlan(target, panel, capture, sink, res, safe, kombiDir, outFile) {
     var why = notPristine(c);
     if (why) die('in memory needs the pristine build on disk: ' + why);
     /* the default safe area for what the plan asks the phone for */
-    var wantRes = resFor(panel, res, safe, c.showui.state !== 'absent');
-    var e = edited(buf, c, buf, panel, sinkUrl, wantRes);
+    var wantRes = resFor(panel, res, safe, !fullPage && c.showui.state !== 'absent');
+    var e = edited(buf, c, buf, panel, sinkUrl, wantRes, fullPage);
     if (e.wrong) die('refusing: the edited image does not verify (' + e.wrong + ')');
     var p = planText(buf, e.out, c);
     if (p.err) die('refusing: ' + p.err);
@@ -917,6 +919,7 @@ function parseArgs(argv) {
         else if (t === '--force') a.force = true;
         else if (t === '--drop-backup') a.dropBackup = true;
         else if (t === '--unproven') a.unproven = true;
+        else if (t === '--full-cluster-page') a.fullPage = true;
         else if (t === '--target') a.target = argv[++i];
         else if (t === '--kombi') a.kombi = argv[++i];
         else if (t === '--coding') i++;
@@ -945,9 +948,9 @@ function main() {
     else if (cmd === 'probe') cmdProbe(a.target || a._[1] || '/usr/bin/carplay');
     else if (cmd === 'revert') cmdRevert(target, a.yes, a.force, a.dropBackup);
     else if (cmd === 'verify') cmdVerify(target);
-    else if (cmd === 'plan') cmdPlan(target, a.panel, a.capture, a.sink, a.res, a.safe, a.kombi, a.out);
+    else if (cmd === 'plan') cmdPlan(target, a.panel, a.capture, a.sink, a.res, a.safe, a.kombi, a.out, a.fullPage);
     else if (cmd === 'overlay') { cmdOverlay(target, a.plan); line('end', 'complete'); }
-    else { process.stderr.write('usage: carplay_patch.js status|probe|revert|verify|plan|overlay [--target <file>] [--kombi <dir>] [--panel high|mid] [--capture <fifo> | --sink <url>] [--res WxH|stock] [--safe WxH+X+Y|full] [--unproven] [--yes] [--force] [--drop-backup]\n'); process.exit(2); }
+    else { process.stderr.write('usage: carplay_patch.js status|probe|revert|verify|plan|overlay [--target <file>] [--kombi <dir>] [--panel high|mid] [--capture <fifo> | --sink <url>] [--res WxH|stock] [--safe WxH+X+Y|full] [--full-cluster-page] [--unproven] [--yes] [--force] [--drop-backup]\n'); process.exit(2); }
 }
 
 /* Whether target holds a change besides our edits, against its original

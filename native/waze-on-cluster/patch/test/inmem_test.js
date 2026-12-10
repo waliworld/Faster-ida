@@ -37,6 +37,39 @@ function plan(args) {
     return new Promise((res, rej) => inmem.makePlan('carplay', ['--panel', 'high'].concat(args || []), 60000, (e, r) => e ? rej(e) : res(r)));
 }
 
+test('the full cluster page keeps the factory ShowUI, the map transport and the full-page safe area', async () => {
+    const synthetic = require('./synthetic_carplay.js');
+    const capture = ['--capture', '/tmp/woc-test.h264'];
+    const fullPage = ['--full-cluster-page'].concat(capture);
+    const before = synthetic.build().buf;
+    fs.writeFileSync(T, before);
+
+    const map = await plan(capture);
+    const full = await plan(fullPage);
+    assert.deepStrictEqual(full.args, ['--panel', 'high'].concat(fullPage));
+    assert.deepStrictEqual(full.writes, { mapurl: true, showui: false, res: '1088x480/138x61/504x368+286+72' });
+    assert.deepStrictEqual(full.edits, map.edits.filter((edit) => !/^showui-/.test(edit)));
+    const overlay = cp.execFileSync(process.execPath, [path.join(__dirname, '..', 'carplay_patch.js'),
+        'overlay', '--target', T, '--plan', P.plan], { encoding: 'utf8' });
+    assert(/^showui:\s+ORIGINAL/m.test(overlay), overlay);
+    assert(/^sink:\s+REDIRECTED -> file:\/\/\/tmp\/woc-test\.h264\?mime_type=video\/H264/m.test(overlay), overlay);
+    assert(/^overlay:\s+ok$/m.test(overlay), overlay);
+    assert(fs.readFileSync(T).equals(before));
+
+    const restored = await plan(capture);
+    assert.strictEqual(restored.planSha256, map.planSha256);
+    assert.strictEqual(restored.writes.res, '1088x480/138x61/8x368+534+72');
+    const fullSafe = await plan(fullPage.concat(['--safe', 'full']));
+    assert.strictEqual(fullSafe.writes.res, '1088x480/138x61/1088x480+0+0');
+
+    fs.writeFileSync(T, synthetic.build({ setShowUi: true }).buf);
+    const fallback = await plan(capture);
+    const sameFallback = await plan(fullPage);
+    assert.strictEqual(fallback.writes.showui, false);
+    assert.strictEqual(sameFallback.planSha256, fallback.planSha256);
+    inmem.remove('carplay');
+});
+
 test('a plan of the stock build: the record on trial, the overlay reads patched, the file untouched', async () => {
     fs.copyFileSync(CARPLAY_BIN, T);
     const before = fs.readFileSync(T), st = fs.statSync(T);

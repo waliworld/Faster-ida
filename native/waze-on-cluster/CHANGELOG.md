@@ -4,6 +4,8 @@
 
 Saved logs include counts and type codes from the existing CarPlay route guidance feed to help trace alerts.
 
+A bench option retains CarPlay's full cluster page to check which alerts the phone draws in the cluster stream.
+
 ## 1.16.4
 
 Vertical-only resizing avoids intermediate row copies while preserving the box-filter output. The CPU filter supports exact 2x on both axes for callers that need it.

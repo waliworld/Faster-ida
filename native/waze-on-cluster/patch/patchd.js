@@ -111,8 +111,8 @@
  *                    advertised size "WxH" and its safe area "WxH+X+Y", else
  *                    null; safe is null too while it is the default this
  *                    version plans for that size on that build (8x368+534+72
- *                    at 1088x480, 504x368+286+72 on a build without the
- *                    ShowUI URL edit; safe_area.js), so an
+ *                    at 1088x480, 504x368+286+72 with the full cluster
+ *                    page; safe_area.js), so an
  *                    app that compares it with another default it knows
  *                    (504x368+286+72, apps up to 0.6.21) does not call this
  *                    version's patch outdated; any other safe area (--safe,
@@ -200,6 +200,8 @@ var inmem = require('./inmem.js');
 
 var HERE = __dirname;
 var PATCHER = path.join(HERE, 'carplay_patch.js');
+var FULL_CLUSTER_PAGE_ARG = '--full-cluster-page';
+var FULL_CLUSTER_PAGE = process.env.WOC_CARPLAY_FULL_CLUSTER_PAGE === '1';
 var TARGET = process.env.WOC_CARPLAY || '/usr/bin/carplay';
 var FIFO = process.env.WOC_FIFO || '/run/waze-on-cluster/alt.h264';
 /* The local UDP sink for udp mode. Must match the render's udp_port
@@ -793,7 +795,7 @@ function writePending(t, action, run, extra) {
 
 /* The CarPlay state the edit lines of a patcher status say (status or
  * overlay): {state, mode, reason, res, safe, mapurl, panel, ours}. */
-function editState(text, known) {
+function editState(text, known, fullPage) {
     var variant = /variant:\s+PATCHED -> IC_(HIGH|MID)/.exec(text);
     var redirect = /sink:\s+REDIRECTED -> (\S+)/.exec(text);
     var sinkRedirected = !!redirect;
@@ -805,12 +807,14 @@ function editState(text, known) {
     /* The URL edits (map URL, ShowUI URL): 'map' (the phone asked for the
      * map alone, by both, or by the one of them the build has), 'outdated' (either in a form CarPlay's Patch button
      * replaces or completes: the URL with `?showETA=yes`, or one patched
-     * and the other not), 'off', or null where the build lacks both or the
-     * status says neither. */
+     * and the other not), 'full' (the bench plan retains the factory
+     * ShowUI), 'off', or null where the build lacks both or the status
+     * says neither. */
     var m5 = /^mapurl:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text), m6 = /^showui:\s+(ORIGINAL|PATCHED WITH ETA|PATCHED) /m.exec(text);
     var e5 = m5 ? m5[1] : null, e6 = m6 ? m6[1] : null;
     var mapurl = e5 === 'PATCHED WITH ETA' || e6 === 'PATCHED WITH ETA' || (e5 === 'PATCHED' && e6 === 'ORIGINAL') || (e5 === 'ORIGINAL' && e6 === 'PATCHED') ? 'outdated'
         : e5 === 'PATCHED' || e6 === 'PATCHED' ? 'map' : e5 === 'ORIGINAL' || e6 === 'ORIGINAL' ? 'off' : null;
+    if (fullPage && e6 !== 'PATCHED' && e6 !== 'PATCHED WITH ETA' && e5 !== 'ORIGINAL' && e5 !== 'PATCHED WITH ETA') mapurl = 'full';
     var state, mode = null, reason = null;
     var res = resMatch ? resMatch[1] : null;
     /* The advertised safe area as "WxH+X+Y", and whether it is the default
@@ -819,7 +823,7 @@ function editState(text, known) {
      * CarPlay's Patch button writes is still patched; the app offers that
      * button. */
     var safe = safeMatch ? safeMatch[1] + '+' + safeMatch[2] + '+' + safeMatch[3] : null;
-    var safeDefault = !!safe && safe === require('./safe_area.js').defaultSafeKey(res, !/^showui:\s+NOT APPLIED/m.test(text));
+    var safeDefault = !!safe && safe === require('./safe_area.js').defaultSafeKey(res, !fullPage && !/^showui:\s+NOT APPLIED/m.test(text));
     var resOk = !variant || variant[1] !== 'HIGH' || !!resMatch;
     if (!known) state = 'unknown';
     else if (variant && selfstart && resOk && (sinkRedirected || sinkOriginal)) {
@@ -993,7 +997,7 @@ function inmemOverlay(t, st, cb) {
                 cb();
                 return;
             }
-            var es = t.overlayState(text);
+            var es = t.overlayState(text, rec);
             Object.keys(es.show).forEach(function (k) { st[k] = es.show[k]; });
             st.removable = true;
             st.conflict = headUnit.refused() ? notSupported(headUnit.refused()) : codingConflict(st.coding) || foreignStart(t);
@@ -1029,8 +1033,10 @@ function inmemOverlay(t, st, cb) {
 
 /* What the edit lines of carplay's overlay say: the state, and the fields
  * the status shows. */
-function cpOverlayState(text) {
-    var es = editState(text, true);
+function cpOverlayState(text, rec) {
+    var fullPage = Array.isArray(rec.args) && rec.args.indexOf(FULL_CLUSTER_PAGE_ARG) >= 0;
+    var es = editState(text, true, fullPage);
+    if (fullPage !== FULL_CLUSTER_PAGE) es.mapurl = 'outdated';
     return { state: es.state, mode: es.mode, reason: es.reason, show: { panel: es.panel, res: es.res, safe: es.safe, safeDefault: es.safeDefault, mapurl: es.mapurl } };
 }
 
@@ -1959,6 +1965,7 @@ function planArgs(panel, mode) {
     var args = ['--panel', panel];
     if (mode === 'udp') args.push('--sink', 'udp://127.0.0.1:' + UDP_PORT + '?mime_type=video/H264');
     else if (mode !== 'avb') args.push('--capture', FIFO);
+    if (FULL_CLUSTER_PAGE) args.push(FULL_CLUSTER_PAGE_ARG);
     return args;
 }
 
