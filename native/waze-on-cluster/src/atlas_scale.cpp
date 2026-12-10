@@ -32,6 +32,69 @@ int64_t monotonic_us()
 
 const uint32_t kOne = 1u << 12;   /* the weights of one output pixel sum to this */
 
+bool exact_double(uint32_t w, uint32_t h, uint32_t dw, uint32_t dh)
+{
+    return uint64_t(w) * 2 == dw && uint64_t(h) * 2 == dh;
+}
+
+/* With the box filter at exactly 2x, each output pixel's source span
+ * lies entirely in one input pixel. Write both rows from the same load. */
+void scale_double(const uint8_t *src, uint32_t sp, uint8_t *out, uint32_t dp, uint32_t w, uint32_t h)
+{
+    for (uint32_t y = 0; y < h; ++y) {
+        const uint8_t *row = src + (size_t)y * sp;
+        uint8_t *top = out + (size_t)y * 2 * dp;
+        uint8_t *bottom = top + dp;
+        uint32_t x = 0;
+#if defined(__SSE2__)
+        for (; x + 16 <= w; x += 16) {
+            const __m128i pixels = _mm_loadu_si128(reinterpret_cast<const __m128i *>(row + x));
+            const __m128i lo = _mm_unpacklo_epi8(pixels, pixels), hi = _mm_unpackhi_epi8(pixels, pixels);
+            _mm_storeu_si128(reinterpret_cast<__m128i *>(top + x * 2), lo);
+            _mm_storeu_si128(reinterpret_cast<__m128i *>(top + x * 2 + 16), hi);
+            _mm_storeu_si128(reinterpret_cast<__m128i *>(bottom + x * 2), lo);
+            _mm_storeu_si128(reinterpret_cast<__m128i *>(bottom + x * 2 + 16), hi);
+        }
+#endif
+        for (; x < w; ++x) {
+            top[x * 2] = top[x * 2 + 1] = row[x];
+            bottom[x * 2] = bottom[x * 2 + 1] = row[x];
+        }
+    }
+}
+
+/* With an unchanged width, the general filter's horizontal result is
+ * pixel * 256 exactly. Cancel that factor out of the vertical sum so the
+ * filter can read pixels directly instead of writing and rereading a strip. */
+void vertical_row(const uint8_t *src, uint32_t stride, uint8_t *out, uint32_t width,
+                  const uint16_t *weights, uint32_t taps)
+{
+    uint32_t x = 0;
+#if defined(__SSE2__)
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i half = _mm_set1_epi32(kOne / 2);
+    for (; x + 8 <= width; x += 8) {
+        __m128i lo = half, hi = half;
+        for (uint32_t k = 0; k < taps; ++k) {
+            const uint8_t *row = src + (size_t)k * stride + x;
+            const __m128i pixels = _mm_unpacklo_epi8(_mm_loadl_epi64(reinterpret_cast<const __m128i *>(row)), zero);
+            const __m128i weight = _mm_set1_epi32(weights[k]);
+            lo = _mm_add_epi32(lo, _mm_madd_epi16(_mm_unpacklo_epi16(pixels, zero), weight));
+            hi = _mm_add_epi32(hi, _mm_madd_epi16(_mm_unpackhi_epi16(pixels, zero), weight));
+        }
+        const __m128i packed = _mm_packs_epi32(_mm_srli_epi32(lo, 12), _mm_srli_epi32(hi, 12));
+        _mm_storel_epi64(reinterpret_cast<__m128i *>(out + x), _mm_packus_epi16(packed, packed));
+    }
+#endif
+    for (; x < width; ++x) {
+        uint32_t sum = kOne / 2;
+        for (uint32_t k = 0; k < taps; ++k)
+            sum += src[(size_t)k * stride + x] * weights[k];
+        out[x] = (uint8_t)(sum >> 12);
+    }
+}
+
+
 #if defined(__SSE2__)
 inline __m128i pack_u32_to_u16(__m128i v)
 {
@@ -147,8 +210,11 @@ bool AtlasScaler::configure(uint32_t w, uint32_t h, uint32_t dw, uint32_t dh, un
         crop_w = w;
         crop_h = h;
     }
+    const bool doubled = exact_double(crop_w, crop_h, dw, dh);
+    const uint64_t rows = uint64_t(dh) + dh / 2;
     if (!w || !h || !dw || !dh || w % 2 || h % 2 || dw % 2 || dh % 2 || !crop_h || (crop_x | crop_y | crop_w | crop_h) % 2 ||
-        (uint64_t)crop_x + crop_w > w || (uint64_t)crop_y + crop_h > h || dw > crop_w || dh > crop_h || level_bits > 3) {
+        (uint64_t)crop_x + crop_w > w || (uint64_t)crop_y + crop_h > h || (!doubled && (dw > crop_w || dh > crop_h)) ||
+        rows > SIZE_MAX / dw || level_bits > 3) {
         dw_ = dh_ = 0;
         return false;
     }
@@ -168,6 +234,8 @@ bool AtlasScaler::configure(uint32_t w, uint32_t h, uint32_t dw, uint32_t dh, un
         rlut_[v] = (uint8_t)v;
     if (bits_)
         crk::round_levels(rlut_, rlut_, 256, bits_);
+    if (doubled)
+        return true;
     yx_.build(crop_w, dw);
     yy_.build(crop_h, dh);
     cx_.build(crop_w / 2, dw / 2);
@@ -189,6 +257,12 @@ void AtlasScaler::plane(const uint8_t *src, uint32_t sp, uint32_t sh, uint8_t *d
     if (x.src_len == dw && y.src_len == dh) {
         for (uint32_t j = 0; j < dh; j++)
             std::memcpy(dst + (size_t)j * dp, src + (size_t)j * sp, dw);
+        return;
+    }
+    if (x.src_len == dw) {
+        for (uint32_t j = 0; j < dh; ++j)
+            vertical_row(src + (size_t)y.first[j] * sp, sp, dst + (size_t)j * dp, dw,
+                         y.weight.data() + y.offset[j], y.count[j]);
         return;
     }
     const uint32_t mask = y.ring_h - 1;
@@ -328,7 +402,11 @@ void AtlasScaler::scale(const uint8_t *src, std::vector<uint8_t> *dst)
     /* U and V, side by side under Y */
     const uint8_t *su = src + (size_t)w_ * h_ + (size_t)(crop_y_ / 2) * w_ + crop_x_ / 2, *sv = su + w_ / 2;
     uint8_t *du = d + (size_t)dw_ * dh_, *dv = du + dw_ / 2;
-    if (crop_w_ / 2 == dw_ && crop_h_ / 2 == dh_) {
+    if (exact_double(crop_w_, crop_h_, dw_, dh_)) {
+        scale_double(sy, w_, d, dw_, crop_w_, crop_h_);
+        scale_double(su, w_, du, dw_, crop_w_ / 2, crop_h_ / 2);
+        scale_double(sv, w_, dv, dw_, crop_w_ / 2, crop_h_ / 2);
+    } else if (crop_w_ / 2 == dw_ && crop_h_ / 2 == dh_) {
         scale_half(sy, w_, d, dw_, dw_, dh_);
         scale_half(su, w_, du, dw_, dw_ / 2, dh_ / 2);
         scale_half(sv, w_, dv, dw_, dw_ / 2, dh_ / 2);
@@ -659,7 +737,9 @@ void ScaleWorker::drain_done()
 
 bool ScaleWorker::submit(std::vector<uint8_t> *atlas, uint64_t id, const ScaleShape &shape)
 {
-    if (!idle() || shape.dw > (shape.crop_w ? shape.crop_w : shape.w) || shape.dh > (shape.crop_w ? shape.crop_h : shape.h) ||
+    const uint32_t w = shape.crop_w ? shape.crop_w : shape.w;
+    const uint32_t h = shape.crop_w ? shape.crop_h : shape.h;
+    if (!idle() || ((shape.dw > w || shape.dh > h) && !exact_double(w, h, shape.dw, shape.dh)) ||
         atlas->size() != (size_t)shape.w * (shape.h + shape.h / 2))
         return false;
     in_.swap(*atlas);

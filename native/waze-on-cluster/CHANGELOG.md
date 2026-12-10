@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Vertical-only resizing avoids intermediate row copies while preserving the box-filter output. The CPU filter supports exact 2x on both axes for callers that need it.
+
 ## 1.16.3
 
 Saved logs include CPU map scale queue, work and completion times for each active feed. A failed status or probe file write is retried.

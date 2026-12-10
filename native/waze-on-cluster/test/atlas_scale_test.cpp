@@ -96,6 +96,45 @@ int main()
     ok("same size is allowed (a plain copy)", h.configure(8, 8, 8, 8, 0));
     h.scale(g.data(), &out);
     ok("and copies exactly", out == g);
+    {
+        AtlasScaler doubled;
+        ok("only exact 2x enlargement on both axes is supported",
+           !doubled.configure(8, 8, 16, 8, 0) && !doubled.configure(8, 8, 12, 12, 0));
+        const bool configured = doubled.configure(8, 8, 12, 8, 0, 2, 2, 6, 4);
+        if (configured)
+            doubled.scale(g.data(), &out);
+        bool exact = configured && out.size() == 144;
+        for (size_t row = 0; row < 8 && exact; ++row)
+            for (size_t col = 0; col < 12; ++col)
+                exact = exact && out[row * 12 + col] == g[(2 + row / 2) * 8 + 2 + col / 2];
+        ok("2x enlargement doubles the cropped luma pixels in both directions", exact);
+    }
+
+    {
+        /* A cropped 3:2 vertical scale. Distinct columns exercise the
+         * vector and scalar tails for both luma and chroma. */
+        const uint32_t sw = 30, sh = 10, cw = 22, dh = 4, cx = 4, cy = 2;
+        std::vector<uint8_t> in(sw * crk::atlas_height(sh));
+        for (size_t i = 0; i < in.size(); ++i)
+            in[i] = (uint8_t)((119 * i + (i >> 2) * 53) % 251);
+        AtlasScaler vertical;
+        bool exact = vertical.configure(sw, sh, cw, dh, 0, cx, cy, cw, 6);
+        vertical.scale(in.data(), &out);
+        for (uint32_t plane = 0; plane < 3; ++plane) {
+            const uint32_t scale = plane == 0 ? 1 : 2;
+            const size_t input = (plane == 0 ? 0 : sw * sh + (plane - 1) * sw / 2) + cy / scale * sw + cx / scale;
+            const size_t output = plane == 0 ? 0 : cw * dh + (plane - 1) * cw / 2;
+            for (uint32_t row = 0; row < dh / scale; ++row) {
+                const size_t first = input + (row / 2 * 3 + row % 2) * sw;
+                for (uint32_t col = 0; col < cw / scale; ++col) {
+                    const unsigned a = in[first + col], b = in[first + sw + col];
+                    const unsigned expected = (a + b + (row % 2 ? b : a) + 1) / 3;
+                    exact = exact && out[output + row * cw + col] == expected;
+                }
+            }
+        }
+        ok("vertical-only cropped scale matches the fractional box filter in every plane", exact);
+    }
 
     {
         /* rounded corners: a white frame, its corners black (Y 16, U and V
@@ -358,6 +397,9 @@ int main()
         const struct { uint32_t dw, dh; unsigned bits; bool key; const char *label; } cases[] = {
             {544, 240, 0, false, "SIMD bit-exact: half-size scale (544x240)"},
             {544, 240, 2, true, "SIMD bit-exact: half-size scale + key_background (bits=2)"},
+            {1088, 320, 0, false, "SIMD bit-exact: width-preserving scale (1088x320)"},
+            {2176, 960, 0, false, "SIMD bit-exact: exact 2x scale (2176x960)"},
+            {2176, 960, 2, true, "SIMD bit-exact: exact 2x scale + key_background (bits=2)"},
             {452, 200, 0, false, "SIMD bit-exact: 4-tap scale (452x200)"},
             {210, 96, 0, false, "SIMD bit-exact: 8-tap scale (210x96)"},
             {452, 200, 0, true, "SIMD bit-exact: 4-tap + key_background (bits=0)"},
