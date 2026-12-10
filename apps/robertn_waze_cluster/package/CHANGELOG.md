@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.4
+
 The Store installs this app with the Faster-ida renderer and map timing update.
 
 ## 1.7.3

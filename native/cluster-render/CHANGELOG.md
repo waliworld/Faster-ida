@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.7
+
 Saved logs time socket handling, arrangement, staging and flush separately. Position-only effect updates reuse the existing arrangement when no scene or layer host can change it.
 
 ## 1.9.6

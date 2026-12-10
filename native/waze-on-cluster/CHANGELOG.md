@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.4
+
 Vertical-only resizing avoids intermediate row copies while preserving the box-filter output. The CPU filter supports exact 2x on both axes for callers that need it.
 
 ## 1.16.3
