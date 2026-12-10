@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.7.2
+
 This local bench catalog installs the Faster-ida renderer and map producer with the Maps on cluster app.
 
 ## 0.7.1
