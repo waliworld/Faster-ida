@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Saved logs time socket handling, arrangement, staging and flush separately. Position-only effect updates reuse the existing arrangement when no scene or layer host can change it.
+
 ## 1.9.6
 
 Saved logs include per-target host flush duration and refusal counts. Map submission skips long gaps in the frame clock in constant time.

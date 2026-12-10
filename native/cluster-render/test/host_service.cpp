@@ -52,6 +52,8 @@ int main(int argc, char **argv)
         sc.scene_files.owner = getuid();
     }
     sc.socket_path = argv[1];
+    if (const char *status = std::getenv("CR_TEST_STATUS_PATH"))
+        sc.status_path = status;
     sc.backend = "host";
     Service svc(&gpu, &port, sc);
     port.m = &svc.slots();

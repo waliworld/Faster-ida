@@ -494,7 +494,7 @@ public:
     /* The layer if it exists and belongs to owner. */
     Layer *layer(uint64_t owner, uint32_t id);
     /* After a change of layer->params: placed and arranged again. */
-    void changed(Layer *l);
+    void changed(Layer *l, bool position_only = false);
     void remove(uint64_t owner, uint32_t id);
     void remove_owner(uint64_t owner);
     /* owner has anything on target: a layer (also one a host of target
@@ -603,6 +603,10 @@ public:
     /* The sum of the target's layers' write_stats(). */
     WriteStats write_stats(int target) const;
     std::string flush_report() const;  /* per target, since renderer start */
+    int64_t render_flush_us() const { return render_flush_us_; }
+    unsigned render_flushes() const { return render_flushes_; }
+    uint64_t arrangement_passes() const { return arrangement_passes_; }
+    uint64_t position_updates() const { return position_updates_; }
     std::vector<const Asset *> assets() const;
     uint64_t owner_of(uint32_t id) const;
 
@@ -948,6 +952,9 @@ private:
     crk::UploadPacer pacer_;
     crk::UploadPacer share_;
     int64_t slow_flush_us_ = 150000;
+    int64_t render_flush_us_ = 0;
+    unsigned render_flushes_ = 0;
+    uint64_t arrangement_passes_ = 0, position_updates_ = 0;
     int64_t file_tick_ms_ = 0;
     int fade_ms_ = 0;
     bool instancing_ = true;

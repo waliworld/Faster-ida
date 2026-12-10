@@ -2008,12 +2008,21 @@ uint64_t Compositor::owner_of(uint32_t id) const
     return e ? e->owner : 0;
 }
 
-void Compositor::changed(Layer *l)
+void Compositor::changed(Layer *l, bool position_only)
 {
-    mark_arrangement_dirty();
     Target &t = targets_[l->target()];
     CanvasEntry *in = nullptr;
-    if (find(l->id(), &in) && in) {
+    const bool on_canvas = find(l->id(), &in) && in;
+    /* Ordinary effect moves keep their stack keys and visibility. Hosts
+     * can choose a different anchor based on overlap, so keep their full
+     * arrangement path. The touched layer still updates video coverage. */
+    if (position_only && !on_canvas && layer_hosts_.empty() && scenes_.empty()) {
+        ++status_gen_;
+        ++position_updates_;
+    } else {
+        mark_arrangement_dirty();
+    }
+    if (on_canvas) {
         l->place();
         in->canvas->touch();
         if (t.graph)
@@ -2283,6 +2292,7 @@ void Compositor::arrange(int64_t now_ms)
             break;
         }
     arrangement_dirty_ = false;
+    ++arrangement_passes_;
     status_gen_++;
     items_.resize(targets_.size());
     for (size_t ti = 0; ti < targets_.size(); ti++) {
@@ -2557,6 +2567,8 @@ void Compositor::fade(int ti, Target &t, int64_t now_ms)
 
 void Compositor::render(int64_t now_ms)
 {
+    render_flush_us_ = 0;
+    render_flushes_ = 0;
     now_ms_ = now_ms;
     /* The HUD's share of the budget, while a target that writes from it is
      * asked for and has a layer: up to kSharePct of each refill, what it does
@@ -2867,6 +2879,8 @@ bool Compositor::flush(int ti, Target &t, int64_t now_ms)
             load(made, now_ms);
     }
     const int64_t took = clock_us_() - t0;
+    render_flush_us_ += took;
+    ++render_flushes_;
     t.flush_time.add(took);
     t.flush_refused += !ok;
     if (!ok)
