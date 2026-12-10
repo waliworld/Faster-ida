@@ -51,6 +51,34 @@ struct Round16 {
     }
 };
 #endif
+
+/* The two passes have exactly equal weights at half size. Their result is
+ * the sum of the four samples, rounded once to the nearest byte. */
+void scale_half(const uint8_t *src, uint32_t sp, uint8_t *dst, uint32_t dp, uint32_t w, uint32_t h)
+{
+    for (uint32_t y = 0; y < h; y++) {
+        const uint8_t *top = src + size_t(y) * 2 * sp;
+        const uint8_t *bottom = top + sp;
+        uint8_t *out = dst + size_t(y) * dp;
+        uint32_t x = 0;
+#if defined(__SSE2__)
+        const __m128i low_byte = _mm_set1_epi16(0xff);
+        const __m128i round = _mm_set1_epi16(2);
+        for (; x + 8 <= w; x += 8) {
+            const __m128i a = _mm_loadu_si128(reinterpret_cast<const __m128i *>(top + 2 * x));
+            const __m128i b = _mm_loadu_si128(reinterpret_cast<const __m128i *>(bottom + 2 * x));
+            const __m128i even = _mm_add_epi16(_mm_and_si128(a, low_byte), _mm_and_si128(b, low_byte));
+            const __m128i odd = _mm_add_epi16(_mm_srli_epi16(a, 8), _mm_srli_epi16(b, 8));
+            const __m128i mean = _mm_srli_epi16(_mm_add_epi16(_mm_add_epi16(even, odd), round), 2);
+            _mm_storel_epi64(reinterpret_cast<__m128i *>(out + x), _mm_packus_epi16(mean, mean));
+        }
+#endif
+        for (; x < w; x++) {
+            const uint32_t i = 2 * x;
+            out[x] = (uint8_t)((top[i] + top[i + 1] + bottom[i] + bottom[i + 1] + 2) >> 2);
+        }
+    }
+}
 }  // namespace
 
 /* Output pixel i covers source [i*src/dst, (i+1)*src/dst); each source pixel
@@ -289,12 +317,19 @@ void AtlasScaler::scale(const uint8_t *src, std::vector<uint8_t> *dst)
     dst->resize(dst_bytes());
     uint8_t *d = dst->data();
     /* Y, from the crop's top-left */
-    plane(src + (size_t)crop_y_ * w_ + crop_x_, w_, crop_h_, d, dw_, yx_, yy_);
+    const uint8_t *sy = src + (size_t)crop_y_ * w_ + crop_x_;
     /* U and V, side by side under Y */
     const uint8_t *su = src + (size_t)w_ * h_ + (size_t)(crop_y_ / 2) * w_ + crop_x_ / 2, *sv = su + w_ / 2;
     uint8_t *du = d + (size_t)dw_ * dh_, *dv = du + dw_ / 2;
-    plane(su, w_, crop_h_ / 2, du, dw_, cx_, cy_);
-    plane(sv, w_, crop_h_ / 2, dv, dw_, cx_, cy_);
+    if (crop_w_ / 2 == dw_ && crop_h_ / 2 == dh_) {
+        scale_half(sy, w_, d, dw_, dw_, dh_);
+        scale_half(su, w_, du, dw_, dw_ / 2, dh_ / 2);
+        scale_half(sv, w_, dv, dw_, dw_ / 2, dh_ / 2);
+    } else {
+        plane(sy, w_, crop_h_, d, dw_, yx_, yy_);
+        plane(su, w_, crop_h_ / 2, du, dw_, cx_, cy_);
+        plane(sv, w_, crop_h_ / 2, dv, dw_, cx_, cy_);
+    }
     const uint8_t *round_lut = bits_ ? rlut_ : nullptr;
     const bool rounded = black_bg_ && key_background(d, round_lut);
     if (radius_) {

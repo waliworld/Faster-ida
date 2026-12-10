@@ -350,6 +350,8 @@ int main()
                 mix[1088 * 480 + r * 1088 + 544 + c] = green ? 115 : (uint8_t)((255 - c * 2 + r) & 0xff);
             }
         const struct { uint32_t dw, dh; unsigned bits; bool key; const char *label; } cases[] = {
+            {544, 240, 0, false, "SIMD bit-exact: half-size scale (544x240)"},
+            {544, 240, 2, true, "SIMD bit-exact: half-size scale + key_background (bits=2)"},
             {452, 200, 0, false, "SIMD bit-exact: 4-tap scale (452x200)"},
             {210, 96, 0, false, "SIMD bit-exact: 8-tap scale (210x96)"},
             {452, 200, 0, true, "SIMD bit-exact: 4-tap + key_background (bits=0)"},
@@ -373,7 +375,7 @@ int main()
         }
     }
 
-    const struct { uint32_t w, h; } sizes[] = {{452, 200}, {560, 244}, {680, 300}, {800, 352}, {320, 140}};
+    const struct { uint32_t w, h; } sizes[] = {{452, 200}, {544, 240}, {560, 244}, {680, 300}, {800, 352}, {320, 140}};
     for (const auto &z : sizes) {
         AtlasScaler t;
         t.configure(1088, 480, z.w, z.h, 2);

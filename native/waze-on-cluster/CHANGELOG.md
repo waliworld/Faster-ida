@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The CPU map scaler uses a faster, pixel-identical filter when the output is exactly half the source's width and height.
+
 ## 0.16.1
 
 Reading CarPlay's guidance for the turn card cannot crash CarPlay. On a
