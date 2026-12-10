@@ -1,5 +1,5 @@
 # Faster-ida iDrive 7 bench packages
 
-This catalog provides the Faster-ida bench builds for cluster-render 1.9.5, waze-on-cluster 1.16.2, and the Maps on cluster app 1.7.2. The renderer upload experiment defaults to off. The producer's exact half-size CPU scaler applies automatically where the map already uses that ratio. The app lists both Faster-ida tool versions as dependencies.
+The diagnostics release includes cluster-render 1.9.6, waze-on-cluster 1.16.3 and the Maps on cluster app 1.7.3. Open Maps on cluster, choose **Logs** and select **Save logs** to export the map and renderer timings. Download the archive through the car's Wi-Fi hotspot using the QR code or **Address**.
 
-Add the `catalog.json` URL in MGU Store as an HTTPS source. The archives have passed the project's target-library and package verification checks. Physical MGU testing is pending.
+Add the `catalog.json` URL in MGU Store as an HTTPS source. The project built each package twice and verified the archives and target binaries. Physical MGU testing is pending.
