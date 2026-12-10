@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.2
+
 The CPU map scaler uses a faster, pixel-identical filter when the output is exactly half the source's width and height.
 
 ## 0.16.1

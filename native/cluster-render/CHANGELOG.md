@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.9.5
+
 With `trim_exact_video_rows` enabled, partial exact video updates leave identical rows at the edges of their changed tiles in place, saving upload bandwidth for small changes. The setting is off by default.
 
 ## 0.9.4
