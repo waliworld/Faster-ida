@@ -6,6 +6,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 #include "block_pack.h"
 #include "yuv_atlas.h"
@@ -776,6 +777,28 @@ static bool pack_now(const crk::UploadPacer &pacer, size_t raw)
     return pacer.share() ? pacer.contended() : pacer.allowance() < (int64_t)raw;
 }
 
+/* Trim identical rows at the edges of an exact update. This is used only
+ * while shown is a valid copy of the display's atlas. */
+static size_t trim_equal_rows(const uint8_t *shown, const uint8_t *front, uint32_t stride,
+                              std::vector<PixelRect> &rects)
+{
+    size_t bytes = 0;
+    for (PixelRect &r : rects) {
+        auto same = [&](uint32_t row) {
+            const size_t off = size_t(row) * stride + r.x;
+            return std::memcmp(shown + off, front + off, r.w) == 0;
+        };
+        while (r.h > 1 && same(r.y)) {
+            ++r.y;
+            --r.h;
+        }
+        while (r.h > 1 && same(r.y + r.h - 1))
+            --r.h;
+        bytes += size_t(r.w) * r.h;
+    }
+    return bytes;
+}
+
 /* The plan's rectangles go into the one buffer in place; the compositor's
  * one flush then shows them, so the cluster never shows a frame half
  * written. setData's bytes travel raw in the flush: what the budget
@@ -819,7 +842,7 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     }
     if (hidden)
         held_plan_.assign(planner_.tiles(), 0);
-    const UploadPlan p =
+    UploadPlan p =
         planner_.plan(shown_.data(), front_.data(), now_ms, hidden, hidden ? held_plan_.data() : nullptr, false);
     hidden_tiles_ += p.hidden_tiles;
     if (p.rects.empty() && opaque_ && !refine && !buffer_stale_) {
@@ -849,20 +872,24 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         return stage_blocks(now_ms, fresh);
     }
     settled_ += p.settled_tiles;
-    const std::vector<PixelRect> all{PixelRect{0, 0, p_.w, atlas_h_}};
     staged_.kind = Kind::Exact;
     staged_.fresh = fresh;
     staged_.offered_ms = front_ms_;
     staged_.whole = whole;
     staged_.refine = refine;
     staged_.raw = raw;
-    staged_.rects = whole ? all : p.rects;
+    if (whole)
+        staged_.rects.push_back(PixelRect{0, 0, p_.w, atlas_h_});
+    else
+        staged_.rects = std::move(p.rects);
     bool written = true;
     if (p_.always_packed) {
         /* the blocks that changed, the buffer whole when stale */
         staged_.packed = true;
         staged_.raw = staged_.accepted = write_packed(staged_.rects, whole, buffer_stale_, &written);
     } else {
+        if (!whole && p_.trim_exact_rows)
+            staged_.raw = trim_equal_rows(shown_.data(), front_.data(), p_.w, staged_.rects);
         staged_.accepted = crk::write_rects(
             front_.data(), p_.w, 1, staged_.rects, &rect_scratch_,
             [this](const uint8_t *px, const PixelRect &r) { return g_->write(atlas_buf_, r.x, r.y, r.w, r.h, px); },

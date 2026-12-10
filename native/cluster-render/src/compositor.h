@@ -567,6 +567,7 @@ public:
      * (INFERRED: the RAMSES client sends the flush's scene actions through
      * vsomeip, which blocks once its queue to the display backs up). */
     void set_slow_flush_ms(int ms) { slow_flush_us_ = (int64_t)ms * 1000; }
+    void set_trim_exact_video_rows(bool on) { trim_exact_video_rows_ = on; }
     /* A scene content's edits flush at most once in this long (the
      * service's tick, 1000 / fps; 0: as they come); lines coming faster
      * wait for the next. */
@@ -946,6 +947,7 @@ private:
     int64_t file_tick_ms_ = 0;
     int fade_ms_ = 0;
     bool instancing_ = true;
+    bool trim_exact_video_rows_ = false;
     /* Bytes written this second, flushed or not: the link counts as
      * carrying load (for the governor's evidence and healthy time) from
      * kLoadBytes a second. */

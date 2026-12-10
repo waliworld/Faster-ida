@@ -558,7 +558,9 @@ uint32_t Compositor::add_video(uint64_t owner, int target, const LayerParams &lp
     if (!id)
         return 0;
     Entry &e = layers_[id];
-    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, block_fx_, vp, now_ms));
+    VideoParams settings = vp;
+    settings.trim_exact_rows = trim_exact_video_rows_;
+    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, block_fx_, settings, now_ms));
     e.layer->params = lp;
     e.owner = owner;
     e.pixel_bytes = bytes;
@@ -3820,6 +3822,7 @@ Compositor::VideoPlan Compositor::compose_plan(int ti, const std::vector<VideoSp
     vp.level_bits = 0;
     vp.dirty_threshold = UINT32_MAX;
     vp.dirty_settle_ms = 0;
+    vp.trim_exact_rows = trim_exact_video_rows_;
     vp.fps = 0;
     vp.pan_blocks = true;
     vp.always_packed = true;   /* only if every video it draws is */

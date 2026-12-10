@@ -379,6 +379,55 @@ static void video_basics()
     ok("and shows that frame once its tiles within the threshold settle", v.atlas && v.atlas->px == rounded(b));
 }
 
+static void sparse_exact_rows()
+{
+    const uint32_t w = 128, h = 128, ah = crk::atlas_height(h);
+    VideoParams vp;
+    vp.w = w;
+    vp.h = h;
+    vp.fps = 0;
+    vp.level_bits = 0;
+    vp.pan_blocks = false;
+    vp.trim_exact_rows = true;
+    crk::UploadPacer pacer;
+    FakeGraph graph;
+    VideoLayer video(1, 0, 1, pacer, 1, 2, vp, 0);
+    video.params.rect = R(0, 0, w, h);
+    std::string err;
+    ok("sparse exact video: attach", video.attach(&graph, 0, &err));
+    video.arrange(true, 0);
+    std::vector<uint8_t> atlas(size_t(w) * ah, 128);
+    video.offer(atlas.data(), 1);
+    const Stage first = video.stage(1);
+    video.committed(graph.flush(1), 1);
+    ok("sparse exact video: initial upload is whole",
+       first == Stage::Wrote && graph.flushed_bytes == atlas.size());
+
+    for (uint32_t y = 72; y < 88; y++)
+        std::fill_n(atlas.data() + size_t(y) * w + 92, 24, 152);
+    video.offer(atlas.data(), 2);
+    const Stage sparse = video.stage(2);
+    const size_t before = graph.flushed_bytes;
+    video.committed(graph.flush(2), 2);
+    const VideoView drawn = video_view(&graph);
+    ok("sparse exact video: only 16 changed rows of the tile are written and the atlas matches",
+       sparse == Stage::Wrote && graph.flushed_bytes - before == 64 * 16 && drawn.atlas && drawn.atlas->px == atlas);
+
+    atlas[73 * w + 92] = 192;
+    graph.fail_flush = true;
+    video.offer(atlas.data(), 3);
+    const Stage staged = video.stage(3);
+    video.committed(graph.flush(3), 3);
+    ok("sparse exact video: failed flush leaves the prior picture visible",
+       staged == Stage::Wrote && video_view(&graph).atlas->px[73 * w + 92] == 152);
+    graph.fail_flush = false;
+    video.stage(4);
+    const uint64_t bytes = video.write_stats().bytes;
+    video.committed(graph.flush(4), 4);
+    ok("sparse exact video: the retry rewrites the whole texture and shows the newest atlas",
+       video.write_stats().bytes - bytes == atlas.size() && video_view(&graph).atlas->px == atlas);
+}
+
 static void warm_scene()
 {
     Rig r;
@@ -4035,6 +4084,7 @@ int main()
     repeats();
     share_hud();
     video_basics();
+    sparse_exact_rows();
     packed_motion();
     always_packed();
     always_packed_again();

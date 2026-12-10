@@ -265,6 +265,7 @@ void define_keys(cld::Config *cfg)
     cfg->define("upload_floor_kb_per_s", "2000");
     cfg->define("upload_step_kb_per_s", "500");
     cfg->define("upload_burst_ms", "250");
+    cfg->define("trim_exact_video_rows", "0");
     cfg->define("slow_flush_ms", "150");
     cfg->define("shader_pace_ms", "125");
     cfg->define("shader_burst", "16");

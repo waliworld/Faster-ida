@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+With `trim_exact_video_rows` enabled, partial exact video updates leave identical rows at the edges of their changed tiles in place, saving upload bandwidth for small changes. The setting is off by default.
+
 ## 0.9.4
 
 On iDrive 7, the cluster map no longer stays black after a head-unit restart: when BMW's navigation map fails to load into the map area, which makes the cluster hide that area, the map is mapped again and shows.
