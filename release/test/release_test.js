@@ -174,7 +174,7 @@ test('the build tree holds a submodule at its recorded commit; one its checkout 
     assert.throws(() => exportHead(main), /git archive 1{40} in third_party\/lib failed/);
 });
 
-test('the Waze chain: app -> waze-on-cluster -> cluster-render and a hook-running deploy tool', () => {
+test('the Waze chain: the app requires both tools and the map tool needs a hook-running deploy tool', () => {
     const all = components();
     const byId = (id) => all.find((c) => c.id === id);
     const app = byId('robertn_waze_cluster');
@@ -182,7 +182,9 @@ test('the Waze chain: app -> waze-on-cluster -> cluster-render and a hook-runnin
     const renderer = byId('cluster-render');
     assert.ok(app && tool && renderer, 'all three are releasable');
     assert.deepStrictEqual(app.mguHmi, ['ID7']);
-    assert.deepStrictEqual(Object.keys(app.requires), ['waze-on-cluster']);
+    assert.deepStrictEqual(Object.keys(app.requires), ['cluster-render', 'waze-on-cluster']);
+    assert.ok(catalog.compareVersions(renderer.version, app.requires['cluster-render']) >= 0,
+        'the renderer meets the app\'s requirement');
     assert.ok(catalog.compareVersions(tool.version, app.requires['waze-on-cluster']) >= 0,
         'the tool meets the app\'s requirement');
     assert.deepStrictEqual(Object.keys(tool.requires), ['mgu-deploy', 'cluster-render'], 'the deploy tool installs first');
@@ -212,7 +214,7 @@ test('the Waze chain: app -> waze-on-cluster -> cluster-render and a hook-runnin
     assert.ok(/^EnvironmentFile=-\/run\/woc-preload\/aapd\.env$/m.test(fs.readFileSync(path.join(woc, c.dropins[2].from), 'utf8')));
     assert.ok(fs.readFileSync(path.join(woc, 'patch', 'patchd.js'), 'utf8')
         .includes(`'/etc/systemd/system/${c.dropins[1].unit}.d/${c.dropins[1].name}'`));
-    assert.deepStrictEqual(renderer.mguHmi, ['ID7', 'ID8'], 'the renderer serves iDrive 8 too');
+    assert.deepStrictEqual(renderer.mguHmi, ['ID7'], 'Faster-ida publishes this renderer for iDrive 7');
     // the Store removes the app, then the tool, then the renderer
     assert.strictEqual(app.uninstallable, true);
     assert.strictEqual(tool.uninstallable, true);
