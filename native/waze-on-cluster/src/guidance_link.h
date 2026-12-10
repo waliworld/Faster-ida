@@ -114,6 +114,8 @@ public:
     /* On the main loop, each pass: subscribes once due; true and the card's
      * manoeuvre when it changed since the last call. */
     bool take(Maneuver *m);
+    /* Counters from the existing phone guidance feed, on the main loop. */
+    std::string carplay_probe() const { return phone_.carplay_probe(); }
     /* The navigation's guidingProvider: 0 none, 1 CarPlay, 2 Android Auto,
      * ...; -1 not known. Any thread. */
     int provider() const { return provider_.load(); }

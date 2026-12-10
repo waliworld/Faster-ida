@@ -101,8 +101,10 @@ function mk(rel, text) {
 }
 var rendererTiming = 'host flush cluster: 42 samples, mean 1.23 ms, max 16.80 ms, >16.667 ms 1, >33.333 ms 0, refused 0\n';
 var mapTiming = 'CPU scale (last shape 1088x480 to 544x240, unusable 0, totals since feed start)\n';
+var carplayProbe = 'CarPlay route guidance since start: 1 updates, 3 maneuvers, 1 descriptions mentioning police\n' +
+    'CarPlay maneuver types: 1=1 2=1 255=1\n';
 mk('run/cluster-render/status.txt', rendererTiming);
-mk('run/waze-on-cluster/probe.txt', mapTiming);
+mk('run/waze-on-cluster/probe.txt', carplayProbe + mapTiming);
 mk('usr/bin/carplay.woc-patch.json', '{"patched":true,"proven":true,"trial":false,"ino":5,"size":3484912,"mtime":1794170822000}\n');
 mk('usr/bin/aapd.woc-patch.json', '{"patched":false,"proven":true,"ino":6,"size":7367952,"mtime":1794170823000}\n');
 /* boot recovery's state with its log, and the services' last shutdown marks */
@@ -189,7 +191,7 @@ cp.execFileSync('tar', ['-xzf', archive, '-C', out]);
 var A = path.join(out, path.basename(archive).replace(/\.tar\.gz$/, ''));
 function get(n) { return fs.readFileSync(path.join(A, n), 'utf8'); }
 assert.strictEqual(get('run-cluster-render-status.txt'), rendererTiming);
-assert.strictEqual(get('run-waze-on-cluster-probe.txt'), mapTiming);
+assert.strictEqual(get('run-waze-on-cluster-probe.txt'), carplayProbe + mapTiming);
 console.log('ok   Save logs archive includes renderer and map timing snapshots');
 
 assert.strictEqual(get('patch-record-carplay.json'), fs.readFileSync(path.join(U, 'usr/bin/carplay.woc-patch.json'), 'utf8'));

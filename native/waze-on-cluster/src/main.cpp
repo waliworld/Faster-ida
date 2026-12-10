@@ -566,8 +566,10 @@ int serve(Config cfg)
              * completely idle, skip the 1 s probe rebuild/rewrite and report
              * request once the idle snapshot is written. */
             if (active || last_active || status_changed || detail_changed || probe_pending) {
+                const std::string guidance_probe = guided ? guidance.carplay_probe() : "CarPlay route guidance probe inactive\n";
                 const std::string probe_txt =
-                    producer.probe_report() + "stream: " + (detail.empty() ? "whole" : detail) + "\n" + feed.report();
+                    producer.probe_report() + "stream: " + (detail.empty() ? "whole" : detail) + "\n" +
+                    guidance_probe + feed.report();
                 probe_pending = probe_txt != last_probe_txt &&
                                 !write_sibling_file(cfg.str("fifo_path"), "probe.txt", probe_txt);
                 if (!probe_pending)

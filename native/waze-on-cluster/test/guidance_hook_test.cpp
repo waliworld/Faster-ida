@@ -148,6 +148,23 @@ int main()
         ok("a payload length that does not match: refused", !decode_hook(bad.data(), bad.size(), &kind, &u, &m, &c));
     }
 
+    {
+        PhoneGuidance probe;
+        const Dgram invalid = maneuver(1, 1, "", "", 2, 0, 0x7FFF, "Police");
+        ok("the diagnostic ignores truncated messages",
+           !probe.on_datagram(invalid.b.data(), invalid.b.size() - 1, 100, 0));
+        feed(&probe, update(1, "300", 2, {1, 2, 3}));
+        feed(&probe, maneuver(1, 1, "Police Road", "", 2, 0, 0x7FFF, "Turn left"));
+        feed(&probe, maneuver(2, 255, "", "", 2, 0, 0x7FFF, "Report: POLICE ahead"));
+        feed(&probe, maneuver(3, 2, "Rua", "", 2, 0, 0x7FFF, "Pass Policeman Park"));
+        const std::string report = probe.carplay_probe();
+        ok("the diagnostic counts CarPlay messages and exact words, and exports no guidance text",
+           report == "CarPlay route guidance since start: 1 updates, 3 maneuvers, 1 descriptions mentioning police\n"
+                     "CarPlay maneuver types: 1=1 2=1 255=1\n");
+        probe.gone(PhoneGuidance::CarPlay);
+        ok("the diagnostic stays available after the phone disconnects", probe.carplay_probe() == report);
+    }
+
     ok("straight on, follow the road, start, entering and leaving a roundabout: straight",
        kind_of(0) == Maneuver::Straight && kind_of(3) == Maneuver::Straight && kind_of(5) == Maneuver::Straight &&
            kind_of(6) == Maneuver::Straight && kind_of(7) == Maneuver::Straight && kind_of(11) == Maneuver::Straight);

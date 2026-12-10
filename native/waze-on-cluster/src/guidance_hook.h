@@ -38,6 +38,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -120,6 +121,8 @@ public:
     int pick(int provider) const;
     /* A source's manoeuvres, the next first (none while it guides nowhere). */
     const std::vector<Maneuver> &list(Source s) const { return src_[s].list; }
+    /* Route guidance counts for Save logs. Never includes a phone string. */
+    std::string carplay_probe() const;
 
 private:
     struct State {
@@ -131,6 +134,10 @@ private:
     void rebuild_carplay();
 
     State src_[2];
+    uint64_t carplay_updates_ = 0;
+    uint64_t carplay_maneuvers_ = 0;
+    uint64_t police_descriptions_ = 0;
+    std::array<uint64_t, 256> carplay_types_{};
     CarPlayUpdate update_;
     std::map<uint16_t, CarPlayManeuver> maneuvers_;
 };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "guidance_hook.h"
 
+#include <cctype>
 #include <cstring>
 
 #include "route_box.h"
@@ -42,6 +43,23 @@ struct Reader {
 uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | (uint32_t)p[3]; }
 
 bool blank(const std::string &s) { return s.find_first_not_of(' ') == std::string::npos; }
+
+/* Count a word in a turn description for diagnostics only. Road names
+ * and this result are never used to infer an alert. */
+bool mentions_police(const std::string &text)
+{
+    std::string lower = text;
+    for (char &c : lower)
+        c = (char)std::tolower((unsigned char)c);
+    constexpr size_t length = sizeof("police") - 1;
+    for (size_t start = lower.find("police"); start != std::string::npos; start = lower.find("police", start + length)) {
+        const size_t end = start + length;
+        if ((start == 0 || !std::isalnum((unsigned char)lower[start - 1])) &&
+            (end == lower.size() || !std::isalnum((unsigned char)lower[end])))
+            return true;
+    }
+    return false;
+}
 
 /* iAP2 ManeuverType */
 enum {
@@ -211,6 +229,7 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
         s.pid = pid;
         s.at = now;
         if (kind == kHookCarPlayUpdate) {
+            ++carplay_updates_;
             /* fields an update leaves out keep their last value */
             if (u.fields & kUpdateState)
                 update_.state = u.state;
@@ -223,8 +242,14 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
             update_.fields |= u.fields;
             if (update_.state == 0 || update_.state == 2)   /* no route, or arrived */
                 maneuvers_.clear();
-        } else if (maneuvers_.size() < kMaxManeuvers || maneuvers_.count(m.index)) {
-            maneuvers_[m.index] = m;
+        } else {
+            ++carplay_maneuvers_;
+            if (m.fields & kHasType)
+                ++carplay_types_[m.type];
+            if ((m.fields & kHasDescription) && mentions_police(m.description))
+                ++police_descriptions_;
+            if (maneuvers_.size() < kMaxManeuvers || maneuvers_.count(m.index))
+                maneuvers_[m.index] = m;
         }
         s.guiding = (update_.fields & kUpdateState) && update_.state != 0 && update_.state != 2;
         rebuild_carplay();
@@ -270,6 +295,19 @@ void PhoneGuidance::rebuild_carplay()
                              : std::string();
         s.list.push_back(m);
     }
+}
+
+std::string PhoneGuidance::carplay_probe() const
+{
+    std::string out = "CarPlay route guidance since start: " + std::to_string(carplay_updates_) +
+                      " updates, " + std::to_string(carplay_maneuvers_) + " maneuvers, " +
+                      std::to_string(police_descriptions_) + " descriptions mentioning police\n";
+    out += "CarPlay maneuver types:";
+    for (size_t i = 0; i < carplay_types_.size(); ++i) {
+        if (carplay_types_[i])
+            out += " " + std::to_string(i) + "=" + std::to_string(carplay_types_[i]);
+    }
+    return out + "\n";
 }
 
 int PhoneGuidance::pick(int provider) const

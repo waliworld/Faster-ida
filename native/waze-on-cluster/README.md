@@ -407,6 +407,14 @@ default) and prints its path. The archive holds both tools' logs, the kept
 journal, patchd's CarPlay and DLT lines and the DLT capture's own log
 (`patchd-logs.json`), the status files, the patchers' state and the head
 unit's restart records.
+
+When the turn card is enabled, the probe counts CarPlay route updates,
+maneuver types and maneuver descriptions containing the English word
+“police.” The probe saves counts and numeric codes. It treats a word
+match as diagnostic evidence only. To compare a route, save one archive
+before an alert and one after, with the map running on the cluster and
+the CarPlay page in the background. Save each archive while parked.
+
 `kombi-net.txt` shows the head unit's link to the cluster (KOMBI), whose
 display service the map needs, as it is when you press Save logs:
 strongSwan's IPsec associations (`ipsec statusall`) and journal, the
