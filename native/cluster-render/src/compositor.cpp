@@ -2867,6 +2867,8 @@ bool Compositor::flush(int ti, Target &t, int64_t now_ms)
             load(made, now_ms);
     }
     const int64_t took = clock_us_() - t0;
+    t.flush_time.add(took);
+    t.flush_refused += !ok;
     if (!ok)
         evidence(spec, Evidence::FlushFailure, now_ms, spec.name);
     else if (took >= slow_flush_us_)
@@ -3557,6 +3559,18 @@ std::vector<const Layer *> Compositor::layers() const
         for (const auto &kv : ck.second.layers)
             out.push_back(kv.second.layer.get());
     return out;
+}
+
+std::string Compositor::flush_report() const
+{
+    std::string report;
+    for (size_t i = 0; i < targets_.size(); ++i) {
+        const Target &t = targets_[i];
+        if (t.flush_time.us.n)
+            report += "host flush " + slots_->targets()[i].name + ": " + t.flush_time.text() +
+                      ", refused " + std::to_string(t.flush_refused) + "\n";
+    }
+    return report;
 }
 
 WriteStats Compositor::write_stats(int target) const

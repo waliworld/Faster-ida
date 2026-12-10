@@ -92,6 +92,12 @@ static void test_clock_absolute_and_skip()
      * 1100 to 1500 are skipped, so the next is 1550, not an immediate burst. */
     c.sent(1500);
     ok("skipped deadlines are not made up", !c.due(1540) && c.due(1550));
+
+    c.configure(60);
+    c.reset(1000);
+    const int64_t resumed = 1000 + 86400000 + 16;
+    c.sent(resumed);
+    ok("a day of missed deadlines keeps the exact 60 Hz grid", c.ms_until_due(resumed) == 17);
 }
 
 static void test_clock_off()

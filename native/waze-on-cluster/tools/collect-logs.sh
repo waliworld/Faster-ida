@@ -89,11 +89,11 @@ copy "$ROOT/var/opt/waze-on-cluster/boot-recovery.json" boot-recovery.json
 copy "$ROOT/var/opt/waze-on-cluster/shutdown" boot-recovery-shutdown
 copy "$ROOT/var/opt/waze-on-cluster/shutdown-aapd" boot-recovery-shutdown-aapd
 
-for f in /run/cluster-render/*; do
+for f in "$ROOT"/run/cluster-render/*; do
     copy "$f" "run-cluster-render-${f##*/}"
 done
 for f in status.json probe.txt; do
-    copy "/run/waze-on-cluster/$f" "run-waze-on-cluster-$f"
+    copy "$ROOT/run/waze-on-cluster/$f" "run-waze-on-cluster-$f"
 done
 
 if command -v journalctl >/dev/null 2>&1; then

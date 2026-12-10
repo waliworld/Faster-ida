@@ -139,6 +139,14 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
 void Service::write_status(int64_t now_ms)
 {
     status_ms_ = now_ms;
+    if (flush_sample_ms_ < 0 || now_ms - flush_sample_ms_ >= 5000) {
+        flush_sample_ms_ = now_ms;
+        const std::string snapshot = comp_->flush_report();
+        if (snapshot != flush_snapshot_) {
+            flush_snapshot_ = snapshot;
+            ++flush_generation_;
+        }
+    }
     StatusStamp stamp;
     stamp.valid = true;
     stamp.comp = comp_->status_generation();
@@ -150,12 +158,12 @@ void Service::write_status(int64_t now_ms)
     stamp.console_live = slots_.console_live(now_ms);
     if (stamp == status_stamp_)
         return;
-    const std::string key = server_->status_key(now_ms);
+    const std::string key = server_->status_key(now_ms) + flush_snapshot_;
     if (key == status_key_) {
         status_stamp_ = stamp;
         return;
     }
-    const std::string text = server_->status_text(now_ms);
+    const std::string text = server_->status_text(now_ms) + flush_snapshot_;
     const std::string tmp = cfg_.status_path + ".tmp";
     int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (fd < 0)

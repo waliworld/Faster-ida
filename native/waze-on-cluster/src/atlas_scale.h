@@ -27,6 +27,8 @@
 #include <thread>
 #include <vector>
 
+#include "duration_stats.h"
+
 namespace woc {
 
 class AtlasScaler {
@@ -140,6 +142,8 @@ public:
     bool take(std::vector<uint8_t> *out, uint64_t *id, const ScaleShape &shape, std::vector<uint8_t> *in = nullptr);
     /* Frames scaled since start. */
     uint64_t frames() const { return frames_.load(); }
+    /* Completed work observed by take(), reported on the offering thread. */
+    std::string timing_report() const;
 
 private:
     enum Stage { kIdle, kQueued, kDone };
@@ -157,7 +161,11 @@ private:
     /* The offering thread's while idle; the worker's while queued. */
     std::vector<uint8_t> in_, out_;
     uint64_t id_ = 0;
-    ScaleShape shape_, made_;
+    ScaleShape shape_, made_, last_taken_;
+    /* Handed over along with each frame by stage_'s release/acquire. */
+    int64_t queued_us_ = 0, began_us_ = 0, done_us_ = 0;
+    crk::DurationStats queue_, scale_, consume_;
+    uint64_t unusable_ = 0;
     AtlasScaler scaler_;
     std::thread thread_;
 };

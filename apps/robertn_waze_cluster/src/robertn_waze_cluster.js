@@ -157,7 +157,7 @@ class WazeClusterApp extends OnlineApp {
         this._pages = { main: false, logs: false };
         this._shownPage = 'main';   /* the page last shown, which shows again when the app does */
         this._hideTimer = null;
-        this._qr = { url: undefined, file: null, chain: Promise.resolve() };
+        this._qr = { url: undefined, file: null, sequence: 0, chain: Promise.resolve() };
         this._sawForeground = false;
         this._shutdownPromise = null;
         this._control = new WazeClusterControl({ log: logger });
@@ -664,38 +664,49 @@ class WazeClusterApp extends OnlineApp {
             return this._qr.chain;
         }
         this._qr.url = url;
-        this._qr.chain = this._qr.chain.then(() => {
-            /* the HMI reads the picture: the folder and the file world-readable */
-            try {
-                fs.mkdirSync(QR_DIR);
-            } catch (e) {
-                if (e.code !== 'EEXIST') {
-                    throw e;
-                }
+        const sequence = ++this._qr.sequence;
+        this._qr.chain = this._qr.chain.then(async () => {
+            if (this._shutdownPromise || sequence !== this._qr.sequence) {
+                return;
             }
-            fs.chmodSync(QR_DIR, 0o755);
-            const file = path.join(QR_DIR, `qr_${Date.now()}.png`);
-            fs.writeFileSync(file, getQrPng()(url).png);
-            fs.chmodSync(file, 0o644);
-            const bundle = rhmi.getResourceBundle();
+            /* The HMI reads the picture: the folder and the file world-readable. */
+            const file = path.join(QR_DIR, 'qr_' + Date.now() + '_' + sequence + '.png');
+            let bundle;
+            try {
+                try {
+                    fs.mkdirSync(QR_DIR);
+                } catch (e) {
+                    if (e.code !== 'EEXIST') {
+                        throw e;
+                    }
+                }
+                fs.chmodSync(QR_DIR, 0o755);
+                bundle = rhmi.getResourceBundle();
+                fs.writeFileSync(file, getQrPng()(url).png);
+                fs.chmodSync(file, 0o644);
+                await bundle.createResourceHandles([file]);
+                await this._components[LOGS_QR].setValue(0, 'Graphic', file, 'ResourceId');
+                await rhmi.flush();
+            } catch (err) {
+                if (sequence === this._qr.sequence) {
+                    this._qr.url = undefined;
+                }
+                await this._retireQr(bundle, file);
+                logger.warn('QR code failed: ' + (err && err.message));
+                return;
+            }
             const old = this._qr.file;
-            return Promise.resolve(bundle.createResourceHandles([file]))
-                .then(() => this._components[LOGS_QR].setValue(0, 'Graphic', file, 'ResourceId'))
-                .then(() => rhmi.flush())
-                .then(() => {
-                    this._qr.file = file;
-                    return old ? this._retireQr(bundle, old) : undefined;
-                });
-        }).catch((err) => {
-            this._qr.url = undefined;
-            logger.warn(`QR code failed: ${err && err.message}`);
+            this._qr.file = file;
+            if (old) {
+                await this._retireQr(bundle, old);
+            }
         });
         return this._qr.chain;
     }
 
     _retireQr(bundle, file) {
         return Promise.resolve()
-            .then(() => bundle.destroyResourceHandles([file]))
+            .then(() => bundle && bundle.destroyResourceHandles([file]))
             .catch((err) => logger.warn(`QR handle ${file}: ${err && err.message}`))
             .then(() => {
                 try {
@@ -708,7 +719,7 @@ class WazeClusterApp extends OnlineApp {
 
     _removeStaleQr() {
         try {
-            fs.readdirSync(QR_DIR).filter((n) => /^qr_\d+\.png$/.test(n))
+            fs.readdirSync(QR_DIR).filter((n) => /^qr_\d+(?:_\d+)?\.png$/.test(n))
                 .forEach((n) => fs.unlinkSync(path.join(QR_DIR, n)));
         } catch (e) {
             /* no folder yet */
@@ -725,14 +736,12 @@ class WazeClusterApp extends OnlineApp {
         this._control.close();
         this._logs.close();
         this._profiles.stop();
-        if (this._qr.file) {
-            try {
-                fs.unlinkSync(this._qr.file);
-            } catch (e) {
-                /* gone already */
-            }
-        }
-        this._shutdownPromise = Promise.resolve()
+        this._shutdownPromise = this._qr.chain
+            .then(() => {
+                if (this._qr.file) {
+                    return this._retireQr(null, this._qr.file);
+                }
+            })
             .then(() => this.destroyBundles().catch((err) =>
                 logger.info(`destroyBundles: ${err && err.message}`)))
             .then(() => process.exit(0));

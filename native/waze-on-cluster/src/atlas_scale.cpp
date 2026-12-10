@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Robert Nisipeanu
 #include "atlas_scale.h"
 
+#include <chrono>
 #include <cstring>
 #include <fcntl.h>
 #include <unistd.h>
@@ -23,6 +24,12 @@
 namespace woc {
 
 namespace {
+int64_t monotonic_us()
+{
+    return std::chrono::duration_cast<std::chrono::microseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
 const uint32_t kOne = 1u << 12;   /* the weights of one output pixel sum to this */
 
 #if defined(__SSE2__)
@@ -658,6 +665,7 @@ bool ScaleWorker::submit(std::vector<uint8_t> *atlas, uint64_t id, const ScaleSh
     in_.swap(*atlas);
     id_ = id;
     shape_ = shape;
+    queued_us_ = monotonic_us();
     if (!thread_.joinable())
         thread_ = std::thread(&ScaleWorker::run, this);
     {
@@ -672,17 +680,38 @@ bool ScaleWorker::take(std::vector<uint8_t> *out, uint64_t *id, const ScaleShape
 {
     if (stage_.load(std::memory_order_acquire) != kDone)
         return false;
+    const int64_t taken_us = monotonic_us();
     drain_done();
+    queue_.add(began_us_ - queued_us_);
+    scale_.add(done_us_ - began_us_);
+    consume_.add(taken_us - done_us_);
+    last_taken_ = shape_;
     if (made_ == shape && !out_.empty()) {
         out->swap(out_);
         *id = id_;
     } else {
+        ++unusable_;
         out->clear();
     }
     if (in)
         in->swap(in_);
     stage_.store(kIdle, std::memory_order_release);
     return true;
+}
+
+std::string ScaleWorker::timing_report() const
+{
+    if (!scale_.us.n)
+        return "";
+    const ScaleShape &s = last_taken_;
+    char shape[160];
+    std::snprintf(shape, sizeof shape, "%ux%u to %ux%u, unusable %llu",
+                  s.crop_w ? s.crop_w : s.w, s.crop_h ? s.crop_h : s.h, s.dw, s.dh,
+                  (unsigned long long)unusable_);
+    return std::string("CPU scale (last shape ") + shape + ", totals since feed start)\n" +
+           "  submit to worker: " + queue_.text() + "\n" +
+           "  configure and scale: " + scale_.text() + "\n" +
+           "  worker done to take: " + consume_.text() + "\n";
 }
 
 void ScaleWorker::run()
@@ -698,6 +727,7 @@ void ScaleWorker::run()
             if (stop_)
                 return;
         }
+        began_us_ = monotonic_us();
         if (made_ != shape_ || !scaler_.configured()) {
             made_ = ScaleShape();
             if (scaler_.configure(shape_.w, shape_.h, shape_.dw, shape_.dh, shape_.level_bits,
@@ -711,6 +741,7 @@ void ScaleWorker::run()
             scaler_.scale(in_.data(), &out_);
         else
             out_.clear();
+        done_us_ = monotonic_us();
         frames_++;
         stage_.store(kDone, std::memory_order_release);
         signal_done();

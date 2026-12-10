@@ -199,6 +199,12 @@ int main()
         uint64_t sid = 0;
         ok("ScaleWorker: take succeeds", w.take(&scaled, &sid, sh, &in) && sid == 7 && scaled.size() == 452u * 300);
         pfd.revents = 0;
+        const std::string report = w.timing_report();
+        ok("ScaleWorker: completed frame reports queue, work and consume durations",
+           report.find("submit to worker: 1 samples") != std::string::npos &&
+           report.find("configure and scale: 1 samples") != std::string::npos &&
+           report.find("worker done to take: 1 samples") != std::string::npos &&
+           report.find("unusable 0") != std::string::npos);
         ok("ScaleWorker: done_fd drained after take", ::poll(&pfd, 1, 0) == 0 && w.idle());
     }
 

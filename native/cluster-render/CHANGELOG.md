@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Saved logs include per-target host flush duration and refusal counts. Map submission skips long gaps in the frame clock in constant time.
+
 ## 1.9.5
 
 With `trim_exact_video_rows` enabled, partial exact video updates leave identical rows at the edges of their changed tiles in place, saving upload bandwidth for small changes. The setting is off by default.

@@ -175,6 +175,7 @@
 
 #include "asset.h"
 #include "canvas.h"
+#include "duration_stats.h"
 #include "governor.h"
 #include "graph.h"
 #include "layer.h"
@@ -601,6 +602,7 @@ public:
     std::vector<const Layer *> layers() const;
     /* The sum of the target's layers' write_stats(). */
     WriteStats write_stats(int target) const;
+    std::string flush_report() const;  /* per target, since renderer start */
     std::vector<const Asset *> assets() const;
     uint64_t owner_of(uint32_t id) const;
 
@@ -708,6 +710,8 @@ private:
         bool held_back = false;   /* the last render held a layer's write for the budget */
         uint64_t tag = 0;
         bool flush_failing = false;
+        crk::DurationStats flush_time;
+        uint64_t flush_refused = 0;
         /* The fade (above): where it is, what the layers were last
          * given and when, and while fading out, the layers drawn when the
          * target was last wanted. */

@@ -2063,6 +2063,10 @@ static void adaptive_budget()
     ok("starts at the 6000 KB/s ceiling", r.comp->governor().cap() == 6000u * 1024);
     r.gpu.flush_cost_us = 300000;   /* every flush now takes 300 ms */
     motion(3000);
+    const std::string report = r.comp->flush_report();
+    ok("flush timing reports the injected wall-clock duration on the target",
+       report.find("max 300.00 ms") != std::string::npos &&
+       report.find("refused 0") != std::string::npos);
     ok("slow flushes lower the cap one step", r.comp->governor().cap() == 5500u * 1024 &&
                                                r.comp->governor().reason().find("slow flush") != std::string::npos);
     motion(60000);

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Saved logs include CPU map scale queue, work and completion times for each active feed. A failed status or probe file write is retried.
+
 ## 1.16.2
 
 The CPU map scaler uses a faster, pixel-identical filter when the output is exactly half the source's width and height.

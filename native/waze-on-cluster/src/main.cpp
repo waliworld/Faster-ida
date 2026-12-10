@@ -384,6 +384,7 @@ int serve(Config cfg)
     std::string status;
     std::string last_status_json;
     std::string last_probe_txt;
+    bool probe_pending = true;
     bool active = true;
     bool last_active = true;
     bool last_live = false;
@@ -558,21 +559,19 @@ int serve(Config cfg)
                 errs_logged_ms = now;
             }
             const bool status_changed = status != last_status_json;
-            if (status_changed) {
-                write_sibling_file(cfg.str("fifo_path"), "status.json", status);
+            if (status_changed && write_sibling_file(cfg.str("fifo_path"), "status.json", status))
                 last_status_json = status;
-            }
             /* The framing probe and the renderer's own status (targets, the
              * map layer's writes, the upload cap), for the diagnostics. When
              * completely idle, skip the 1 s probe rebuild/rewrite and report
              * request once the idle snapshot is written. */
-            if (active || last_active || status_changed || detail_changed || last_probe_txt.empty()) {
+            if (active || last_active || status_changed || detail_changed || probe_pending) {
                 const std::string probe_txt =
                     producer.probe_report() + "stream: " + (detail.empty() ? "whole" : detail) + "\n" + feed.report();
-                if (probe_txt != last_probe_txt) {
-                    write_sibling_file(cfg.str("fifo_path"), "probe.txt", probe_txt);
+                probe_pending = probe_txt != last_probe_txt &&
+                                !write_sibling_file(cfg.str("fifo_path"), "probe.txt", probe_txt);
+                if (!probe_pending)
                     last_probe_txt = probe_txt;
-                }
                 if (active || last_probe_txt.empty())
                     feed.request_report();
             }
