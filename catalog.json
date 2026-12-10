@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "7dfc435a6fb61ea763a8f423bf3606cb81795fae",
+  "commit": "1c7c5c2744f7edba2765e4333a9885a6a5a83bf7",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.5",
+      "version": "1.9.6",
       "artifact": {
-        "name": "cluster-render@1.9.5.tgz",
-        "size": 1150358,
-        "sha256": "56303624b43da668f6d4eef662ec68c7ef152b09469f241986869307227f4f03",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/9c1ff80e8fbf5aadc12a1e4e105ebd48003bad6b/store-assets/cluster-render@1.9.5.tgz"
+        "name": "cluster-render@1.9.6.tgz",
+        "size": 1154885,
+        "sha256": "9225ca432b6607b94e47c34545591991c8cb631c525743c6f20bd66e733f0147",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/85017ab547a1d2798cc5d493ec2cbf6dc18a5c20/store-assets/cluster-render@1.9.6.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,24 +151,24 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.5"
+      "highest": "1.9.6"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
       "description": "Shows the CarPlay or Android Auto map on the instrument cluster, and on the HUD if you choose. On supported cars it turns on by itself after you install it and restart the head unit.",
-      "version": "1.7.2",
+      "version": "1.7.3",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.2.tgz",
-        "size": 110514,
-        "sha256": "857aae32b6932dcc192bcadac010312a0100cecbaee9f8f9e9651ec43ad42357",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/9c1ff80e8fbf5aadc12a1e4e105ebd48003bad6b/store-assets/robertn_waze_cluster@1.7.2.tgz"
+        "name": "robertn_waze_cluster@1.7.3.tgz",
+        "size": 110649,
+        "sha256": "7412bf4de733a084e0fc97787cc365d68bc37dad18ffcfb037977d1cf8c071aa",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/85017ab547a1d2798cc5d493ec2cbf6dc18a5c20/store-assets/robertn_waze_cluster@1.7.3.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.5",
-        "waze-on-cluster": "1.16.2"
+        "cluster-render": "1.9.6",
+        "waze-on-cluster": "1.16.3"
       },
       "mguHmi": [
         "ID7"
@@ -304,21 +304,21 @@
           "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
         }
       },
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/9c1ff80e8fbf5aadc12a1e4e105ebd48003bad6b/store-assets/robertn_waze_cluster.png",
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/85017ab547a1d2798cc5d493ec2cbf6dc18a5c20/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.2"
+      "highest": "1.7.3"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Maps on cluster",
       "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
-      "version": "1.16.2",
+      "version": "1.16.3",
       "artifact": {
-        "name": "waze-on-cluster@1.16.2.tgz",
-        "size": 4192208,
-        "sha256": "81b0d0360c355a72aeece999522ab7e309e7c0b8bedde1d624815fe6e1ee300c",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/9c1ff80e8fbf5aadc12a1e4e105ebd48003bad6b/store-assets/waze-on-cluster@1.16.2.tgz"
+        "name": "waze-on-cluster@1.16.3.tgz",
+        "size": 4196099,
+        "sha256": "398237739d4eae0b81d0cd168c3ed2ca499ece7fed46c43fe8f02f5f4650e2bc",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/85017ab547a1d2798cc5d493ec2cbf6dc18a5c20/store-assets/waze-on-cluster@1.16.3.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
@@ -458,7 +458,7 @@
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.2"
+      "highest": "1.16.3"
     }
   ]
 }
