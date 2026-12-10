@@ -8,40 +8,48 @@
     {
       "path": "cluster-render",
       "mode": "0755",
-      "sha256": "dcd6f55f3066c2737d72c7e1f70afa9e06da5cfa59561c13065b5f04a96f632c"
+      "sha256": "dcd6f55f3066c2737d72c7e1f70afa9e06da5cfa59561c13065b5f04a96f632c",
+      "from": "files/cluster-render"
     },
     {
       "path": "cluster-render-idrive7",
       "mode": "0755",
-      "sha256": "b433caca4f42b40b5c79e7024e0187821fe05d978ecc7e748d06afa945ea33dc"
+      "sha256": "b433caca4f42b40b5c79e7024e0187821fe05d978ecc7e748d06afa945ea33dc",
+      "from": "files/cluster-render-idrive7"
     },
     {
       "path": "cluster-render-idrive8",
       "mode": "0755",
-      "sha256": "5fd690d8808f88d03ee0e13517f792c68b0b1437dbbae9d4f4638c3301605942"
+      "sha256": "5fd690d8808f88d03ee0e13517f792c68b0b1437dbbae9d4f4638c3301605942",
+      "from": "files/cluster-render-idrive8"
     },
     {
       "path": "cluster-render.conf",
       "mode": "0644",
-      "sha256": "9ee12d484b0654f43af4027e323780f4a3ed487b852b3b779fd6bdadf0f5dabb"
+      "sha256": "9ee12d484b0654f43af4027e323780f4a3ed487b852b3b779fd6bdadf0f5dabb",
+      "from": "files/cluster-render.conf"
     },
     {
       "path": "cluster_render_client.js",
       "mode": "0644",
-      "sha256": "9b23c4c8f352158c7a990d971beff4c4504245de434a418792cd19547b59bcce"
+      "sha256": "9b23c4c8f352158c7a990d971beff4c4504245de434a418792cd19547b59bcce",
+      "from": "files/cluster_render_client.js"
     },
     {
       "path": "cluster_render_text.js",
       "mode": "0644",
-      "sha256": "dc159624c4265f26c54fd92e69c892a4cfdf6c508b3dd1a16a49284f1cd02426"
+      "sha256": "dc159624c4265f26c54fd92e69c892a4cfdf6c508b3dd1a16a49284f1cd02426",
+      "from": "files/cluster_render_text.js"
     }
   ],
   "units": [
     {
-      "name": "cluster-render.socket"
+      "name": "cluster-render.socket",
+      "from": "units/cluster-render.socket"
     },
     {
-      "name": "cluster-render.service"
+      "name": "cluster-render.service",
+      "from": "units/cluster-render.service"
     }
   ],
   "enable": [
