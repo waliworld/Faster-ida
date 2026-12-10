@@ -4,7 +4,7 @@
   "version": "0.9.5",
   "title": "Cluster renderer",
   "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-  "mguHmi": ["ID7", "ID8"],
+  "mguHmi": ["ID7"],
   "requires": { "mgu-deploy": "0.4.0" },
   "uninstallable": true,
   "build": ["make", "target"],
