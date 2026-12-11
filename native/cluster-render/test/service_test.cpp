@@ -3042,6 +3042,33 @@ static void hidden_center_replacement()
     style.host(map);
     r.pump(650);
     ok("BC: an unopened Waze window expires even if the selection repeats", !producer.hosts.count("map") && standalone == 66);
+
+    // At the old per-client limit, a refusal made the style abandon in-place switches.
+    // Keep the gauge and 63 existing layers live while preparing the next center.
+    cr::LayerOptions visible = center;
+    visible.w = visible.h = 8;
+    cr::LayerOptions hidden = visible;
+    hidden.visible = false;
+    std::vector<uint32_t> old, incoming;
+    for (unsigned n = 0; n < 63; ++n)
+        old.push_back(style.effect(visible, fx));
+    style.host(none);
+    r.pump(100);
+    for (unsigned n = 0; n < 16; ++n)
+        incoming.push_back(style.effect(hidden, fx));
+    r.pump(100);
+    ok("BC: a full style can prepare a new center over the socket while gauges stay shown",
+       states.errors.empty() && states.layer[incoming.back()] == "hidden" && states.layer[gauge] == "shown");
+    for (unsigned n = 0; n < incoming.size(); ++n) {
+        style.set(old[n], hidden);
+        style.set(incoming[n], visible);
+    }
+    style.host(map);
+    r.pump(20);
+    ok("BC: the replacement can be shown in place at capacity with the same graph and shaders",
+       states.errors.empty() && on_panel(true) && states.layer[incoming.back()] == "shown" &&
+       states.layer[gauge] == "shown" && standalone == 66 && panel == r.gpu.graph("panel") &&
+       r.port.requests == requests && r.gpu.next_effect == shaders);
 }
 
 /* A host from layers (PROTOCOL.md "Hosting from layers"): a theme drawing

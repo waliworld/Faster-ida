@@ -1450,6 +1450,58 @@ static void layer_limits()
     ok("a client gone frees its share", add(3, 0) != 0);
 }
 
+/* A center change stages its replacement while the current gauges stay up. */
+static void hidden_panel_overlap()
+{
+    Rig r;
+    std::string err;
+    auto make = [&](uint64_t owner, int target, bool shown, uint32_t canvas = 0) {
+        LayerParams p = params(Klass::Overlay, R(0, 0, 16, 16));
+        p.visible = shown;
+        p.canvas = canvas;
+        return r.comp->add_effect(owner, target, p, "", kFill, 0, r.now, &err);
+    };
+    CanvasSpec cs;
+    cs.w = cs.h = 32;
+    const uint32_t canvas = r.comp->add_canvas(1, r.panel, cs, &err);
+    std::vector<uint32_t> live;
+    for (unsigned n = 0; n < 64; ++n)
+        live.push_back(make(1, r.panel, true));
+    ok("center overlap: existing panel filled", canvas && live.back());
+    ok("center overlap: a hidden map effect cannot use a panel staging slot",
+       !make(1, r.map, false) && err == "too many layers");
+    std::vector<uint32_t> next;
+    for (unsigned n = 0; n < 16; ++n)
+        next.push_back(make(1, r.panel, false, n % 2 ? 0 : canvas));
+    const bool prepared = std::find(next.begin(), next.end(), 0u) == next.end();
+    ok("center overlap: 16 replacement effects can be prepared on the panel and in its canvas", prepared);
+    if (!prepared)
+        return;
+    ok("center overlap: a seventeenth extra effect is refused", !make(1, r.panel, false) && err == "too many layers");
+    Layer *child = r.comp->layer(1, next.front());
+    LayerParams reveal = child->params;
+    reveal.visible = true;
+    ok("center overlap: a 65th visible layer is refused without changing the hidden layer",
+       !r.comp->check(child, reveal, &err) && err == "too many layers" && !child->params.visible);
+    unsigned other = 0;
+    for (unsigned n = 0; n < 16; ++n)
+        other += make(2, r.map, true) != 0;
+    ok("center overlap: 16 slots remain for another client", other == 16);
+    ok("center overlap: every staged layer counts toward the service limit",
+       !make(2, r.panel, false) && err == "too many layers");
+    Layer *old = r.comp->layer(1, live.back());
+    old->params.visible = false;
+    r.comp->changed(old);
+    ok("center overlap: hiding an old layer lets the new canvas child appear on the same switch",
+       r.comp->check(child, reveal, &err));
+    child->params = reveal;
+    r.comp->changed(child);
+    r.comp->remove(1, live.front());
+    ok("center overlap: dropping an old layer frees a regular slot", make(1, r.panel, true) != 0);
+    r.comp->remove_owner(1);
+    ok("center overlap: disconnect releases staged and ordinary slots", make(2, r.panel, true) != 0);
+}
+
 /* 96 small image layers changing every tick, far past the 5500 KB/s ceiling
  * (UploadPacer: the layers staged in a tick are charged after its flush, so
  * one flush may overdraw the allowance): in any window of t, at most t of the
@@ -4190,6 +4242,7 @@ int main()
     cutouts_republished();
     limits();
     layer_limits();
+    hidden_panel_overlap();
     many_layers_within_budget();
     adaptive_budget();
     assets();

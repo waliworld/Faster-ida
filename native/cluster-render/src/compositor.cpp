@@ -219,21 +219,45 @@ bool Compositor::map_mask_effects()
     return map_mask_fx_[1] != 0;
 }
 
-uint32_t Compositor::admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err)
+/* Only hidden panel effects can use the overlap allowance. A reveal needs
+ * a regular slot even though it does not allocate a layer. Canvas children
+ * count just like standalone effects. */
+bool Compositor::layers_fit(uint64_t owner, unsigned added, unsigned regular_added) const
+{
+    size_t total = layers_.size() + added;
+    for (const auto &ck : canvases_)
+        total += ck.second.layers.size();
+    if (total > limits_.layers)
+        return false;
+    if (total <= limits_.per_client)
+        return true;
+
+    size_t mine = added, regular = regular_added;
+    auto count = [&](const auto &entries) {
+        for (const auto &kv : entries) {
+            const Entry &e = kv.second;
+            if (e.owner != owner)
+                continue;
+            ++mine;
+            const Layer &l = *e.layer;
+            if (l.params.visible || l.layer_kind() != LayerKind::Effect || slots_->targets()[l.target()].name != "panel")
+                ++regular;
+        }
+    };
+    count(layers_);
+    for (const auto &ck : canvases_)
+        count(ck.second.layers);
+    const size_t reserve = std::min(16u, limits_.per_client / 4);
+    return regular <= limits_.per_client && mine <= limits_.per_client + reserve;
+}
+
+uint32_t Compositor::admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err, bool staged)
 {
     if (target < 0 || target >= (int)targets_.size()) {
         *err = "unknown target";
         return 0;
     }
-    uint32_t mine = 0, all = (uint32_t)layers_.size();
-    for (const auto &kv : layers_)
-        mine += kv.second.owner == owner;
-    for (const auto &ck : canvases_) {
-        all += (uint32_t)ck.second.layers.size();
-        for (const auto &kv : ck.second.layers)
-            mine += kv.second.owner == owner;
-    }
-    if (all >= limits_.layers || mine >= limits_.per_client) {
+    if (!layers_fit(owner, 1, staged ? 0 : 1)) {
         *err = "too many layers";
         return 0;
     }
@@ -714,7 +738,8 @@ uint32_t Compositor::add_effect(uint64_t owner, int target, const LayerParams &l
     const int fx = compile(vs.empty() ? kQuadVertexShader : vs, fs, err);
     if (!fx)
         return 0;
-    const uint32_t id = admit(owner, target, 0, err);
+    const bool staged = !lp.visible && slots_->targets()[target].name == "panel";
+    const uint32_t id = admit(owner, target, 0, err, staged);
     if (!id) {
         drop_effect(fx);
         return 0;
@@ -4200,6 +4225,14 @@ bool Compositor::view_effects(std::string *err)
 
 bool Compositor::check(const Layer *l, const LayerParams &p, std::string *err)
 {
+    if (!l->params.visible && p.visible && l->layer_kind() == LayerKind::Effect &&
+        slots_->targets()[l->target()].name == "panel") {
+        const Entry *e = find(l->id());
+        if (e && !layers_fit(e->owner, 0, 1)) {
+            *err = "too many layers";
+            return false;
+        }
+    }
     if (l->layer_kind() != LayerKind::Video)
         return true;
     std::vector<VideoSpec> specs = video_specs(), real = video_specs(true);

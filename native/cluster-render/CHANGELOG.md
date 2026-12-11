@@ -4,6 +4,7 @@
 
 ## 1.9.14
 
+- Styles can prepare up to 16 hidden replacement panel effects alongside their regular layers during a center change. Showing them uses the existing limit of 64 regular layers per client. All staged effects count toward the service limit of 96.
 - When cycling center views with the BC button, keep a hidden phone map assigned to the panel while the style replaces its last drawn layer or opens a new Waze window over the existing gauges. A request to release the map to BMW still takes effect immediately.
 - The renderer log records the client, operation, reference and reason when a request is refused, with repeated messages rate-limited per connection.
 

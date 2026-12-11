@@ -71,8 +71,12 @@ lacks.
 | `slot` | `ref`, `slot`: the frame in that slot of the layer's shared buffer is its next frame, as an `F` frame would be |
 | `status` | — (answered by a `status` event) |
 
-A client has at most 64 layers and all clients together 96 (past either, a
-layer is refused with `too many layers`); a client has at most 16 assets,
+A client can have 64 regular layers and can prepare up to 16 additional hidden
+panel effects while switching views. Effects inside a panel canvas count too.
+Hide or drop the outgoing effect before revealing its replacement if all 64
+regular slots are in use. All clients together can have 96 layers, including
+hidden effects. A create or reveal past these limits returns `too many layers`.
+A client has at most 16 assets,
 all clients together 32 (past either: `too many assets`).
 
 Video layers: all clients together have at most 8 (past it: `too many

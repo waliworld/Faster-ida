@@ -200,7 +200,7 @@ struct CompositorLimits {
      * needs dozens; one large shader drawing many pieces instead has been
      * reported to restart the KOMBI. */
     uint32_t layers = 96;               /* across all clients */
-    uint32_t per_client = 64;
+    uint32_t per_client = 64;           /* regular layers; hidden panel effects may use staging slots */
     /* Video buffers on the display, each an atlas and two packed buffers:
      * a video drawing itself, or a target's composite of its videos. */
     uint32_t videos = 2;
@@ -509,8 +509,8 @@ public:
      * value, a cut-out, or a host of it or into it. */
     bool uses(uint64_t owner, int target) const;
     /* Whether layer l may take params p (before they are set and
-     * changed()): a video's display buffers and memory stay within the
-     * limits; false with *err. */
+     * changed()): drawing a staged effect or changing a video's display
+     * buffers and memory must still fit the limits. False with *err. */
     bool check(const Layer *l, const LayerParams &p, std::string *err);
     /* The target's composite of its videos; null while it has none. */
     const CompositeVideo *composite(int target) const;
@@ -811,7 +811,8 @@ private:
         const char *error = nullptr;
     };
 
-    uint32_t admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err);
+    bool layers_fit(uint64_t owner, unsigned added, unsigned regular_added) const;
+    uint32_t admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err, bool staged = false);
     /* real: every video's own composability, no hold (as once the holds
      * are over). */
     std::vector<VideoSpec> video_specs(bool real = false) const;
