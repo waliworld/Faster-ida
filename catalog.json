@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "472b9078466d18eac5901930e66575cc311a3c47",
+  "commit": "45dc7547cf2aeb518b9e4ae8ee3a8253efa38112",
   "components": [
     {
       "id": "cluster-render",
@@ -163,7 +163,7 @@
         "name": "robertn_waze_cluster@1.7.5.tgz",
         "size": 112046,
         "sha256": "10389e5ab1892de307e757dc408352ee47cd9885831fe1748d8f1ac2a31f7e7b",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/472b9078466d18eac5901930e66575cc311a3c47/store-assets/robertn_waze_cluster@1.7.5.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/45dc7547cf2aeb518b9e4ae8ee3a8253efa38112/store-assets/robertn_waze_cluster@1.7.5.tgz"
       },
       "build": "unit",
       "requires": {
@@ -318,7 +318,7 @@
         "name": "waze-on-cluster@1.16.5.tgz",
         "size": 4198700,
         "sha256": "3a361ba271b5e005304db9b6e2bf51a7fd335443f429f59101f77e144790b433",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/472b9078466d18eac5901930e66575cc311a3c47/store-assets/waze-on-cluster@1.16.5.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/45dc7547cf2aeb518b9e4ae8ee3a8253efa38112/store-assets/waze-on-cluster@1.16.5.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
