@@ -1,10 +1,12 @@
 # Faster-ida iDrive 7 test packages
 
-This release includes cluster-render 1.9.8, waze-on-cluster 1.16.4, and
-the Maps on cluster app 1.7.4. Open **Maps on cluster → Logs → Save logs**
-to export rendering and map timings. Download the archive through the
-car's Wi-Fi hotspot using the QR code or **Address**.
+The main Store branch offers Cluster renderer 1.9.8, Waze on Cluster
+1.16.5 and the Maps on cluster app 1.7.5. Follow `waliworld/Faster-ida`
+on branch `main` in MGU Store or use the HTTPS catalog for that branch.
 
-Follow **Branch main** in MGU Store or add the HTTPS catalog for this
-branch. The release builds and branch package checks ran on the host.
-Physical MGU testing is pending.
+Open **Maps on cluster → Logs → Save logs** to export rendering and
+map timings. Download the log archive through the car's Wi-Fi hotspot
+using the QR code or **Address**.
+
+The packages passed the host and iDrive 7 binary checks. Physical MGU
+testing is pending.

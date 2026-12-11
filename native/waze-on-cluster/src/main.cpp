@@ -83,6 +83,8 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"hide_bmw_guidance\":" + (s.guide_hold ? "1" : "0") +
            ",\"guide_disabled\":" + (s.guide_disabled ? "1" : "0") +
            ",\"cluster\":" + (s.cluster ? "1" : "0") +
+           ",\"cluster_layout\":" + std::to_string(s.cluster_layout) +
+           (s.cluster_layout_limited ? ",\"cluster_layout_limited\":1" : "") +
            ",\"hud\":" + (s.hud ? "1" : "0") + ",\"hud_state\":" + json_escape(s.hud_state) +
            ",\"hud_width_pct\":" + std::to_string(s.hud_width_pct) +
            ",\"hud_x\":" + std::to_string(s.hud_offset_x) + ",\"hud_y\":" + std::to_string(s.hud_offset_y) +
@@ -135,6 +137,10 @@ public:
             }
         } else if (cmd == "cluster" && on != msg.end() && (on->second == "0" || on->second == "1")) {
             feeds_->set_cluster(on->second == "1");
+        } else if (cmd == "cluster-layout" && msg.count("layout")) {
+            const std::string &layout = msg.at("layout");
+            if (layout.size() == 1 && layout[0] >= '0' && layout[0] <= '5')
+                feeds_->set_cluster_layout((unsigned)(layout[0] - '0'));
         } else if (cmd == "hud" && (on != msg.end() || pct != msg.end() || hx != msg.end() || hy != msg.end() ||
                                     keep != msg.end())) {
             if (on != msg.end()) {
@@ -264,7 +270,7 @@ int serve(Config cfg)
         {"dirty_threshold", 0, 64}, {"dirty_settle_ms", 0, 3600000}, {"tex_level_bits", 0, 3},
         {"target_fps", 0, 60},      {"picture_fps", 0, 60},          {"pan_blocks", 0, 1},
         {"stall_ms", 1000, 600000},
-        {"cluster", 0, 1},          {"hud", 0, 1},                   {"hud_fps", 1, 30},
+        {"cluster", 0, 1},          {"cluster_layout", 0, 5},        {"hud", 0, 1}, {"hud_fps", 1, 30},
         {"hud_width_pct", 0, 100},  {"hud_offset_x", -800, 800},     {"hud_offset_y", -800, 800},
         {"hud_scale_down", 0, 1},   {"hud_round_corners", 0, 1},     {"hud_black_background", 0, 1},
         {"hud_keep_shown", 0, 1},
@@ -310,6 +316,7 @@ int serve(Config cfg)
     fc.socket = cfg.str("render_socket");
     if (const char *why = parse_map_rect(cfg.str("map_rect"), &fc.rect))
         log_warn("map_rect = %s is ignored: %s; the map area instead", cfg.str("map_rect").c_str(), why);
+    fc.cluster_layout = (unsigned)cfg.num("cluster_layout");
     fc.hud_width_pct = (unsigned)cfg.num("hud_width_pct");
     if (fc.hud_width_pct && fc.hud_width_pct < 20) {
         log_warn("hud_width_pct %u: 0 or 20-100; the default box instead", fc.hud_width_pct);

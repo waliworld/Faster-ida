@@ -142,6 +142,8 @@ class FakeRender extends LineServer {
         /* the HUD: off by default; its state while on (hudState null: as the map) */
         this.hud = 0;
         this.cluster = 1;
+        this.clusterLayout = 0;
+        this.hosted = false;
         this.hudState = null;
         /* the HUD map kept shown over BMW's pop-ups (null: a tool without the field) */
         this.hudKeep = 0;
@@ -176,6 +178,8 @@ class FakeRender extends LineServer {
         /* turnCard null: a tool without the turn card */
         if (this.turnCard !== null && this.turnCard !== undefined) s.turn_card = this.turnCard;
         if (this.turnCardBlocked) s.turn_card_blocked = this.turnCardBlocked;
+        if (this.clusterLayout !== null) s.cluster_layout = this.clusterLayout;
+        if (this.hosted) s.hosted = 1;
         if (this.hide !== null) {
             s.hide_bmw_guidance = this.hide;
             s.guide_disabled = this.guideDisabled;
@@ -211,6 +215,10 @@ class FakeRender extends LineServer {
         if (msg.cmd === 'cluster' && msg.on !== undefined) {
             this.cluster = Number(msg.on);
             if (!this.statusDelayMs) this._broadcast(this._status());
+        }
+        if (msg.cmd === 'cluster-layout' && this.clusterLayout !== null) {
+            this.clusterLayout = Number(msg.layout);
+            this._broadcast(this._status());
         }
         if (msg.cmd === 'hud' || msg.cmd === 'cluster') {
             if (this.statusDelayMs) {
@@ -381,7 +389,8 @@ class FakePatch extends LineServer {
             else if (!this.profileMute) this._profile(msg, socket);
             return;
         }
-        const MAP = { cluster: ['cluster'], hud: ['hud'], 'hud-size': ['hud_width_pct'], 'hud-pos': ['hud_offset_x', 'hud_offset_y'],
+        const MAP = { cluster: ['cluster'], 'cluster-layout': ['cluster_layout'], hud: ['hud'],
+            'hud-size': ['hud_width_pct'], 'hud-pos': ['hud_offset_x', 'hud_offset_y'],
             'hud-keep-shown': ['hud_keep_shown'] };
         if (MAP[msg.cmd]) {
             if (!('profile' in msg) ? this._ownSettings() : this.current === undefined || msg.profile !== this.current ||
@@ -390,7 +399,8 @@ class FakePatch extends LineServer {
                     settings: this.map, own_settings: this._ownSettings() });
                 return;
             }
-            const v = msg.cmd === 'hud-pos' ? [msg.hud_x, msg.hud_y] : [msg.cmd === 'hud-size' ? msg.hud_width_pct : msg.on];
+            const v = msg.cmd === 'hud-pos' ? [msg.hud_x, msg.hud_y] :
+                [msg.cmd === 'cluster-layout' ? msg.cluster_layout : msg.cmd === 'hud-size' ? msg.hud_width_pct : msg.on];
             this.map = Object.assign({}, this.map);
             MAP[msg.cmd].forEach((k, i) => { this.map[k] = v[i]; });
             /* answered once saved, with the settings in effect */

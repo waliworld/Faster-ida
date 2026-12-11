@@ -109,6 +109,7 @@ const HEAD_HUD_NAME = 'wocHeadHud';
 const HUD_NAME = 'wocHud';
 const HUD_KEEP_NAME = 'wocHudKeep';
 const SHOW_ON_NAME = 'wocShowOn';
+const CLUSTER_LAYOUT_NAME = 'wocClusterLayout';
 const PROFILE_NAME = 'wocProfile';
 const PROFILE_STATUS_NAME = 'wocProfileStatus';
 const HUD_SIZE_NAME = 'wocHudSize';
@@ -234,7 +235,7 @@ class WazeClusterApp extends OnlineApp {
         }
         const names = [STATUS_NAME, MAP_NAME, RESTART_STATUS_NAME, ENABLE_NAME, DISABLE_NAME, WIFI_NAME, WIFI_HINT_NAME, AA_STATUS_NAME,
             AA_ENABLE_NAME, AA_DISABLE_NAME, AA_ZOOM_NAME, AA_ZOOM_OUT_NAME, AA_ZOOM_IN_NAME, AA_CARD_NAME, RESTART_NAME, GUIDE_NAME, TURN_CARD_NAME, TURN_CARD_SHOW_NAME, TURN_CARD_HINT_NAME,
-            HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
+            HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
                 LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL], LOGS_ROW_NAMES);
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
@@ -281,6 +282,11 @@ class WazeClusterApp extends OnlineApp {
         this._components[SHOW_ON_NAME].on('action', (ev) => this._press(SHOW_ON_NAME, () => {
             delete this._written[`cell:${SHOW_ON_NAME}:SelectedItem`];
             this._control.showOn(SHOWN_ON[ev && ev.row]);
+            this._render();
+        }));
+        this._components[CLUSTER_LAYOUT_NAME].on('action', (ev) => this._press(CLUSTER_LAYOUT_NAME, () => {
+            delete this._written[`cell:${CLUSTER_LAYOUT_NAME}:SelectedItem`];
+            this._control.setClusterLayout(ev && ev.row);
             this._render();
         }));
         /* the SDK writes the slider's new step after telling it: the step it
@@ -549,7 +555,8 @@ class WazeClusterApp extends OnlineApp {
         const key = `visible:${name}`;
         if (this._written[key] !== visible) {
             this._written[key] = visible;
-            Promise.resolve(this._components[name].setVisible(visible))
+            const comp = this._components[name];
+            Promise.resolve(comp.setVisible ? comp.setVisible(visible) : comp.setProperty('Visible', visible ? 1 : 0, 'UInt'))
                 .catch((err) => logger.warn(`${name} visibility failed: ${err && err.message}`));
         }
     }
@@ -571,9 +578,6 @@ class WazeClusterApp extends OnlineApp {
         const c = this._control;
         [[ENABLE_NAME, t('Patch')], [DISABLE_NAME, t('Remove patch')], [AA_ENABLE_NAME, t('Patch')], [AA_DISABLE_NAME, t('Remove patch')],
             [AA_ZOOM_OUT_NAME, t('Zoom out')], [AA_ZOOM_IN_NAME, t('Zoom in')], [HEAD_GENERAL_NAME, t('General')], [LOGS_NAME, t('Logs')],
-            [HEAD_HUD_NAME, t('HUD')],
-            [HUD_MOVE_NAMES.left, t('Move left')], [HUD_MOVE_NAMES.right, t('Move right')], [HUD_MOVE_NAMES.up, t('Move up')],
-            [HUD_MOVE_NAMES.down, t('Move down')], [HUD_CENTRE_NAME, t('Centre')],
             [RESTART_NAME, t('Restart head unit')]].forEach(([name, text]) => this._write(name, text));
         this._write(STATUS_NAME, c.statusText());
         this._write(MAP_NAME, c.mapText());
@@ -606,6 +610,18 @@ class WazeClusterApp extends OnlineApp {
             this._writeCell(SHOW_ON_NAME, 'ItemText', row === 0 && shownOn < 0 ? '—' : text, 'Text', row));
         this._writeCell(SHOW_ON_NAME, 'SelectedItem', Math.max(shownOn, 0), 'UInt');
         this._setEnabled(SHOW_ON_NAME, c.canChooseShownOn());
+        const clusterLayout = c.clusterLayout(), showLayout = clusterLayout !== null && c.clusterOn() === true;
+        this._setVisibleComp(CLUSTER_LAYOUT_NAME, showLayout);
+        if (showLayout) {
+            const limited = c.renderStatus.cluster_layout_limited;
+            this._writeCell(CLUSTER_LAYOUT_NAME, 'HeaderText',
+                limited || c.renderStatus.hosted ? `${t('Cluster map layout')} · ${t('Unavailable')}` : t('Cluster map layout'), 'Text');
+            const pct = t('{0} %', 85);
+            [t('Standard'), ...[t('Centre'), t('Move left'), t('Move right'), t('Move up'), t('Move down')].map((word) => `${pct} · ${word}`)]
+                .forEach((word, row) => this._writeCell(CLUSTER_LAYOUT_NAME, 'ItemText', word, 'Text', row));
+            this._writeCell(CLUSTER_LAYOUT_NAME, 'SelectedItem', limited ? 0 : clusterLayout, 'UInt');
+            this._setEnabled(CLUSTER_LAYOUT_NAME, c.canSetClusterLayout());
+        }
         const profiles = this._profiles;
         this._write(PROFILE_NAME, t('Own settings for this driver'));
         this._setSelected(PROFILE_NAME, profiles.ownShown());
@@ -624,6 +640,17 @@ class WazeClusterApp extends OnlineApp {
         const cardHint = c.turnCardHint();
         this._write(TURN_CARD_HINT_NAME, cardHint);
         this._setVisibleComp(TURN_CARD_HINT_NAME, cardHint !== '');
+        const showHud = c.hudOn() === true;
+        [HEAD_HUD_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME, HUD_CENTRE_NAME, ...Object.values(HUD_MOVE_NAMES)]
+            .forEach((n) => this._setVisibleComp(n, showHud));
+        if (!showHud) {
+            [HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_CENTRE_NAME, ...Object.values(HUD_MOVE_NAMES)]
+                .forEach((n) => this._setEnabled(n, false));
+            return;
+        }
+        [[HEAD_HUD_NAME, t('HUD')], [HUD_MOVE_NAMES.left, t('Move left')], [HUD_MOVE_NAMES.right, t('Move right')],
+            [HUD_MOVE_NAMES.up, t('Move up')], [HUD_MOVE_NAMES.down, t('Move down')], [HUD_CENTRE_NAME, t('Centre')]]
+            .forEach(([name, value]) => this._write(name, value));
         this._write(HUD_NAME, c.hudText());
         this._write(HUD_KEEP_NAME, t("Keep HUD map over BMW's pop-ups"));
         this._setSelected(HUD_KEEP_NAME, c.hudKeepShown() === true);

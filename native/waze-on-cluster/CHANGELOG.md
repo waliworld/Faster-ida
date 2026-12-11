@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.16.5
+
+Cluster map layout changes resize or move the existing GPU layer. Each driver can keep a layout while their cluster style controls any hosted map window.
+
+Moving a hosted map without changing its crop, size or video-buffer alignment keeps its existing texture and video layer.
+
 ## 1.16.4
 
 Vertical-only resizing avoids intermediate row copies while preserving the box-filter output. The CPU filter supports exact 2x on both axes for callers that need it.

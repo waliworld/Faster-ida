@@ -99,7 +99,7 @@ function askAll(list) {
 function ask(obj) { return askAll([obj]).then(function (r) { return r[0]; }); }
 /* The settings the render reads: map.state.conf as key -> number, and its keys in order. */
 function state() {
-    var s = {};
+    var s = { cluster_layout: 0 };
     fs.readFileSync(STATE, 'utf8').split('\n').forEach(function (l) {
         var m = /^(\w+) = (-?\d+)$/.exec(l);
         if (m) s[m[1]] = Number(m[2]);
@@ -107,10 +107,13 @@ function state() {
     return s;
 }
 function profiles() { var t = fs.readFileSync(PROFILES, 'utf8'); try { return JSON.parse(t); } catch (e) { throw new Error(e.message + ': ' + t); } }
-function settings(cluster, hud, pct, x, y, keep) {
-    return { cluster: cluster, hud: hud, hud_width_pct: pct, hud_offset_x: x, hud_offset_y: y, hud_keep_shown: keep || 0 };
+function settings(cluster, hud, pct, x, y, keep, layout) {
+    return { cluster: cluster, cluster_layout: layout || 0, hud: hud, hud_width_pct: pct, hud_offset_x: x,
+             hud_offset_y: y, hud_keep_shown: keep || 0 };
 }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+/* map.state.conf's settings, in whatever order its lines are */
+function sameKeys(a, b) { return Object.keys(b).length === Object.keys(a).length && Object.keys(b).every(function (k) { return a[k] === b[k]; }); }
 /* For a check that nothing is written: past the save's delay. */
 function saved() { return sleep(SAVE_MS + 150); }
 /* For a check that something is written: until it holds, at most 10 s
@@ -202,7 +205,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     r = await ask({ cmd: 'profile', id: B });
     ok('another profile, without its own: the shared settings, changed', r.ok && r.own === false && r.changed === true &&
         same(r.settings, settings(1, 1, 70, 0, 0)));
-    ok('map.state.conf: the shared settings, every key', await when(function () { return same(state(), settings(1, 1, 70, 0, 0)); }), JSON.stringify(state()));
+    ok('map.state.conf: the shared settings, every key', await when(function () { return sameKeys(state(), settings(1, 1, 70, 0, 0)); }), JSON.stringify(state()));
     ok('profiles.json: A\'s own settings with its change, the shared ones in effect', await when(function () {
         pf = profiles();
         return same(pf.own[A], settings(1, 1, 50, 0, 0)) && pf.active === null;
@@ -217,23 +220,23 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     ok('back to A: its own settings, changed', r.ok && r.own === true && r.changed === true && same(r.settings, settings(1, 1, 50, 0, 0)));
     ok('map.state.conf: A\'s; profiles.json: the shared settings with B\'s changes', await when(function () {
         pf = profiles();
-        return same(state(), settings(1, 1, 50, 0, 0)) && same(pf.shared, settings(0, 1, 70, 40, -20)) && pf.active === A;
+        return sameKeys(state(), settings(1, 1, 50, 0, 0)) && same(pf.shared, settings(0, 1, 70, 40, -20)) && pf.active === A;
     }), JSON.stringify(pf));
     r = await ask({ cmd: 'profile', id: A });
     ok('the same profile again: nothing changes', r.ok && r.own === true && r.changed === false);
 
     /* The format a patchd and render without profiles read. */
     var lines = fs.readFileSync(STATE, 'utf8').split('\n').filter(Boolean);
-    ok('map.state.conf: only "key = whole number" lines of the six map keys (0.9.x reads them, leaving out hud_keep_shown)',
-        lines.length === 6 && lines.every(function (l) {
-            return /^(cluster|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l);
+    ok('map.state.conf: only "key = whole number" lines of map keys',
+        lines.every(function (l) {
+            return /^(cluster|cluster_layout|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l);
         }), lines.join('|'));
 
     /* Untick: the shared settings back, the copy gone. */
     r = await ask({ cmd: 'profile-own', id: A, on: 0 });
     ok('unticked: the shared settings, changed', r.ok && r.own === false && r.changed === true && same(r.settings, settings(0, 1, 70, 40, -20)));
     ok('unticked: map.state.conf the shared settings; profiles.json without profiles', await when(function () {
-        return same(state(), settings(0, 1, 70, 40, -20)) && same(profiles(), { shared: null, own: {}, active: null });
+        return sameKeys(state(), settings(0, 1, 70, 40, -20)) && same(profiles(), { shared: null, own: {}, active: null });
     }), JSON.stringify(profiles()));
 
     /* A burst of switches, sent at once: one write, after the last. */
@@ -252,7 +255,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     ok('a burst of switches: written after the last, as it ends', await when(function () {
         pf = profiles();
         return ino(PROFILES) !== pIno && ino(STATE) !== sIno && pf.active === null && same(pf.own[A], settings(0, 1, 40, 40, -20)) &&
-            same(state(), settings(0, 1, 70, 40, -20)) && out.split('(saved for the next start)').length - writes >= 1;
+            sameKeys(state(), settings(0, 1, 70, 40, -20)) && out.split('(saved for the next start)').length - writes >= 1;
     }), JSON.stringify(pf));
     await saved();
     ok('a burst of switches: map.state.conf written once', out.split('(saved for the next start)').length - writes === 1);
@@ -260,7 +263,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     /* A stop writes what waits. */
     r = await ask({ cmd: 'profile', id: A });
     await stop();
-    ok('stopped before the write was due: both written at the stop', same(state(), settings(0, 1, 40, 40, -20)) && profiles().active === A);
+    ok('stopped before the write was due: both written at the stop', sameKeys(state(), settings(0, 1, 40, 40, -20)) && profiles().active === A);
 
     /* Corrupt: the shared settings, a warning, patchd keeps running. */
     fs.writeFileSync(PROFILES, '{"own": {"' + A + '": {"cluster": 1');
@@ -283,7 +286,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     await start();
     r = await ask({ cmd: 'profile', id: A });
     ok('entries with a bad id or bad settings left out with a warning: A has no own settings, the shared ones kept in effect',
-        r.ok && r.own === false && /WARNING: driver profiles: 3 unreadable profile\(s\)/.test(out) && same(state(), settings(1, 0, 0, 0, 0)) &&
+        r.ok && r.own === false && /WARNING: driver profiles: 3 unreadable profile\(s\)/.test(out) && sameKeys(state(), settings(1, 0, 0, 0, 0)) &&
         profiles().shared === null);
     await stop();
     fs.writeFileSync(PROFILES, '[1,2]');
@@ -378,7 +381,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     fs.rmdirSync(STATE + '.tmp');
     await start();
     ok('restarted before it was tried again: map.state.conf the shared settings, then profiles.json without them',
-        same(state(), SHARED) && same(profiles(), { shared: null, own: {}, active: null }));
+        sameKeys(state(), SHARED) && same(profiles(), { shared: null, own: {}, active: null }));
     r = await ask({ cmd: 'profile', id: A });
     ok('the next profile command: the shared settings, changed (the render moved)', r.ok && !r.own && r.changed && same(r.settings, SHARED));
     await stop();
@@ -390,7 +393,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     await when(function () { return out.split('saving driver profile').length > failures; });
     fs.rmdirSync(STATE + '.tmp');
     ok('the last untick, map.state.conf\'s write fails and is tried again: the shared settings in it, profiles.json without them',
-        await when(function () { return same(state(), SHARED) && same(profiles(), { shared: null, own: {}, active: null }); }));
+        await when(function () { return sameKeys(state(), SHARED) && same(profiles(), { shared: null, own: {}, active: null }); }));
     await stop();
 
     /* killed at each point of the last untick's writes */
@@ -398,7 +401,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     fs.writeFileSync(STATE, 'cluster = 0\nhud = 1\nhud_width_pct = 60\n');
     await start();
     ok('killed after profiles.json, before map.state.conf: at the start the shared settings in map.state.conf',
-        same(state(), SHARED) && same(profiles(), { shared: null, own: {}, active: null }));
+        sameKeys(state(), SHARED) && same(profiles(), { shared: null, own: {}, active: null }));
     await stop();
     fs.writeFileSync(PROFILES, JSON.stringify({ shared: SHARED, own: {}, active: null }));
     var sharedText = 'cluster = 0\nhud = 1\nhud_width_pct = 0\nhud_offset_x = 0\nhud_offset_y = 0\n';
@@ -418,8 +421,6 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
      * settings: saved, switched to and from, kept at the next start, in the
      * lines an earlier patchd and render read. */
     var OFF = settings(0, 0, 0, 0, 0), ON = settings(1, 0, 0, 0, 0);
-    /* map.state.conf's settings, in whatever order its lines are */
-    var sameKeys = function (a, b) { return Object.keys(b).length === Object.keys(a).length && Object.keys(b).every(function (k) { return a[k] === b[k]; }); };
     fs.writeFileSync(STATE, 'cluster = 1\nhud = 0\nhud_width_pct = 0\nhud_offset_x = 0\nhud_offset_y = 0\nhud_keep_shown = 0\n');
     await start();
     await ask({ cmd: 'profile', id: A });
@@ -457,7 +458,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     lines = fs.readFileSync(STATE, 'utf8').split('\n').filter(Boolean);
     ok('started again: the shared Off kept, map.state.conf in the lines an earlier version reads', r.ok && !r.changed && same(r.settings, OFF) &&
         lines.indexOf('cluster = 0') >= 0 && lines.indexOf('hud = 0') >= 0 &&
-        lines.every(function (l) { return /^(cluster|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l); }),
+        lines.every(function (l) { return /^(cluster|cluster_layout|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l); }),
         lines.join('|'));
     r = await ask({ cmd: 'cluster', on: 1 });
     ok('the cluster again from Off: saved', r.ok && await when(function () { return sameKeys(state(), ON); }), JSON.stringify(state()));
@@ -497,6 +498,16 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     r = await ask({ cmd: 'profile', id: A });
     ok('back to A: kept shown, changed', r.ok && r.own && r.changed && r.settings.hud_keep_shown === 1 &&
         await when(function () { return state().hud_keep_shown === 1; }), JSON.stringify(r));
+    r = await ask({ cmd: 'cluster-layout', cluster_layout: 3, profile: A, own: 1 });
+    ok('layout saved for A with no projection action', r.ok && state().cluster_layout === 3 && profiles().own[A].cluster_layout === 3);
+    r = await ask({ cmd: 'cluster-layout', cluster_layout: 6, profile: A, own: 1 });
+    ok('invalid layout leaves A’s setting intact', !r.ok && state().cluster_layout === 3);
+    r = await ask({ cmd: 'profile', id: B });
+    ok('B’s shared layout defaults to standard', r.ok && r.settings.cluster_layout === 0 &&
+        await when(function () { return state().cluster_layout === 0; }));
+    r = await ask({ cmd: 'profile', id: A });
+    ok('switching back restores A’s compact layout', r.ok && r.settings.cluster_layout === 3 &&
+        await when(function () { return state().cluster_layout === 3; }));
 })().catch(function (e) {
     ok('no error: ' + e.message, false);
 }).then(function () {

@@ -95,6 +95,68 @@
             }
           ]
         },
+        "65": {
+          "type": "dropDownMenu",
+          "name": "wocClusterLayout",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Cluster map layout",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Standard",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "85 % · Centre",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "85 % · Move left",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "85 % · Move right",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "85 % · Move up",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "85 % · Move down",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "63": {
           "type": "checkBox",
           "name": "wocProfile",
@@ -284,7 +346,7 @@
           "name": "wocHeadHud",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -306,7 +368,7 @@
           "name": "wocHud",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -328,7 +390,7 @@
           "name": "wocHudKeep",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -354,7 +416,7 @@
           "name": "wocHudSize",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -396,7 +458,7 @@
           "name": "wocHudPos",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -418,7 +480,7 @@
           "name": "wocHudLeft",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -440,7 +502,7 @@
           "name": "wocHudRight",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -462,7 +524,7 @@
           "name": "wocHudUp",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -484,7 +546,7 @@
           "name": "wocHudDown",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -506,7 +568,7 @@
           "name": "wocHudCentre",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
