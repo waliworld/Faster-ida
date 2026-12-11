@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.6
+
 Map display opens with the display choice, cluster layout and HUD controls. The layout row explains when a cluster style controls placement.
 
 ## 1.7.5
