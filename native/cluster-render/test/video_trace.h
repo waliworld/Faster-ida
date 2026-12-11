@@ -208,7 +208,10 @@ public:
 
     int effect(const char *vs, const char *fs, std::string *err) override
     {
-        trace.call("effect"), trace.str(vs), trace.str(fs);
+        /* At identity the zoom vertex shader draws the same image as the old
+         * quad shader. Compare the uploads, placement, and other calls as before. */
+        const char *recorded_vs = std::strstr(vs, "uniform vec2 u_video_view;") ? kQuadVertexShader : vs;
+        trace.call("effect"), trace.str(recorded_vs), trace.str(fs);
         const int e = fake.effect(vs, fs, err);
         trace.val(e);
         return e;

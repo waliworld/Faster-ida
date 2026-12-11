@@ -510,7 +510,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     r = await ask({ cmd: 'map-zoom', map_zoom: 161, profile: A, own: 1 });
     ok('out-of-range zoom is rejected', !r.ok && state().map_zoom === 140);
     r = await ask({ cmd: 'profile', id: B });
-    ok('B uses default map zoom', r.ok && r.settings.map_zoom === 100 && state().map_zoom === 100);
+    ok('B uses default map zoom', r.ok && r.settings.map_zoom === 100 && await when(function () { return state().map_zoom === 100; }));
     ok('B’s shared layout defaults to standard', r.ok && r.settings.cluster_layout === 0 &&
         await when(function () { return state().cluster_layout === 0 && state().hosted_layout === 0; }));
     r = await ask({ cmd: 'profile', id: A });
