@@ -2002,12 +2002,13 @@ void Server::op_host(Client &c, uint32_t ref, const cr::Json &j)
     h.edge.dim = (uint32_t)ev[3];
     h.edge.blur = (uint32_t)ev[4];
     if (from_layers) {
-        double radius = 0, feather = 0;
-        if (!num(j, "mask_radius", 0, 360, &radius, &err) ||
+        double radius = 0, feather = 0, card = 1;
+        if (!num(j, "turn_card", 0, 1, &card, &err) || !num(j, "mask_radius", 0, 360, &radius, &err) ||
             !num(j, "mask_feather", 0, 180, &feather, &err)) {
             refuse(err);
             return;
         }
+        h.turn_card = card != 0;
         h.mask.radius = (unsigned)radius;
         h.mask.feather = (unsigned)feather;
     }
@@ -2381,6 +2382,7 @@ void Server::report(int64_t now_ms)
                                             {"target", cr::json_quote(name)},
                                             {"into", cr::json_quote(slots_->targets()[x.into].name)},
                                             {"shown", h.shown ? "1" : "0"},
+                                            {"turn_card", h.turn_card ? "1" : "0"},
                                             {"x", std::to_string(h.rect.x)},
                                             {"y", std::to_string(h.rect.y)},
                                             {"w", std::to_string(h.rect.w)},
@@ -2596,6 +2598,8 @@ std::string Server::format_status(int64_t now_ms, bool live) const
         s += app_of(kv.second.owner) + " " + layer_host_text(kv.first.first, kv.first.second) + "\n";
     for (const std::string &d : drop_ins_)
         s += "drop-in " + d + "\n";
+    s += "shader programs since service start: " + std::to_string(comp_->compiled_programs()) + " compiled, " +
+         std::to_string(comp_->shared_effect_hits()) + " live program reuses\n";
     s += guard_.status_text();
     if (staggering_) {
         std::string waiting;

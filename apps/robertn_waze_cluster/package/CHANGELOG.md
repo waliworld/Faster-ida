@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The Turn card setting now shows the next turn, distance, road and available arrival time inside a style’s map window. A compact ETA stays visible between turns while the route supplies it. The renderer reuses identical live shader programs while styles load. A local media adapter can temporarily release the map outputs and restore the driver’s settings.
+
 ## 1.7.10
 
 Uses the renderer and map service with support for rounded, feathered style windows and a wider input profile.

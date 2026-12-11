@@ -56,6 +56,10 @@ public:
 
     /* The cluster and the HUD on or off, each at once. */
     void set_cluster(bool on);
+    // The existing control owner renews a temporary release of both map outputs.
+    void hold_map_outputs(bool hold, int64_t now_ms);
+    void expire_map_hold(int64_t now_ms);
+    bool map_held() const { return hold_until_ms_ >= 0; }
     void set_cluster_layout(unsigned layout, bool for_host = false);
     void set_map_zoom(unsigned zoom);
     void set_hud(bool on);
@@ -137,6 +141,7 @@ private:
     FeedConfig base_;
     unsigned hud_fps_;
     bool cluster_on_, hud_on_;
+    int64_t hold_until_ms_ = -1;
     std::unique_ptr<MapFeed> cluster_, hud_;
     std::vector<uint8_t> copy_;   /* a picture on its way from one feed to the other */
     uint64_t id_ = 0;   /* the newest frame's */

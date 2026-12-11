@@ -828,6 +828,37 @@ static void wide_hosting()
     ok("theme capability and requested mask are active", theme.takes_host_mask() &&
        mask() == std::vector<float>{1632, 540, 72, 36});
 
+    Maneuver turn;
+    turn.kind = Maneuver::Right; turn.road = "Market Street"; turn.distance = "200 m";
+    turn.arrival = "14:08"; turn.remaining = "6 min";
+    std::vector<uint8_t> card;
+    render_turn_card(turn, &card);
+    r.feed->set_card(&card, kTurnCardW, kTurnCardH, kTurnCardX, kTurnCardTopY);
+    r.pump(500, &frame);
+    auto card_on_map = [&](int x, int y) {
+        const auto *graph = r.gpu.graph("panel");
+        const auto order = graph->visible();
+        if (order.size() != 3)
+            return false;
+        const auto &quad = graph->shown.quads.at(order[1]);
+        return quad.r.x == x && quad.r.y == y && quad.r.w == kTurnCardW && quad.r.h == kTurnCardH &&
+               graph->shown.buffers.at(quad.textures.at("u_image")).px == card;
+    };
+    ok("hosted turn with ETA is pixel-exact above map and below style at native size",
+       r.feed->card_drawn() && card_on_map(780, 90) && atlas_id() == id);
+    host.x += 10; host.y += 2;
+    theme.host(host);
+    r.pump(350, &frame);
+    ok("translation moves card and preserves map texture", card_on_map(790, 92) && atlas_id() == id);
+    host.turn_card = false;
+    theme.host(host);
+    r.pump(350, &frame);
+    ok("style can draw its own turns without a second card", !r.feed->card_drawn() && atlas_id() == id);
+    host.turn_card = true;
+    theme.host(host);
+    r.pump(350, &frame);
+    ok("turns return without rebuilding the map", card_on_map(790, 92) && atlas_id() == id);
+
     host.mask_feather = 60;
     theme.host(host);
     r.feed->set_map_zoom(130);
@@ -1743,6 +1774,25 @@ static void unseen_map()
     pump(2000);
     ok("MapFeeds: both shown, seen", !feeds.unseen() && feeds.status("d").state == "showing" &&
                                          feeds.status("d").hud_state == "showing");
+    feeds.hold_map_outputs(true, b.now);
+    pump(350);
+    ok("media hold closes both map producers, releases their layers and requests no pictures",
+       feeds.status("d").map_held && !feeds.cluster() && !feeds.hud_feed() && !feeds.wants_frames() &&
+       !frames_on("map") && !frames_on("hud"));
+    feeds.set_hud(false);
+    feeds.hold_map_outputs(true, b.now);
+    feeds.expire_map_hold(b.now + 2999);
+    ok("renewal holds the map and preserves the driver's changed HUD choice",
+       feeds.map_held() && !feeds.status("d").hud && feeds.status("d").cluster);
+    feeds.expire_map_hold(b.now + 3000);
+    pump(1500);
+    ok("expired media hold restores only the requested map outputs",
+       !feeds.map_held() && feeds.cluster() && !feeds.hud_feed() && frames_on("map"));
+    feeds.set_hud(true);
+    feeds.hold_map_outputs(true, b.now);
+    feeds.hold_map_outputs(false, b.now);
+    pump(1500);
+    ok("explicit release restores both moving maps", frames_on("map") && frames_on("hud"));
     b.port.steal(b.sc.targets[0], kStock);
     pump(1000);
     unsigned long long m0 = frames_on("map"), h0 = frames_on("hud");

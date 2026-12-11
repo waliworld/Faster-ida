@@ -3,6 +3,7 @@
 #include "map_feed.h"
 
 #include "cluster_layout.h"
+#include "turn_card.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -340,14 +341,12 @@ void MapFeed::set_card(const std::vector<uint8_t> *rgba, unsigned w, unsigned h,
 
 void MapFeed::sync_card()
 {
-    /* Only over the standard picture on the feed's own cluster target.
-     * A compact layout scales the card and map together, and
-     * only while that map is shown and its video live: not before its
-     * first frame, stalled or refused. Otherwise no layer at all. */
     const bool live = lo_.visible && layer_state_ != "stalled" && layer_state_ != "error" && layer_state_ != "hidden";
-    const bool want = !card_px_.empty() && !card_refused_ && layer_ && live && !hosted() && !scaling_ &&
-                      cfg_.target != "hud" && cluster_area_.w == cfg_.video.w && cluster_area_.h == cfg_.video.h;
-    if (!want || (card_layer_ && card_lo_.target != lo_.target)) {
+    const bool window = hosted();
+    const bool fits = window ? host_.into != "hud" && host_.turn_card && lo_.w >= 240 && lo_.h >= 96
+                             : (!scaling_ || (made_w_ == 1088 && made_h_ == 480));
+    const bool want = !card_px_.empty() && !card_refused_ && layer_ && live && fits && cfg_.target == "map";
+    if (!want || (card_layer_ && (card_lo_.target != lo_.target || card_lo_.hosted != lo_.hosted))) {
         if (card_layer_)
             client_.drop(card_layer_);
         card_layer_ = 0;
@@ -365,10 +364,20 @@ void MapFeed::sync_card()
     lo.contend = false;
     lo.guide_hold = true;
     lo.yield = true;
-    lo.x = lo_.x + (int)(card_x_ * (int)lo_.w / (int)cfg_.video.w);
-    lo.y = lo_.y + (int)(card_y_ * (int)lo_.h / (int)cfg_.video.h);
-    lo.w = card_w_ * lo_.w / cfg_.video.w;
-    lo.h = card_h_ * lo_.h / cfg_.video.h;
+    lo.hosted = lo_.hosted;
+    if (window) {
+        // Keep glyphs at their native size wherever they fit, independent of the map zoom.
+        lo.w = std::min(card_w_, lo_.w - 24);
+        lo.h = lo.w * card_h_ / card_w_;
+        lo.x = lo_.x + (int)(lo_.w - lo.w) / 2;
+        lo.y = lo_.y + (card_y_ == kTurnCardTopY ? 12 : (int)(lo_.h - lo.h) - 12);
+    } else {
+        // The original card is laid out in the logical map's 1088 x 480 coordinates.
+        lo.x = lo_.x + card_x_ * (int)lo_.w / 1088;
+        lo.y = lo_.y + card_y_ * (int)lo_.h / 480;
+        lo.w = card_w_ * lo_.w / 1088;
+        lo.h = card_h_ * lo_.h / 480;
+    }
     if (!card_layer_) {
         cr::ImageOptions io;
         io.w = card_w_;
@@ -449,6 +458,7 @@ void MapFeed::set_host(const cr::Host &h)
         return;
     const int dx = h.x - host_.x, dy = h.y - host_.y;
     cr::Host old_at_new_position = host_;
+    old_at_new_position.turn_card = h.turn_card;
     old_at_new_position.x = h.x;
     old_at_new_position.y = h.y;
     /* A translation keeps the decoded crop and its output size. Preserve
@@ -459,8 +469,11 @@ void MapFeed::set_host(const cr::Host &h)
         cluster_area_.y += dy;
         lo_.x += dx;
         lo_.y += dy;
-        hosted_position_updated_ = true;
-        client_.set(layer_, lo_);
+        if (dx || dy) {
+            hosted_position_updated_ = true;
+            client_.set(layer_, lo_);
+        }
+        sync_card();
         return;
     }
     host_ = h;
@@ -481,6 +494,7 @@ void MapFeed::remake_layer()
         client_.drop(layer_);
         layer_ = 0;
     }
+    sync_card();   // release the old overlay even if its new host is hidden
     if (client_.connected())
         make_layer();
 }

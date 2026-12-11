@@ -49,3 +49,28 @@ and the wide window at 100% zoom. Compare labels on the same stretch of
 road, record visible long frame gaps on the cluster, and save the map and
 renderer logs. Compare frame age, scale time, and upload holds with the same
 packing settings for each run.
+
+## Turns and arrival time
+
+With an active route, Maps on cluster can draw the next arrow, distance,
+road name, arrival time and time remaining inside the hosted map. The car
+must supply a valid arrival time for the ETA segment to appear. Between instructions an active route with a validated ETA shows a compact arrival-time and time-remaining card. Choose
+**Turn card** in Maps on cluster for top, bottom or off. Existing styles
+get the driver's choice automatically. A style that draws its own guidance
+can pass `turn_card: 0` in its layer-host request using the updated client.
+Forward and compare that field wherever the style caches its placement.
+
+The card is a separate image and stays centred inside the map at 100–160%
+zoom. It uses its native 360-pixel width when that fits, shrinks uniformly
+in a narrower window and hides below 240 × 96. Changes in guidance update
+only the changed rectangle of the image. A new video frame does not redraw
+the text.
+
+## Checking a slow style start
+
+Save the renderer status before and after opening iDrive 8.5. Subtract the
+two `shader programs since service start` readings within the same renderer
+session. The counts distinguish newly compiled programs from requests that
+reused a live program. Compare the style's **Last start** wait, make and
+show times, plus the time from pressing start to the first moving gauges
+on the same unit. A renderer flush can precede visible presentation.

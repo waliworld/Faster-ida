@@ -396,6 +396,14 @@ int main()
     std::vector<uint8_t> none, left, right, far;
     Maneuver m;
     render_turn_card(m, &none);
+    Maneuver summary;
+    summary.arrival = "14:05"; summary.remaining = "12 min";
+    std::vector<uint8_t> summary_a, summary_b;
+    render_arrival_summary(summary, &summary_a);
+    summary.arrival = "14:06";
+    render_arrival_summary(summary, &summary_b);
+    ok("ETA without an instruction has a compact plate and responds to arrival changes",
+       summary_a.size() == (size_t)kArrivalCardW * kTurnCardCompactH * 4 && summary_a != summary_b);
     bool empty = none.size() == (size_t)kTurnCardW * kTurnCardH * 4;
     for (uint8_t b : none)
         empty = empty && b == 0;

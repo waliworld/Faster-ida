@@ -234,6 +234,7 @@ struct Host {
      * screen, rather than shown on its own target (PROTOCOL.md "Hosting
      * from layers", hide). */
     bool hide = false;
+    bool turn_card = false;   // a navigation card may accompany the video in a layer host
     VideoEdge edge;
     VideoMask mask;
 };
@@ -609,6 +610,8 @@ public:
     int64_t render_flush_us() const { return render_flush_us_; }
     unsigned render_flushes() const { return render_flushes_; }
     uint64_t arrangement_passes() const { return arrangement_passes_; }
+    uint64_t shared_effect_hits() const { return shared_effect_hits_; }
+    uint64_t compiled_programs() const { return compiled_programs_; }
     uint64_t position_updates() const { return position_updates_; }
     std::vector<const Asset *> assets() const;
     uint64_t owner_of(uint32_t id) const;
@@ -1064,6 +1067,14 @@ private:
     /* Shader pacing (set_shader_pace_ms): by effect, its shaders' hash. */
     int shader_pace_ms_ = 0, shader_burst_ = 1;
     std::map<int, size_t> fx_hash_;
+    // Only live immutable programs are shared. Appearances and uniforms belong to each drawable.
+    using ShaderSources = std::pair<std::string, std::string>;
+    using Programs = std::map<ShaderSources, int>;
+    Programs programs_;
+    struct ProgramUse { Programs::iterator source; unsigned refs; };
+    std::map<int, ProgramUse> program_uses_;
+    size_t program_source_bytes_ = 0;
+    uint64_t shared_effect_hits_ = 0, compiled_programs_ = 0;
     std::set<size_t> fx_sent_;   /* the shaders the display has had */
     double fx_tokens_ = 1;       /* new shaders that may go now */
     double fx_cap_ = 1;          /* what fx_tokens_ refills up to: the burst less what targets being fetched hold */

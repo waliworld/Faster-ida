@@ -129,6 +129,11 @@ Compositor::~Compositor()
         kv.second.layer->detach(false);
         drop_effects(kv.second);
     }
+    for (auto &ck : canvases_)
+        for (auto &kv : ck.second.layers) {
+            kv.second.layer->detach(false);
+            drop_effects(kv.second);
+        }
     for (auto &kv : assets_)
         kv.second.asset->detach(false);
     for (Target &t : targets_) {
@@ -142,8 +147,8 @@ Compositor::~Compositor()
     if (atlas_fx_) gpu_->drop_effect(atlas_fx_);
     if (block_fx_) gpu_->drop_effect(block_fx_);
     if (image_fx_) gpu_->drop_effect(image_fx_);
-    if (text_fx_) gpu_->drop_effect(text_fx_);
-    if (sdf_fx_) gpu_->drop_effect(sdf_fx_);
+    if (text_fx_) drop_effect(text_fx_);
+    if (sdf_fx_) drop_effect(sdf_fx_);
     for (int fx : edge_fx_)
         if (fx) gpu_->drop_effect(fx);
     for (int fx : map_mask_fx_)
@@ -262,11 +267,26 @@ const char *const Compositor::kShaderWaitReason = "a new shader waits its turn o
 
 int Compositor::compile(const std::string &vs, const std::string &fs, std::string *err)
 {
+    ShaderSources key(vs, fs);
+    const auto known = programs_.find(key);
+    if (known != programs_.end()) {
+        ++program_uses_.at(known->second).refs;
+        ++shared_effect_hits_;
+        return known->second;
+    }
     const int fx = gpu_->effect(vs.c_str(), fs.c_str(), err);
-    if (fx)
-        fx_hash_[fx] = std::hash<std::string>()(vs + '\0' + fs);
+    if (!fx)
+        return 0;
+    ++compiled_programs_;
+    fx_hash_[fx] = std::hash<std::string>()(vs + '\0' + fs);
     std::vector<EffectInput> in;
-    if (fx && gpu_->inputs(fx, &in)) {
+    if (gpu_->inputs(fx, &in)) {
+        const size_t source_bytes = vs.size() + fs.size();
+        if (program_source_bytes_ + source_bytes <= 1024 * 1024) {
+            const auto stored = programs_.emplace(std::move(key), fx).first;
+            program_uses_.emplace(fx, ProgramUse{stored, 1});
+            program_source_bytes_ += source_bytes;
+        }
         std::map<std::string, EffectInput> &known = inputs_[fx];
         for (const EffectInput &e : in)
             known[e.name] = e;
@@ -276,6 +296,15 @@ int Compositor::compile(const std::string &vs, const std::string &fs, std::strin
 
 void Compositor::drop_effect(int fx)
 {
+    const auto use = program_uses_.find(fx);
+    if (use != program_uses_.end()) {
+        if (--use->second.refs)
+            return;
+        const auto key = use->second.source;
+        program_source_bytes_ -= key->first.first.size() + key->first.second.size();
+        programs_.erase(key);
+        program_uses_.erase(use);
+    }
     inputs_.erase(fx);
     fx_hash_.erase(fx);
     gpu_->drop_effect(fx);
@@ -1885,13 +1914,30 @@ void Compositor::host_restack(int target, const LayerHost &lh)
     bool moved = false;
     for (StackItem &it : items) {
         const Entry &e = layers_.at(it.id);
-        if (e.owner == lh.owner || e.layer->layer_kind() != LayerKind::Video ||
+        const bool video = e.layer->layer_kind() == LayerKind::Video;
+        const bool card = lh.host.turn_card && e.layer->layer_kind() == LayerKind::Image;
+        if (e.owner == lh.owner || (!video && !card) ||
             e.layer->params.hosted != slots_->targets()[target].name)
             continue;
+        if (card) {
+            // A card travels only with a marked video of its own producer, inside that picture.
+            const Rect &r = e.layer->params.rect;
+            const bool paired = std::any_of(items.begin(), items.end(), [&](const StackItem &v) {
+                const Entry &map = layers_.at(v.id);
+                const Rect &m = map.layer->params.rect;
+                return map.owner == e.owner && map.layer->layer_kind() == LayerKind::Video &&
+                       map.layer->params.hosted == e.layer->params.hosted && v.visible &&
+                       r.x >= m.x && r.y >= m.y && (int64_t)r.x + r.w <= (int64_t)m.x + m.w &&
+                       (int64_t)r.y + r.h <= (int64_t)m.y + m.h;
+            });
+            if (!paired)
+                continue;
+        }
         it.klass = key.klass;
         it.z = key.z;
         it.seq = key.seq;
-        it.under = over ? -1 : 1;
+        // Back to front: video, navigation card, host frame (or exclusive anchor first).
+        it.under = over ? (video ? -1 : -2) : (video ? 2 : 1);
         moved = true;
     }
     if (moved)

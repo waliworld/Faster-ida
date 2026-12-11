@@ -84,6 +84,7 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"hide_bmw_guidance\":" + (s.guide_hold ? "1" : "0") +
            ",\"guide_disabled\":" + (s.guide_disabled ? "1" : "0") +
            ",\"cluster\":" + (s.cluster ? "1" : "0") +
+           ",\"map_held\":" + (s.map_held ? "1" : "0") +
            ",\"cluster_layout\":" + std::to_string(s.cluster_layout) +
            ",\"hosted_layout\":" + std::to_string(s.hosted_layout) +
            (s.map_zoom ? ",\"map_zoom\":" + std::to_string(s.map_zoom) : "") +
@@ -139,6 +140,8 @@ public:
                 choice_.set_example(m, now_ms());
                 show_maneuver();
             }
+        } else if (cmd == "hold-map" && on != msg.end() && (on->second == "1" || on->second == "0")) {
+            feeds_->hold_map_outputs(on->second == "1", now_ms());
         } else if (cmd == "cluster" && on != msg.end() && (on->second == "0" || on->second == "1")) {
             feeds_->set_cluster(on->second == "1");
         } else if (cmd == "map-zoom" && msg.count("zoom")) {
@@ -202,7 +205,7 @@ public:
     }
     /* The map does not depend on the app: it stays while CarPlay is on the
      * CID and the app's page is hidden. */
-    void on_owner_gone() override {}
+    void on_owner_gone() override { feeds_->hold_map_outputs(false, now_ms()); }
 
     /* The navigation's next manoeuvre (guidance_link.h); none while it
      * does not guide. */
@@ -216,6 +219,7 @@ public:
      * up, whether or not the app's own end came. */
     void tick(int64_t now)
     {
+        feeds_->expire_map_hold(now);
         if (choice_.expire(now)) {
             log_info("turn card: the app's example ends");
             show_maneuver();

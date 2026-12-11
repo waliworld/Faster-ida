@@ -1263,6 +1263,35 @@ static void effects()
     ok("a uniform the shader lacks is dropped, not retried", g->flushes <= f0 + 1);
 }
 
+static void shared_programs()
+{
+    Rig r;
+    std::string err;
+    const int start = r.gpu.next_effect;
+    const LayerParams lp = params(Klass::Overlay, R(0, 0, 8, 8));
+    std::vector<uint32_t> ids;
+    for (unsigned i = 0; i < 32; ++i)
+        ids.push_back(r.comp->add_effect(i + 1, r.panel, lp, "", kFill, 0, r.now, &err));
+    ok("32 identical live layers compile once", r.gpu.next_effect == start + 1 && ids.back() &&
+       r.comp->shared_effect_hits() == 31);
+    const float red[] = {1, 0, 0, 1}, blue[] = {0, 0, 1, 1};
+    static_cast<EffectLayer *>(r.comp->layer(1, ids[0]))->set_uniform("u_color", red, 4);
+    static_cast<EffectLayer *>(r.comp->layer(2, ids[1]))->set_uniform("u_color", blue, 4);
+    r.step(10);
+    const auto *g = r.g("panel");
+    const auto visible = g->visible();
+    ok("each appearance keeps its colour", visible.size() == ids.size() &&
+       g->shown.quads.at(visible[0]).uniforms.at("u_color")[0] == 1 &&
+       g->shown.quads.at(visible[1]).uniforms.at("u_color")[2] == 1);
+    const auto different = r.comp->add_effect(1, r.panel, lp, "", std::string(kFill) + "\n", 0, r.now, &err);
+    ok("different source compiles separately", different && r.gpu.next_effect == start + 2);
+    for (unsigned i = 0; i + 1 < ids.size(); ++i)
+        r.comp->remove(i + 1, ids[i]);
+    ok("program survives other owners disconnecting", r.gpu.effects.count(start));
+    r.comp->remove(ids.size(), ids.back());
+    ok("last release frees the original program only", !r.gpu.effects.count(start) && r.gpu.effects.count(start + 1));
+}
+
 /* A target's cut-outs: each client's, by id, all of them cut; kept until
  * the target's scene exists and across its scenes; a client's go with it. */
 static bool cuts_are(FakeGraph *g, std::vector<Rect> want)
@@ -3969,10 +3998,9 @@ static void shared_values()
         const uint32_t trio = q.comp->add_value(1, q.panel, 3, three, &err);
         ok("values: before a scene, the second of a list of vec3s linked",
            trio && q.comp->link(1, e, 0, "u_far", trio, &err) && q.comp->linked(1, e, 0, "u_far"));
-        /* an effect the display cannot describe: no link, its uniform's
-         * own value kept */
+        /* A fresh program whose inputs the display cannot describe. */
         q.gpu.no_inputs = true;
-        const uint32_t blind = q.comp->add_effect(1, q.panel, params(Klass::Overlay, R(8, 0, 8, 8)), "", kLevelFs, 0,
+        const uint32_t blind = q.comp->add_effect(1, q.panel, params(Klass::Overlay, R(8, 0, 8, 8)), "", std::string(kLevelFs) + "\n// fresh", 0,
                                                   q.now, &err);
         ok("values: a shader the display cannot describe: a link refused, nothing held back",
            blind && !q.comp->link(1, blind, 0, "u_level", lv, &err) &&
@@ -4138,6 +4166,7 @@ int main()
     draw_modes();
     cube_maps();
     compiled_samplers();
+    shared_programs();
     shared_values();
     value_keys();
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);

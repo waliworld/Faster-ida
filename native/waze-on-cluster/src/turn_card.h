@@ -25,7 +25,7 @@
 
 namespace woc {
 
-const unsigned kTurnCardW = 360, kTurnCardH = 56, kTurnCardCompactH = 34;
+const unsigned kArrivalCardW = 160, kTurnCardW = 360, kTurnCardH = 56, kTurnCardCompactH = 34;
 /* Where the card goes in the 1088x480 map, by its top-left corner: centred
  * on the part the cluster shows in full (x 306-782). On photos of a car's
  * cluster (iDrive 7, Google Maps over CarPlay, 2026-11-21) the map shows
@@ -87,6 +87,8 @@ bool maneuver_kind(const std::string &name, Maneuver::Kind *out);
 
 /* The card for m as kTurnCardW * kTurnCardH * 4 bytes of RGBA; compact,
  * kTurnCardW * kTurnCardCompactH, all on one line. */
+/* The validated ETA and time remaining during an active route between instructions. */
+void render_arrival_summary(const Maneuver &m, std::vector<uint8_t> *rgba);
 void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compact = false);
 
 }  // namespace woc

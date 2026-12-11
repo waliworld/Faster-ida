@@ -16,14 +16,16 @@ struct Canvas {
     std::vector<uint8_t> *px;
     unsigned h;   /* rows: kTurnCardH, or kTurnCardCompactH */
 
+    unsigned w = kTurnCardW;
+
     /* colour over what is there, at coverage a (0-1). */
     void blend(int x, int y, uint8_t r, uint8_t g, uint8_t b, float a)
     {
-        if (x < 0 || y < 0 || x >= (int)kTurnCardW || y >= (int)h || a <= 0)
+        if (x < 0 || y < 0 || x >= (int)w || y >= (int)h || a <= 0)
             return;
         if (a > 1)
             a = 1;
-        uint8_t *p = &(*px)[((size_t)y * kTurnCardW + x) * 4];
+        uint8_t *p = &(*px)[((size_t)y * w + x) * 4];
         const float da = p[3] / 255.0f, oa = a + da * (1 - a);
         const uint8_t c[3] = {r, g, b};
         for (int i = 0; i < 3; i++)
@@ -377,23 +379,57 @@ bool maneuver_kind(const std::string &name, Maneuver::Kind *out)
     return false;
 }
 
-void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compact)
+static std::vector<uint8_t> make_card_plate(bool compact, unsigned w = kTurnCardW)
 {
     const unsigned h = compact ? kTurnCardCompactH : kTurnCardH;
-    rgba->assign((size_t)kTurnCardW * h * 4, 0);
-    if (m.kind == Maneuver::None)
-        return;
-    Canvas c{rgba, h};
+    std::vector<uint8_t> pixels((size_t)w * h * 4);
+    Canvas c{&pixels, h, w};
     /* the plate: dark, a little see-through, its corners rounded */
     const float rad = compact ? 10 : 12;
     for (int y = 0; y < (int)h; y++)
-        for (int x = 0; x < (int)kTurnCardW; x++) {
+        for (int x = 0; x < (int)w; x++) {
             const float fx = x + 0.5f, fy = y + 0.5f;
-            const float cx = fx < rad ? rad : fx > kTurnCardW - rad ? kTurnCardW - rad : fx;
+            const float cx = fx < rad ? rad : fx > w - rad ? w - rad : fx;
             const float cy = fy < rad ? rad : fy > h - rad ? h - rad : fy;
             const float d = std::sqrt((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy));
             c.blend(x, y, 16, 20, 28, edge(rad - d) * 0.88f);
         }
+    return pixels;
+}
+
+static const std::vector<uint8_t> &card_plate(bool compact)
+{
+    if (compact) {
+        static const auto one_line = make_card_plate(true);
+        return one_line;
+    }
+    static const auto two_lines = make_card_plate(false);
+    return two_lines;
+}
+
+void render_arrival_summary(const Maneuver &m, std::vector<uint8_t> *rgba)
+{
+    static const auto plate = make_card_plate(true, kArrivalCardW);
+    *rgba = plate;
+    Canvas c{rgba, kTurnCardCompactH, kArrivalCardW};
+    int aw = 0, rw = 0;
+    const auto arrival = card_line(card_font_distance(), m.arrival, kArrivalCardW - 20, &aw);
+    const auto left = card_line(card_font_road(), m.remaining, (int)kArrivalCardW - 30 - aw, &rw);
+    const int gap = left.empty() ? 0 : 10;
+    const int x = ((int)kArrivalCardW - aw - gap - rw) / 2;
+    draw_line(&c, arrival, x, 25, 255, 255, 255);
+    draw_line(&c, left, x + aw + gap, 25, 176, 182, 190);
+}
+
+void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compact)
+{
+    const unsigned h = compact ? kTurnCardCompactH : kTurnCardH;
+    if (m.kind == Maneuver::None) {
+        rgba->assign((size_t)kTurnCardW * h * 4, 0);
+        return;
+    }
+    *rgba = card_plate(compact);
+    Canvas c{rgba, h};
     const CardFont &df = card_font_distance(), &rf = card_font_road();
     /* The arrival time's segment at the right end, after a thin divider:
      * the time in the distance's bold, the time left in grey (on the

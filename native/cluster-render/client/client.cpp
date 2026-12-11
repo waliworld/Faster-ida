@@ -355,6 +355,7 @@ void Client::read_events()
             h.target = j["target"];
             h.into = j["into"];
             h.shown = j["shown"] == "1";
+            h.turn_card = j["turn_card"] == "1";
             int *ints[] = {&h.x, &h.y, &h.src_x, &h.src_y};
             unsigned *sizes[] = {&h.w, &h.h, &h.src_w, &h.src_h};
             const char *const ik[] = {"x", "y", "src_x", "src_y"}, *const sk[] = {"w", "h", "src_w", "src_h"};
@@ -1007,6 +1008,8 @@ std::string Client::host_json(const std::pair<std::string, std::string> &by, con
         kv.insert(kv.end(), {{"edge_top", num(h.edge_top)}, {"edge_bottom", num(h.edge_bottom)},
                              {"edge_fade", num(h.edge_fade)}, {"edge_dim", num(h.edge_dim)},
                              {"edge_blur", num(h.edge_blur)}});
+    if (by.first == "into" && !h.turn_card)
+        kv.emplace_back("turn_card", "0");
     if (by.first == "into" && (h.mask_radius || h.mask_feather))
         kv.insert(kv.end(), {{"mask_radius", num(h.mask_radius)}, {"mask_feather", num(h.mask_feather)}});
     return json_object(kv);

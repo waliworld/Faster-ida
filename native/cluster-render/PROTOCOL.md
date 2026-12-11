@@ -995,6 +995,11 @@ target's name, so the service knows it.
   send `hosted`) is drawn in the rect at its own place in the stack, and
   the host's edge is not drawn on it either. A client that hosts nothing,
   or whose host is not eligible, never moves the picture.
+- **Navigation card.** A layer host permits a producer's navigation card
+  by default. Send `turn_card: 0` to use the style's own turn guidance.
+  The `host` event reports `turn_card: 1` when permitted. A producer
+  treats a missing flag as zero. A marked image fitting its producer's
+  marked video stacks immediately above that video at the host anchor.
 - **`hosting` event.** The client is told whether its host is live, and
   while it is not, why: `it shows the target nowhere (shown 0)`, `no layer
   of the client is drawn over its rect on P`, `no layer of the client is

@@ -19,6 +19,8 @@ MapFeeds::MapFeeds(const FeedConfig &base, bool cluster, bool hud, unsigned hud_
 
 void MapFeeds::follow()
 {
+    if (map_held())
+        return;
     /* A feed made while the other is there starts from its newest picture:
      * the HUD's is made first, so it can still take the cluster's. */
     if (hud_on_ && !hud_) {
@@ -60,6 +62,28 @@ void MapFeeds::follow()
         copy_ = std::vector<uint8_t>();
         log_info("hud: off");
     }
+}
+
+void MapFeeds::hold_map_outputs(bool hold, int64_t now_ms)
+{
+    const bool was_held = map_held();
+    hold_until_ms_ = hold ? now_ms + 3000 : -1;
+    if (was_held == hold)
+        return;
+    if (hold) {
+        cluster_.reset();
+        hud_.reset();
+        std::vector<uint8_t>().swap(copy_);
+    } else {
+        follow();
+    }
+    log_info("map outputs %s by the control owner", hold ? "held" : "released");
+}
+
+void MapFeeds::expire_map_hold(int64_t now_ms)
+{
+    if (map_held() && now_ms >= hold_until_ms_)
+        hold_map_outputs(false, now_ms);
 }
 
 void MapFeeds::set_cluster(bool on)
@@ -151,8 +175,16 @@ void MapFeeds::send_card()
     if (!cluster_)
         return;
     /* none to draw, or no map to draw it over: nothing rendered */
-    if (!card_on_ || maneuver_.kind == Maneuver::None || !card_has_map()) {
+    const bool eta_only = maneuver_.kind == Maneuver::None;
+    if (!card_on_ || (eta_only && maneuver_.arrival.empty()) || !card_has_map()) {
         cluster_->set_card(nullptr, 0, 0, 0, 0);
+        return;
+    }
+    if (eta_only) {
+        render_arrival_summary(maneuver_, &card_);
+        cluster_->set_card(&card_, kArrivalCardW, kTurnCardCompactH,
+                           kTurnCardX + (kTurnCardW - kArrivalCardW) / 2,
+                           card_top_ ? kTurnCardTopY : kTurnCardBottomY);
         return;
     }
     /* below the arrow the compact card, clear of the phone's street name
@@ -234,6 +266,8 @@ void MapFeeds::feed_hud(int64_t now_ms)
 
 int64_t MapFeeds::wake_in_ms(int64_t now_ms) const
 {
+    if (map_held())
+        return std::max<int64_t>(0, hold_until_ms_ - now_ms);
     const int64_t c = cluster_ ? cluster_->wake_in_ms(now_ms) : -1, h = hud_ ? hud_->wake_in_ms(now_ms) : -1;
     return c < 0 ? h : h < 0 ? c : std::min(c, h);
 }
@@ -298,6 +332,7 @@ FeedStatus MapFeeds::status(const std::string &decode, const std::string &stream
         s.page = decode;
         s.guide_hold = base_.guide_hold;
     }
+    s.map_held = map_held();
     s.cluster = cluster_on_;
     s.hud = hud_on_;
     if (!hud_) {

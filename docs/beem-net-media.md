@@ -1,0 +1,35 @@
+# Maps on cluster and parked media
+
+Faster-ida implements the map side of an exclusive source switch. The Maps
+on cluster app already owns the map service's local control connection.
+Its adapter can call `holdMapOutputs(true)` and wait for the service's
+`map_held: 1` status before giving a parked media producer the display.
+At that point the map service has closed its cluster and HUD producers,
+including the turn card. The phone session may keep decoding reference
+frames so navigation can resume. Renew once a second through the same
+owner. Device preferences can still be changed during a hold.
+
+After the media renderer clears its last picture and releases its layer,
+call `holdMapOutputs(false)`. Losing the control connection also releases
+the hold. A missed heartbeat expires after three seconds on the service's
+monotonic clock. The adapter should clear the media layer immediately on
+loss of parked eligibility, producer disconnect or loss of the owner's
+connection. `map_held` reports map output state only. It grants no
+permission to play media.
+
+## What the beem-net agent needs to supply
+
+Please supply one sample authorized stream, its transport and codec,
+dimensions, pixel format or decoder output, frame timestamps and units,
+and the messages for pause, resume, end, and disconnect. Identify the
+trusted vehicle-side parked/driver-distraction signal and its freshness
+semantics. Supply the user-facing playback controls the source supports
+and whether audio remains on the phone or follows the head unit.
+
+The media adapter and video player depend on that interface. For an initial
+bench comparison use the style's existing map window and, separately, the
+standalone cluster map slot. Keep BMW warning layers and gauges visible.
+Fit the picture at its source aspect ratio. Measure decoder-to-display age,
+missed frames, and gauge frame gaps with a moving clip, then repeat across
+disconnect, exit from park, and map resumption. A media producer should
+discard late frames and release its own picture when eligibility expires.

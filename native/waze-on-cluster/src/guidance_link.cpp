@@ -606,7 +606,8 @@ bool GuidanceLink::take(Maneuver *m)
             shown = card_.shown(now_ms);
         }
         on_hook_.store(source >= 0);
-        if (shown.kind != Maneuver::None && card_.guiding() != 0) {
+        const int guiding = card_.guiding();
+        if (guiding == 1 || (guiding < 0 && shown.kind != Maneuver::None)) {
             shown.arrival = arrival_.time();
             shown.remaining = arrival_.left();
         }
