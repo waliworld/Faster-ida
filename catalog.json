@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "d203f4cef56ef890159028d2aa18d7871424df3d",
+  "commit": "70330553e37974d968d5bb5004322ce1b5582038",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.12",
+      "version": "1.9.13",
       "artifact": {
-        "name": "cluster-render@1.9.12.tgz",
-        "size": 1170728,
-        "sha256": "96d4922574acaebc4376527f9ae86854dbadfbe0e987ccf6602e6f5e2568b430",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/d203f4cef56ef890159028d2aa18d7871424df3d/store-assets/cluster-render@1.9.12.tgz"
+        "name": "cluster-render@1.9.13.tgz",
+        "size": 1173336,
+        "sha256": "59cb5e00b3bf05675beb69c1f6c640e82ca761dec7f16d59f945cb288e3e51fa",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/70330553e37974d968d5bb5004322ce1b5582038/store-assets/cluster-render@1.9.13.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,7 +151,7 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.12"
+      "highest": "1.9.13"
     },
     {
       "id": "robertn_waze_cluster",
