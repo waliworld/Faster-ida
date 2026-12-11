@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The Maps on cluster tile opens the native iDrive list with the live map controls at the top. Choose Layout preview to open the graphical view. A map output temporarily released for media now reads “Paused for media” and returns to its current status when navigation resumes.
+
 ## 1.7.11
 
 The Turn card setting now shows the next turn, distance, road and available arrival time inside a style’s map window. A compact ETA stays visible between turns while the route supplies it. The renderer reuses identical live shader programs while styles load. A local media adapter can temporarily release the map outputs and restore the driver’s settings.

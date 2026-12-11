@@ -14,13 +14,19 @@ Android Auto. The app's **Status** for each tells you.
 ## Install
 
 1. In the [mgu Store](https://github.com/robertnisipeanu/mgu-store), install
-   **Maps on cluster** from the `robertnisipeanu/idrive-apps` source (add the
+   **Maps on cluster** from the `waliworld/Faster-ida` source (add the
    source if your Store doesn't list it). The Store installs everything it
    needs with it.
 2. Restart the head unit when the Store asks.
 3. In the car's settings, set **Instrument cluster > Central display area**
    to **Map view**.
 4. Connect your phone and start navigation.
+
+## Adjust the map
+
+Open **Maps on cluster** to go straight to the iDrive settings list. Under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Select **Layout preview** to see a diagram of the placement. The preview uses the head-unit renderer only when opened.
+
+When the map service has released a selected output for media, the map status reads **Paused for media**. It updates automatically when the service returns to navigation.
 
 ## What happens automatically
 

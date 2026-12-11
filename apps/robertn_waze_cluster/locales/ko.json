@@ -6,6 +6,8 @@
     "ko_KR"
   ],
   "words": {
+    "Layout preview": "레이아웃 미리보기",
+    "Paused for media": "미디어 재생을 위해 일시 중지됨",
     "Position": "위치",
     "Map display": "지도 표시",
     "Set by cluster style": "계기판 스타일에서 설정",

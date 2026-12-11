@@ -182,6 +182,14 @@ test('the map follows the stream; the app sends the render nothing for it', asyn
     assert.strictEqual(c.mapText(true), `Cluster map: Showing — ${RENDER_FPS}`);
     assert(c.mapText().includes('2937 frames'));
     c.removeListener('change', countCounters);
+    render._broadcast(Object.assign(render._status(), { map_held: 1 }));
+    await until('map handed off', () => c.mapText(true) === 'Cluster map: Paused for media');
+    assert.strictEqual(c.hudText(), 'HUD map: Off', 'an unselected output stays off');
+    render._broadcast(Object.assign(render._status(), { hud: 1, map_held: 1 }));
+    await until('HUD map handed off', () => c.hudText() === 'HUD map: Paused for media');
+    render._broadcast(Object.assign(render._status(), { map_held: 0 }));
+    await until('map returned', () => c.mapText(true) === `Cluster map: Showing — ${RENDER_FPS}`);
+
     render.page = RENDER_PAGE;
     render._broadcast(render._status());
     assert(seen.includes('Cluster map: Starting…'), `map lines rendered on change: ${JSON.stringify(seen)}`);

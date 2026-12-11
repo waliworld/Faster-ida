@@ -6,6 +6,8 @@
     "sv_SE"
   ],
   "words": {
+    "Layout preview": "Förhandsvisa layout",
+    "Paused for media": "Pausad för medieuppspelning",
     "Position": "Position",
     "Map display": "Kartvisning",
     "Set by cluster style": "Styrs av instrumentklustrets stil",

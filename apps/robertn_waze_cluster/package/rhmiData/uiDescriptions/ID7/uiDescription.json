@@ -1180,7 +1180,7 @@
           "name": "wocOverview",
           "properties": {
             "Visible": {
-              "value": 0,
+              "value": 1,
               "type": "UInt"
             },
             "Focusable": {
@@ -1191,7 +1191,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Map display",
+                "value": "Layout preview",
                 "type": "Text"
               }
             }

@@ -6,6 +6,8 @@
     "ja_JP"
   ],
   "words": {
+    "Layout preview": "レイアウトのプレビュー",
+    "Paused for media": "メディア再生のため一時停止中",
     "Position": "位置",
     "Map display": "マップ表示",
     "Set by cluster style": "メーターのスタイルで設定",

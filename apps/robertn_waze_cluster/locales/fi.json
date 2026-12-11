@@ -6,6 +6,8 @@
     "fi_FI"
   ],
   "words": {
+    "Layout preview": "Asettelun esikatselu",
+    "Paused for media": "Keskeytetty median toiston ajaksi",
     "Position": "Sijainti",
     "Map display": "Kartan näyttö",
     "Set by cluster style": "Mittariston tyyli määrää",

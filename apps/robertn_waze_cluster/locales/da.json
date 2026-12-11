@@ -6,6 +6,8 @@
     "da_DK"
   ],
   "words": {
+    "Layout preview": "Vis layout",
+    "Paused for media": "Sat på pause under medieafspilning",
     "Position": "Placering",
     "Map display": "Kortvisning",
     "Set by cluster style": "Bestemmes af instrumentgruppens stil",

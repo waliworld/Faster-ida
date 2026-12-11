@@ -171,6 +171,8 @@ class WazeClusterApp extends OnlineApp {
         this._qr = { url: undefined, file: null, sequence: 0, chain: Promise.resolve() };
         this._sawForeground = false;
         this._shutdownPromise = null;
+        this._previewRequest = 0;
+        this._previewUnavailable = false;
         this._overview = new MguOverview(logger);
         this._overview.on('ready', (ready) => {
             if (!ready && this._pages.overview) this._openPage(STATE_NAME);
@@ -262,7 +264,7 @@ class WazeClusterApp extends OnlineApp {
         if (missing.length) {
             return Promise.reject(new Error(`uiDescription lacks ${missing.join(', ')}`));
         }
-        this._bind(OVERVIEW, () => this._openPage(OVERVIEW_STATE));
+        this._bind(OVERVIEW, () => this._openPreview());
         this._bind(OV_SETTINGS, () => this._openPage(STATE_NAME));
         this._bind(OV_LOGS, () => this._openPage(LOGS_STATE));
         this._bind(OV_DOWN, () => this._control.zoomMap(-10));
@@ -344,8 +346,7 @@ class WazeClusterApp extends OnlineApp {
         Object.keys(HUD_MOVE_NAMES).forEach((dir) => this._bind(HUD_MOVE_NAMES[dir], () => this._control.moveHud(dir)));
         this._bind(HUD_CENTRE_NAME, () => this._control.centreHud());
         this._bind(CAPTURE_NAME, () => this._control.capture());
-        this._bind(LOGS_NAME, () => Promise.resolve(rhmi.openState(LOGS_STATE))
-            .catch((err) => logger.warn(`openState ${LOGS_STATE} failed: ${err && err.message}`)));
+        this._bind(LOGS_NAME, () => this._openPage(LOGS_STATE));
         this._bind(LOGS_SAVE, () => this._logs.save());
         // Presses also arrive as the application's raw 'userEvent'; both paths
         // land in _press, which keeps a press delivered twice to one.
@@ -481,14 +482,32 @@ class WazeClusterApp extends OnlineApp {
         this._pages.logs = false;
         this._logs.close();
         this._setVisible(true);
-        return this._overview.probe(this.getAppId()).then((ready) => {
-            if (!this._visible || this._shutdownPromise) return;
-            return ready && this._rhmiReady ? this._openPage(OVERVIEW_STATE)
-                : this.rhmiApplication.openEntryState(uuid);
-        }).catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`));
+        this._previewRequest++;
+        this._previewUnavailable = false;
+        this._pages.overview = false;
+        this._overview.close();
+        this._render();
+        return Promise.resolve().then(() => this.rhmiApplication.openEntryState(uuid))
+            .catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`));
+    }
+
+    async _openPreview() {
+        if (!this._visible || this._shownPage !== 'main' || this._shutdownPromise) return;
+        const request = ++this._previewRequest;
+        let ready = false;
+        try {
+            ready = await this._overview.probe(this.getAppId());
+        } catch (err) {
+            logger.warn(`Layout preview failed: ${err && err.message}`);
+        }
+        if (request !== this._previewRequest || !this._visible || this._shutdownPromise) return;
+        this._previewUnavailable = !ready;
+        if (ready) return this._openPage(OVERVIEW_STATE);
+        this._render();
     }
 
     _openPage(name) {
+        this._previewRequest++;
         return Promise.resolve().then(() => this.rhmiApplication.openState(name))
             .catch((err) => logger.warn(`openState ${name} failed: ${err && err.message}`));
     }
@@ -500,6 +519,7 @@ class WazeClusterApp extends OnlineApp {
         if (this._shutdownPromise) {
             return;
         }
+        if ((page === 'main' && !visible) || (page !== 'main' && visible)) this._previewRequest++;
         this._pages[page] = visible;
         if (visible) {
             this._shownPage = page;
@@ -539,6 +559,7 @@ class WazeClusterApp extends OnlineApp {
 
     _setVisible(visible) {
         if (!visible) {
+            this._previewRequest++;
             this._pages = { main: false, logs: false, overview: false };
             this._logs.close();
             this._overview.close();
@@ -642,7 +663,7 @@ class WazeClusterApp extends OnlineApp {
         const status = c.renderStatus || {};
         const [dx, dy] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1],
             [-1, -1], [1, -1], [-1, 1], [1, 1]][status.cluster_layout_limited ? 0 : position.position];
-        const state = c.clusterOn() === false ? 'CLUSTER MAP OFF' : status.state === 'showing' ? 'MAP ACTIVE'
+        const state = c.clusterOn() === false ? 'CLUSTER MAP OFF' : status.map_held ? 'PAUSED FOR MEDIA' : status.state === 'showing' ? 'MAP ACTIVE'
             : c.connectedRender() ? 'WAITING FOR MAP' : 'CONNECTING';
         this._overview.update({ zoom, state, hosted: !!status.hosted,
             size: status.cluster_layout_limited ? 100 : 50 + 5 * position.step, dx, dy });
@@ -653,9 +674,10 @@ class WazeClusterApp extends OnlineApp {
             return;
         }
         const c = this._control;
-        this._setVisibleComp(OVERVIEW, this._overview.ready);
+        this._write(OVERVIEW, this._previewUnavailable
+            ? t('{0}, {1}', t('Layout preview'), t('Unavailable')) : t('Layout preview'));
         if (this._overview.ready) {
-            [[OVERVIEW, t('Map display')], [OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
+            [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
                 [OV_SETTINGS, t('General')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
             this._renderOverview();
         }

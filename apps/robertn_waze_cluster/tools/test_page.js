@@ -185,7 +185,8 @@ Object.entries(UI.containers).forEach(([cid, cont]) => {
 const rhmi = new EventEmitter();
 rhmi.getByName = (name) => byName[name] || null;
 rhmi.mapEntryState = () => Promise.resolve();
-rhmi.openEntryState = () => Promise.resolve();
+rhmi.entries = [];
+rhmi.openEntryState = (uuid) => { rhmi.entries.push(uuid); return Promise.resolve(); };
 rhmi.opened = [];
 rhmi.openState = (name) => { rhmi.opened.push(name); return Promise.resolve(); };
 rhmi.flush = () => Promise.resolve();
@@ -288,7 +289,7 @@ async function main() {
         'wocTitle',
         'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocClusterLayout Cluster map layout: Standard',
         'wocClusterSize Size: 100 %', 'wocClusterPosition Position: Centre', 'wocClusterZoom Map zoom: 100 %',
-        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocOverview Map display',
+        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocOverview Layout preview',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
         'wocHeadGeneral General', 'wocProfile Own settings for this driver', 'wocProfileStatus ',
@@ -324,7 +325,7 @@ async function main() {
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
     assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
-        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocOverview', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
+        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
         'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +
@@ -982,8 +983,30 @@ async function main() {
         rhmi.emit('applicationStackChanged', { OTHER_APP: 1 });
         await until('left: logs socket closed', () => lserver._clients.size === 0);
         rhmi.emit('applicationStackChanged', { ROOT_APP: 1 });
-        OnlineApp.instance.emit('entryPointExecute', APP_JSON.application.entryPoints[0].uuid);
+        const uuid = APP_JSON.application.entryPoints[0].uuid;
+        let probes = 0;
+        const previewName = 'ST_OnlineApps_WazeClusterOverview';
+        app._overview.probe = () => { probes++; return Promise.resolve(true); };
+        app.emit('entryPointExecute', uuid);
         await sleep(400);
+        assert.deepStrictEqual(rhmi.entries, [uuid], 'tile opens its mapped native list');
+        assert.strictEqual(probes, 0, 'tile does not contact the preview renderer');
+        assert(!rhmi.opened.includes(previewName));
+        byName.wocOverview.press();
+        await until('preview requested from the list', () => rhmi.opened.includes(previewName));
+        assert.strictEqual(probes, 1);
+        app._overview.probe = () => Promise.resolve(false);
+        await app._openPreview();
+        assert.strictEqual(byName.wocOverview.text, 'Layout preview, Unavailable');
+        let finishProbe;
+        app._overview.probe = () => new Promise((resolve) => { finishProbe = resolve; });
+        const opening = app._openPreview();
+        await app._onEntryPointExecute(uuid);
+        finishProbe(true);
+        await opening;
+        assert.strictEqual(rhmi.opened.filter((page) => page === previewName).length, 1,
+            'an older preview handshake cannot replace a newly opened native list');
+        assert.strictEqual(byName.wocOverview.text, 'Layout preview');
         assert.strictEqual(lserver._clients.size, 0, 'a tile launch opens no logs socket');
         assert.strictEqual(patch._clients.size, 1, 'the main page\'s sockets are open');
         console.log('ok   launched from the tile after leaving on the Logs page: the main page, no logs socket');

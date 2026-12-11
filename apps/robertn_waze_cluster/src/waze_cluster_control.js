@@ -701,7 +701,7 @@ class WazeClusterControl extends EventEmitter {
         if (!on) {
             return t('Off');
         }
-        if (this.renderStatus && this.renderStatus.map_held) return t('Off');
+        if (this.renderStatus && this.renderStatus.map_held) return t('Paused for media');
         if (this.hudDisabled()) {
             return t('Disabled after errors');
         }
@@ -1045,7 +1045,7 @@ class WazeClusterControl extends EventEmitter {
             return t('Unavailable');
         }
         const rs = this.renderStatus;
-        if (rs && rs.map_held) return t('Off');
+        if (rs && rs.map_held) return t('Paused for media');
         switch (rs && rs.state) {
         case 'starting':
             return t('Starting…');
