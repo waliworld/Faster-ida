@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.9
+
 Live map zoom changes video sampling on the GPU without reconfiguring the map feed. Repeated identical effect uniforms skip staging after successful application.
 
 ## 1.9.8
