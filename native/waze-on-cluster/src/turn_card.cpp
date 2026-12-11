@@ -14,16 +14,16 @@ const float kPi = 3.14159265f;
 
 struct Canvas {
     std::vector<uint8_t> *px;
-    unsigned h;   /* rows: kTurnCardH, or kTurnCardCompactH */
+    unsigned w, h;
 
     /* colour over what is there, at coverage a (0-1). */
     void blend(int x, int y, uint8_t r, uint8_t g, uint8_t b, float a)
     {
-        if (x < 0 || y < 0 || x >= (int)kTurnCardW || y >= (int)h || a <= 0)
+        if (x < 0 || y < 0 || x >= (int)w || y >= (int)h || a <= 0)
             return;
         if (a > 1)
             a = 1;
-        uint8_t *p = &(*px)[((size_t)y * kTurnCardW + x) * 4];
+        uint8_t *p = &(*px)[((size_t)y * w + x) * 4];
         const float da = p[3] / 255.0f, oa = a + da * (1 - a);
         const uint8_t c[3] = {r, g, b};
         for (int i = 0; i < 3; i++)
@@ -55,6 +55,18 @@ float seg_dist(float px, float py, Pt a, Pt b)
 float edge(float d)
 {
     return d <= -0.5f ? 0 : d >= 0.5f ? 1 : d + 0.5f;
+}
+
+void draw_plate(Canvas *c, float rad, float opacity)
+{
+    for (int y = 0; y < (int)c->h; y++)
+        for (int x = 0; x < (int)c->w; x++) {
+            const float fx = x + 0.5f, fy = y + 0.5f;
+            const float cx = fx < rad ? rad : fx > c->w - rad ? c->w - rad : fx;
+            const float cy = fy < rad ? rad : fy > c->h - rad ? c->h - rad : fy;
+            const float d = std::sqrt((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy));
+            c->blend(x, y, 16, 20, 28, edge(rad - d) * opacity);
+        }
 }
 
 /* A compass bearing (degrees clockwise from up) as a unit vector, y down. */
@@ -383,17 +395,9 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
     rgba->assign((size_t)kTurnCardW * h * 4, 0);
     if (m.kind == Maneuver::None)
         return;
-    Canvas c{rgba, h};
+    Canvas c{rgba, kTurnCardW, h};
     /* the plate: dark, a little see-through, its corners rounded */
-    const float rad = compact ? 10 : 12;
-    for (int y = 0; y < (int)h; y++)
-        for (int x = 0; x < (int)kTurnCardW; x++) {
-            const float fx = x + 0.5f, fy = y + 0.5f;
-            const float cx = fx < rad ? rad : fx > kTurnCardW - rad ? kTurnCardW - rad : fx;
-            const float cy = fy < rad ? rad : fy > h - rad ? h - rad : fy;
-            const float d = std::sqrt((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy));
-            c.blend(x, y, 16, 20, 28, edge(rad - d) * 0.88f);
-        }
+    draw_plate(&c, compact ? 10 : 12, 0.88f);
     const CardFont &df = card_font_distance(), &rf = card_font_road();
     /* The arrival time's segment at the right end, after a thin divider:
      * the time in the distance's bold, the time left in grey (on the
@@ -456,6 +460,22 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
         if (!left.empty())
             draw_line(&c, left, text_end - left_w, 48, 176, 182, 190);
     }
+}
+
+void render_police_alert_preview(std::vector<uint8_t> *rgba)
+{
+    rgba->assign((size_t)kPolicePreviewW * kPolicePreviewH * 4, 0);
+    Canvas c{rgba, kPolicePreviewW, kPolicePreviewH};
+    draw_plate(&c, 10, 0.96f);
+
+    const CardFont &font = card_font_distance();
+    const CardFont &tag_font = card_font_road();
+    int tag_w = 0;
+    const auto tag = card_line(tag_font, "TEST", 64, &tag_w);
+    const int tag_x = (int)kPolicePreviewW - tag_w - 14;
+    const auto text = card_line(font, "Police reported", tag_x - 28, nullptr);
+    draw_line(&c, text, 14, 29, 255, 255, 255);
+    draw_line(&c, tag, tag_x, 28, 255, 195, 92);
 }
 
 }  // namespace woc

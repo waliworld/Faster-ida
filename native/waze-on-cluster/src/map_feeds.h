@@ -82,6 +82,8 @@ public:
     void set_turn_card(bool on, bool top);
     void set_maneuver(const Maneuver &m);
     const Maneuver &maneuver() const { return maneuver_; }
+    void show_police_alert_preview(int64_t now_ms);
+    bool expire_police_alert_preview(int64_t now_ms);
 
     /* For poll(): each feed's renderer socket and scale-worker wakeup fd, appended. */
     size_t poll_fds(std::vector<pollfd> *fds) const;
@@ -143,6 +145,7 @@ private:
     bool card_on_ = false, card_top_ = false;
     Maneuver maneuver_;
     std::vector<uint8_t> card_;
+    int64_t police_preview_until_ms_ = 0;
 };
 
 }  // namespace woc

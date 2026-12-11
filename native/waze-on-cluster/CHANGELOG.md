@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The bench build can show a labeled police alert example in the cluster map, including when a style hosts the map.
+
 ## 1.16.4
 
 Vertical-only resizing avoids intermediate row copies while preserving the box-filter output. The CPU filter supports exact 2x on both axes for callers that need it.

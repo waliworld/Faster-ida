@@ -30,6 +30,7 @@ void define_keys(cld::Config *cfg)
     cfg->define("always_packed", "0");
     cfg->define("hide_bmw_guidance", "1");
     cfg->define("turn_card", "top");
+    cfg->define("police_alert_preview", "0");
     cfg->define("turn_card_state_file", "/var/opt/waze-on-cluster/state/turn-card.state.conf");
     /* The turn card's manoeuvres from the navigation's route box
      * (guidance_link.h); 0: the app's example only. */

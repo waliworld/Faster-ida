@@ -10,6 +10,7 @@
 
 #include "log.h"
 #include "map_geometry.h"
+#include "turn_card.h"
 
 namespace woc {
 
@@ -76,8 +77,10 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         const bool changed = state != layer_state_;
         layer_state_ = state;
         layer_reason_ = reason;
-        if (changed)
+        if (changed) {
             sync_card();   /* the card follows the video's state */
+            sync_police_alert_preview();
+        }
     };
     client_.on_target = [this](const std::string &t, const std::string &state, const std::string &holder,
                                const std::string &) {
@@ -97,6 +100,12 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         budget_reason_ = reason;
     };
     client_.on_error = [this](const std::string &op, uint32_t ref, const std::string &reason) {
+        if (police_preview_layer_ && ref == police_preview_layer_) {
+            log_warn("render: police alert preview refused: %s", reason.c_str());
+            drop_police_alert_preview();
+            police_preview_refused_ = true;
+            return;
+        }
         if (card_layer_ && ref == card_layer_) {
             /* the map stays as it is without its card */
             log_warn("render: turn card: %s refused: %s", op.c_str(), reason.c_str());
@@ -351,6 +360,54 @@ void MapFeed::sync_card()
     }
 }
 
+void MapFeed::set_police_alert_preview(bool on)
+{
+    police_preview_on_ = on;
+    police_preview_refused_ = false;
+    sync_police_alert_preview();
+}
+
+void MapFeed::drop_police_alert_preview()
+{
+    if (police_preview_layer_)
+        client_.drop(police_preview_layer_);
+    police_preview_layer_ = 0;
+}
+
+void MapFeed::sync_police_alert_preview()
+{
+    if (!police_preview_on_ || !layer_ || !lo_.visible || layer_state_ != "shown" || cfg_.target != "map") {
+        drop_police_alert_preview();
+        return;
+    }
+    if (police_preview_layer_ || police_preview_refused_)
+        return;
+
+    /* Keep the preview inside the displayed map. On the map slot leave
+     * room for the usual top turn card. A hosted map has no turn card. */
+    const unsigned y = hosted() ? 8 : kTurnCardTopY + kTurnCardH + 8;
+    if (lo_.w < kPolicePreviewW + 16 || lo_.h < y + kPolicePreviewH + 8)
+        return;
+    cr::LayerOptions lo;
+    lo.target = lo_.target;
+    lo.klass = "overlay";
+    lo.x = lo_.x + (int)(lo_.w - kPolicePreviewW) / 2;
+    lo.y = lo_.y + (int)y;
+    lo.w = kPolicePreviewW;
+    lo.h = kPolicePreviewH;
+    cr::ImageOptions io;
+    io.w = kPolicePreviewW;
+    io.h = kPolicePreviewH;
+    police_preview_layer_ = client_.image(lo, io);
+    if (!police_preview_layer_) {
+        police_preview_refused_ = true;
+        return;
+    }
+    std::vector<uint8_t> rgba;
+    render_police_alert_preview(&rgba);
+    client_.pixels(police_preview_layer_, {}, rgba.data(), rgba.size());
+}
+
 void MapFeed::fall_back(const std::string &why)
 {
     log_warn("render: %s: the map on %s instead, until the host changes", why.c_str(), cfg_.target.c_str());
@@ -375,6 +432,7 @@ void MapFeed::set_host(const cr::Host &h)
 
 void MapFeed::remake_layer()
 {
+    drop_police_alert_preview();
     if (layer_) {
         keep_newest();
         client_.drop(layer_);
@@ -482,6 +540,7 @@ void MapFeed::poll(int64_t now_ms, short revents)
     send_pending(now_ms);
     if (connected_ && !client_.connected()) {
         connected_ = false;
+        drop_police_alert_preview();
         log_warn("render: the cluster renderer went away; reconnecting");
         /* Its hosts went with it: the layer comes back on the feed's own
          * target, and in the host's scene again once it says so. */
@@ -779,6 +838,7 @@ void MapFeed::set_stream(bool live, bool frozen, Picture picture)
         lo_.visible = false;
         client_.set(layer_, lo_);
         sync_card();
+        sync_police_alert_preview();
     }
 }
 

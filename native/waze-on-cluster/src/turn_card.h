@@ -89,6 +89,10 @@ bool maneuver_kind(const std::string &name, Maneuver::Kind *out);
  * kTurnCardW * kTurnCardCompactH, all on one line. */
 void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compact = false);
 
+/* Fixed, labeled test image for the standalone cluster alert layer. */
+const unsigned kPolicePreviewW = 272, kPolicePreviewH = 40;
+void render_police_alert_preview(std::vector<uint8_t> *rgba);
+
 }  // namespace woc
 
 #endif

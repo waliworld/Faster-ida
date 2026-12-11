@@ -19,6 +19,13 @@ using namespace woc;
 
 int main(int argc, char **argv)
 {
+    if (argc == 2 && std::string(argv[1]) == "police-alert") {
+        std::vector<uint8_t> rgba;
+        render_police_alert_preview(&rgba);
+        std::printf("P7\nWIDTH %u\nHEIGHT %u\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n",
+                    kPolicePreviewW, kPolicePreviewH);
+        return std::fwrite(rgba.data(), 1, rgba.size(), stdout) == rgba.size() ? 0 : 1;
+    }
     bool compact = false, eta = false, scripts = false;
     for (int i = 1; i < argc; i++) {
         compact = compact || std::string(argv[i]) == "compact";

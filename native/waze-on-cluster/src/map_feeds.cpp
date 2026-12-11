@@ -44,6 +44,8 @@ void MapFeeds::follow()
             cluster_.reset(new MapFeed(base_));
             cluster_->set_stream(live_, frozen_, picture_);
             send_card();
+            if (police_preview_until_ms_)
+                cluster_->set_police_alert_preview(true);
             if (hud_ && hud_->latest(&copy_))
                 cluster_->hold(&copy_, id_);
         } else {
@@ -130,6 +132,23 @@ void MapFeeds::set_maneuver(const Maneuver &m)
         return;
     maneuver_ = m;
     send_card();
+}
+
+void MapFeeds::show_police_alert_preview(int64_t now_ms)
+{
+    police_preview_until_ms_ = now_ms + 8000;
+    if (cluster_)
+        cluster_->set_police_alert_preview(true);
+}
+
+bool MapFeeds::expire_police_alert_preview(int64_t now_ms)
+{
+    if (!police_preview_until_ms_ || now_ms < police_preview_until_ms_)
+        return false;
+    police_preview_until_ms_ = 0;
+    if (cluster_)
+        cluster_->set_police_alert_preview(false);
+    return true;
 }
 
 void MapFeeds::send_card()

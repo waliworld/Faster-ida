@@ -621,6 +621,14 @@ static void hosting()
     (void)removed;
 }
 
+static const crs::Layer *police_preview_layer(const Rig &r)
+{
+    for (const crs::Layer *l : r.svc->compositor().layers())
+        if (std::string(l->kind()) == "image" && l->params.klass == crs::Klass::Overlay)
+            return l;
+    return nullptr;
+}
+
 /* A theme drawing the panel with layers only hosting the map, no scene
  * (cluster-render PROTOCOL.md "Hosting from layers"): the map moves into the
  * panel at the host's rect, with the host's part, its own slot released,
@@ -664,6 +672,32 @@ static void layers_hosting()
            r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with && under &&
            r.svc->slots().status(map_i).state == crs::TargetState::Idle);
 
+    ok("police preview: off by default while the map is hosted", !police_preview_layer(r));
+    r.feed->set_police_alert_preview(true);
+    r.pump(500, &f);
+    const crs::Layer *preview = police_preview_layer(r);
+    std::vector<uint8_t> badge;
+    render_police_alert_preview(&badge);
+    bool badge_pixels = false;
+    if (g)
+        for (const auto &kv : g->shown.buffers)
+            badge_pixels = badge_pixels || kv.second.px == badge;
+    ok("police preview: labeled image above the hosted map, inside its window",
+       preview && badge_pixels && g->visible().size() == 4 && preview->params.rect.x == 844 &&
+           preview->params.rect.y == 168 && preview->params.rect.w == (int)kPolicePreviewW &&
+           preview->params.rect.h == (int)kPolicePreviewH && !preview->params.exclusive &&
+           !preview->params.contend && preview->params.yield && preview->params.guide_hold);
+
+    cr::Host small = h;
+    small.w = 240;
+    theme->host(small);
+    r.pump(800, &f);
+    ok("police preview: a narrow hosted window still shows its map", !police_preview_layer(r) &&
+           r.st().hosted && r.st().state == "showing");
+    theme->host(h);
+    r.pump(800, &f);
+    ok("police preview: back in the restored hosted window", police_preview_layer(r) != nullptr);
+
     bg.visible = frame.visible = false;
     theme->set(bg_ref, bg);
     theme->set(frame_ref, frame);
@@ -697,6 +731,7 @@ static void layers_hosting()
     ok("layer host: shown 0 with hide: hidden, no layer anywhere, the map's slot released, unseen",
        r.st().state == "idle" && r.st().reason == MapFeed::kHostHidden && r.feed->unseen() && videos() == 0 &&
            r.svc->slots().status(map_i).state == crs::TargetState::Idle);
+    ok("police preview: hidden with its map", !police_preview_layer(r));
     const std::vector<uint8_t> f2 = atlas(6);
     r.pump(500, &f2);
     theme->host(h);
@@ -710,6 +745,12 @@ static void layers_hosting()
     r.pump(2500, &f);
     ok("layer host: the theme gone: the map on its own target again",
        r.st().state == "showing" && r.st().target == "map" && !r.st().hosted && r.drawing("map", f, &with) && with);
+    preview = police_preview_layer(r);
+    ok("police preview: returns to the map slot", preview && preview->target() == map_i &&
+           preview->params.rect.x == 408 && preview->params.rect.y == 80);
+    r.feed->set_stream(true, true, Picture::Shown);
+    r.pump(300, &f);
+    ok("police preview: drops when the map freezes", !police_preview_layer(r));
 }
 
 /* The cluster's map hosted (MapFeeds, as the service runs it): its worker
@@ -790,6 +831,16 @@ static void hosted_wake()
     pump(500, nullptr);
     bool with = false;
     ok("hosted cluster map: that frame's part drawn", r.drawing("panel", crop_of(f2, 264, 40, 560, 400), &with) && with);
+    const int64_t preview_at = r.now;
+    feeds.show_police_alert_preview(preview_at);
+    pump(400, &f2);
+    ok("police preview: Waze on Cluster shows the timed example through MapFeeds", police_preview_layer(r) != nullptr);
+    ok("police preview: holds until its display deadline", !feeds.expire_police_alert_preview(preview_at + 7999));
+    ok("police preview: expires once at eight seconds",
+       feeds.expire_police_alert_preview(preview_at + 8000) && !feeds.expire_police_alert_preview(preview_at + 8001));
+    pump(400, &f2);
+    ok("police preview: expiry removes the layer while the hosted map stays up",
+       !police_preview_layer(r) && feeds.status("decode").state == "showing");
     design.drop(sc);
     pump(500, &f2);
     const int removed = std::system(("rm -rf " + root).c_str());
@@ -1687,6 +1738,13 @@ static void turn_card()
        c && c->params.visible && c->params.rect.x == kTurnCardX && c->params.rect.y == kTurnCardBottomY &&
            c->params.rect.w == 360 && c->params.rect.h == 56 && c->params.z == 1 && r.st().state == "showing" &&
            r.feed->card_drawn());
+    r.feed->set_police_alert_preview(true);
+    r.pump(400, &f);
+    ok("police preview: coexists with the navigation card", r.feed->card_drawn() && police_preview_layer(r));
+    r.feed->set_police_alert_preview(false);
+    r.pump(400, &f);
+    ok("police preview: clearing it leaves the navigation card's layer intact", card_layer(&r) == c &&
+       !police_preview_layer(r));
     ok("turn card: it neither asks for nor holds the slot, BMW's turn box or the target over pop-ups",
        c && !c->params.contend && c->params.guide_hold && c->params.yield);
     crs::FakeGraph *g = r.gpu.graph("map");

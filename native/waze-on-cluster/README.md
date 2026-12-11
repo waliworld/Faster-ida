@@ -263,6 +263,19 @@ manoeuvre (its **Show an example**), the card shows the app's until the
 app sends `none`, or for 12 s at most (`src/card_choice.h`): the app's own
 end does not come while its page is in the background.
 
+**Police alert preview.** On a bench, start the Waze on Cluster tool with
+`-s police_alert_preview=1`. With the map showing and the settings app
+disconnected from the tool's control socket, send one line
+`{"cmd":"police_alert_preview"}` to that local socket. The tool displays
+**Police reported · TEST** for up to eight seconds. The banner follows
+the cluster map into a hosted window that can fit it and disappears if
+the map goes away. The turn card and the phone's video use their usual
+paths. This preview uses a fixed synthetic report. Live Waze reports
+require a source that supplies them and permits in-cluster display.
+
+To render just the banner on a host, build `build/host/turn_card_preview`,
+then run it with `police-alert` to write a PAM image to standard output.
+
 **Where the map shows.** The app's **Show on** sets the cluster, the HUD,
 both or neither (**Off**), at once. On the HUD the frames are scaled on the
 head unit to the size shown (**Size**, 30 % to 85 % of the HUD's width, or

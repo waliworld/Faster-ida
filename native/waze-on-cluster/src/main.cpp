@@ -96,7 +96,8 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
 
 class Server : public Control::Handler {
 public:
-    Server(MapFeeds *feeds, GuideSetting *guide, TurnCardSetting *card) : feeds_(feeds), guide_(guide), card_(card) {}
+    Server(MapFeeds *feeds, GuideSetting *guide, TurnCardSetting *card, bool police_preview)
+        : feeds_(feeds), guide_(guide), card_(card), police_preview_(police_preview) {}
     void set_control(Control *c) { control_ = c; }
 
     /* cluster and hud turn the map on each off or on ("on"), hud also sizes
@@ -116,6 +117,9 @@ public:
             /* the turn card over the map off, or where it goes (turn_card_setting.h) */
             log_info("turn card: %s", card_->name());
             feeds_->set_turn_card(card_->mode() != TurnCardSetting::Off, card_->mode() == TurnCardSetting::Top);
+        } else if (cmd == "police_alert_preview" && police_preview_) {
+            feeds_->show_police_alert_preview(now_ms());
+            log_info("police alert preview: simulated report");
         } else if (cmd == "maneuver" && msg.count("kind")) {
             /* a manoeuvre for the turn card, the app's example: shown over
              * the navigation's until kind none comes, or for
@@ -199,6 +203,8 @@ public:
             log_info("turn card: the app's example ends");
             show_maneuver();
         }
+        if (feeds_->expire_police_alert_preview(now))
+            log_info("police alert preview: ended");
     }
 
     void report_logs()
@@ -230,6 +236,7 @@ private:
     MapFeeds *feeds_;
     GuideSetting *guide_;
     TurnCardSetting *card_;
+    bool police_preview_;
     CardChoice choice_;
     Control *control_ = nullptr;
     uint64_t log_seq_ = 0;
@@ -355,7 +362,7 @@ int serve(Config cfg)
     MapFeeds feed(fc, cfg.num("cluster") == 1, cfg.num("hud") == 1, (unsigned)cfg.num("hud_fps"));
     TurnCardSetting card(cfg.str("turn_card"), cfg.str("turn_card_state_file"));
     feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
-    Server server(&feed, &guide, &card);
+    Server server(&feed, &guide, &card, cfg.num("police_alert_preview") == 1);
     Control control(&server);
     server.set_control(&control);
     if (!control.listen(cfg.str("socket_path"), (unsigned)std::strtoul(cfg.str("socket_mode").c_str(), nullptr, 8),

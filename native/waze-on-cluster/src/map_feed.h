@@ -211,6 +211,7 @@ public:
     void set_card(const std::vector<uint8_t> *rgba, unsigned w, unsigned h, int x, int y);
     /* The card has a layer (for the tests and the status). */
     bool card_drawn() const { return card_layer_ != 0; }
+    void set_police_alert_preview(bool on);
     const std::string &target() const { return cfg_.target; }
     /* The HUD map's size (FeedConfig::hud_width_pct), applied at once to a
      * map on the HUD. */
@@ -334,6 +335,8 @@ private:
     /* The card's layer made, moved, shown, hidden or dropped to match the
      * card set and the map's layer. */
     void sync_card();
+    void sync_police_alert_preview();
+    void drop_police_alert_preview();
 
     FeedConfig cfg_;
     cr::Client client_;
@@ -355,6 +358,8 @@ private:
     bool card_refused_ = false;   /* the renderer refused its layer: none until the card is set again */
     uint32_t card_layer_ = 0;
     cr::LayerOptions card_lo_;
+    bool police_preview_on_ = false, police_preview_refused_ = false;
+    uint32_t police_preview_layer_ = 0;
     bool show_due_ = false;   /* visible once the frame waiting has gone */
     /* The newest frame, while held_new_; on a layer that scales, once there
      * is one, unless another feed or the worker has it. */
