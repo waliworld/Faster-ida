@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.14
+
 - When cycling center views with the BC button, keep a hidden phone map assigned to the panel while the style replaces its last drawn layer or opens a new Waze window over the existing gauges. A request to release the map to BMW still takes effect immediately.
 - The renderer log records the client, operation, reference and reason when a request is refused, with repeated messages rate-limited per connection.
 
