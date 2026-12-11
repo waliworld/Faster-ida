@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "70330553e37974d968d5bb5004322ce1b5582038",
+  "commit": "76076243f967d04796336bdac664835d6ec5a6c3",
   "components": [
     {
       "id": "cluster-render",
@@ -157,13 +157,13 @@
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
-      "description": "Shows your phone map on the cluster or HUD. Set the map size and position live, including inside a cluster style. First-time projection setup may require a restart.",
-      "version": "1.7.11",
+      "description": "Open the native iDrive controls for map size, position, zoom, turns and ETA. Choose Layout preview to see the map window. First-time projection setup may require a restart.",
+      "version": "1.7.12",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.11.tgz",
-        "size": 126500,
-        "sha256": "59536ad5bc0a2edfb77621eb64c8e6ac5e3665da851ff55960cac600fc13a96d",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/bab886736e5350c9120e132f06f6fb5c318fe0fd/store-assets/robertn_waze_cluster@1.7.11.tgz"
+        "name": "robertn_waze_cluster@1.7.12.tgz",
+        "size": 127824,
+        "sha256": "663e791c2461e159705cc03af810d80a31122c6af4c7d80624b96a80f96d9e79",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/76076243f967d04796336bdac664835d6ec5a6c3/store-assets/robertn_waze_cluster@1.7.12.tgz"
       },
       "build": "unit",
       "requires": {
@@ -306,7 +306,7 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.11"
+      "highest": "1.7.12"
     },
     {
       "id": "waze-on-cluster",
