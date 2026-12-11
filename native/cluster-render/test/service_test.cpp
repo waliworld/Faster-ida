@@ -2802,6 +2802,151 @@ static std::string stack_of(FakeGraph *g, const std::vector<std::pair<std::strin
     return out;
 }
 
+/* A style which rebuilds the panel drops its effect layers first, then
+ * makes new appearances from the same shader sources over several frames. */
+static void panel_program_replacement()
+{
+    Rig r;
+    std::unique_ptr<cr::Client> style(new cr::Client("style", r.path));
+    r.clients = {style.get()};
+    r.pump(50);
+    cr::LayerOptions lo;
+    lo.target = "panel";
+    const cr::EffectOptions gauge{"#version 100\nvoid main(){gl_FragColor=vec4(1.0);}", "", 0};
+    style->effect(lo, gauge);
+    constexpr int count = 24;
+    auto make = [&]() {
+        std::vector<uint32_t> refs;
+        for (int i = 0; i < count; ++i) {
+            cr::EffectOptions fx = gauge;
+            fx.fs += "\n// gauge " + std::to_string(i);
+            refs.push_back(style->effect(lo, fx));
+        }
+        r.pump(100);
+        return refs;
+    };
+    auto refs = make();
+    r.pump(1800);
+    const int before = r.gpu.next_effect;
+    for (auto ref : refs)
+        style->drop(ref);
+    r.pump(700);
+    refs = make();
+    ok("center rebuild: 24 identical programs reacquired with zero new compilations",
+       r.gpu.next_effect == before);
+    for (auto ref : refs)
+        style->drop(ref);
+    r.pump(1800);
+    refs = make();
+    ok("center rebuild: reusing after the window compiles fresh programs", r.gpu.next_effect == before + count);
+    for (int i = 0; i < 16; ++i) {
+        cr::EffectOptions extra = gauge;
+        extra.fs += "\n// extra " + std::to_string(i);
+        refs.push_back(style->effect(lo, extra));
+    }
+    r.pump(40);
+    for (auto ref : refs)
+        style->drop(ref);
+    r.pump(30);
+    int retained = 0;
+    for (int id = before; id < r.gpu.next_effect; ++id)
+        retained += r.gpu.effects.count(id);
+    ok("center rebuild: at most 32 released programs survive a 40-layer teardown", retained == 32);
+    r.clients.clear();
+    style.reset();
+    r.pump(50);
+    ok("center rebuild: disconnect releases all retired programs immediately",
+       !r.gpu.effects.count(r.gpu.next_effect - 1));
+}
+
+/* Switch center layers while the surrounding gauges are still live. A map
+ * producer follows every placement, including a return to its own slot. */
+static void center_replacement()
+{
+    Rig r;
+    cr::Client style("style", r.path), producer("map-feed", r.path), other("other-style", r.path);
+    Events es;
+    es.wire(style);
+    r.clients = {&style, &producer, &other};
+    int returns = 0;
+    producer.on_host = [&](const cr::Host &h) { if (h.target == "map" && h.into.empty()) ++returns; };
+    r.pump(50);
+    cr::LayerOptions dial;
+    dial.target = "panel";
+    dial.w = dial.h = 100;
+    const cr::EffectOptions fx{"#version 100\nprecision mediump float;uniform float u_level;"
+                               "void main(){gl_FragColor=vec4(u_level);}", "", 0};
+    const auto gauge = style.effect(dial, fx);
+    cr::LayerOptions center = dial;
+    center.x = 700; center.y = 160; center.w = 560; center.h = 400;
+    auto anchor = style.effect(center, fx);
+    cr::Host h;
+    h.target = "map"; h.into = "panel"; h.x = center.x; h.y = center.y; h.w = center.w; h.h = center.h;
+    style.host(h);
+    r.pump(500);
+    auto placement = [&](bool visible) {
+        const auto i = producer.hosts.find("map");
+        return i != producer.hosts.end() && i->second.into == "panel" && i->second.shown == visible;
+    };
+    ok("center switch: initial map hosted", placement(true));
+    const int requests = r.port.requests;
+    const auto graph = r.gpu.graph("panel");
+    style.drop(anchor);
+    r.pump(50);
+    ok("center switch: removing the anchor temporarily hides the map without returning it to its own slot",
+       placement(false) && returns == 0);
+    style.uniform(gauge, "u_level", {0.75f});
+    r.pump(1200);
+    bool updated = false;
+    if (graph && graph == r.gpu.graph("panel")) {
+        for (const auto &q : graph->shown.quads) {
+            auto u = q.second.uniforms.find("u_level");
+            updated |= q.second.visible && u != q.second.uniforms.end() && u->second == std::vector<float>{0.75f};
+        }
+    }
+    ok("center switch: gauge keeps updating on the same shown panel", updated && es.layer[gauge] == "shown");
+    anchor = style.effect(center, fx);
+    r.pump(10);
+    ok("center switch: replacement hosts immediately without an intervening fallback or panel reacquisition",
+       placement(true) && returns == 0 && r.port.requests == requests);
+    style.drop(anchor);
+    r.pump(50);
+    style.unhost("map");
+    r.pump(10);
+    ok("center switch: an explicit unhost during replacement immediately restores the default",
+       !producer.hosts.count("map") && returns == 1);
+    anchor = style.effect(center, fx);
+    style.host(h);
+    r.pump(50);
+    style.drop(anchor);
+    r.pump(900);
+    style.host(h);
+    r.pump(700);
+    ok("center switch: a missing replacement expires even if the request was repeated",
+       !producer.hosts.count("map") && returns == 2);
+    anchor = style.effect(center, fx);
+    r.pump(50);
+    style.drop(anchor);
+    r.pump(30);
+    cr::Host second = h;
+    second.x += 10;
+    other.effect(center, fx);
+    other.host(second);
+    r.pump(20);
+    ok("center switch: another eligible host wins during replacement",
+       placement(true) && producer.hosts.at("map").x == second.x && returns == 2);
+    other.unhost("map");
+    r.pump(20);
+    ok("center switch: the superseded wait does not return", !producer.hosts.count("map"));
+    anchor = style.effect(center, fx);
+    r.pump(40);
+    style.drop(anchor);
+    r.pump(30);
+    r.port.steal(r.sc.targets[1]);
+    r.pump(50);
+    ok("center switch: losing the physical panel ends a pending replacement", !producer.hosts.count("map"));
+}
+
 /* A host from layers (PROTOCOL.md "Hosting from layers"): a theme drawing
  * the panel with layers only hosts the map at a rect; the producer, told,
  * moves its video there marked as the hosted map (as waze-on-cluster does)
@@ -5454,6 +5599,8 @@ int main()
     scene_files();
     scene_sequence_ticks();
     layers_and_hosting();
+    panel_program_replacement();
+    center_replacement();
     hosting_from_layers();
     hosting_from_layers_more();
     holding_into();

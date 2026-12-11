@@ -961,6 +961,18 @@ target's name, so the service knows it.
   suspended, the stock HMI taking `into`, or a scene file without `layers`
   coming takes the picture back to its own target; when that ends, it is
   hosted again.
+- **Replacing the center view.** When the owner of a live map window on
+  the panel drops its anchor layer and keeps its host request, the producer
+  receives a hidden placement for up to 1.5 seconds while the panel is on
+  screen. The replacement anchor or another eligible host takes effect
+  immediately. An explicit unhost, a client disconnect, or losing the panel
+  ends the wait. Once the deadline expires the producer returns to its own
+  slot. Hiding an existing anchor still follows the usual eligibility rules.
+  For an uninterrupted instrument display, keep the surrounding gauge
+  layers and their updates active across center selections. Stage the incoming
+  center layers hidden, then switch their visibility and update the map host.
+  Reuse the panel connection, the gauges' layer references and the style's
+  running clock throughout the switch.
 - **Hidden (`hide`).** A host with `hide` 1 and `shown` 0 is eligible
   while `into` is on screen, its layers do not wait for a scene file, and
   the client has a layer drawn and seen anywhere on `into` (as an app in

@@ -142,6 +142,7 @@ Compositor::~Compositor()
         t.graph.reset();   /* borrows t.file's scene */
         t.file.reset();
     }
+    expire_programs(INT64_MAX);
     if (atlas_view_fx_) gpu_->drop_effect(atlas_view_fx_);
     if (block_view_fx_) gpu_->drop_effect(block_view_fx_);
     if (atlas_fx_) gpu_->drop_effect(atlas_fx_);
@@ -270,11 +271,22 @@ int Compositor::compile(const std::string &vs, const std::string &fs, std::strin
     ShaderSources key(vs, fs);
     const auto known = programs_.find(key);
     if (known != programs_.end()) {
-        ++program_uses_.at(known->second).refs;
+        const auto cached = std::find_if(recent_programs_.begin(), recent_programs_.end(),
+                                         [&](const RecentProgram &p) { return p.effect == known->second; });
+        if (cached != recent_programs_.end())
+            recent_programs_.erase(cached);   /* transfer the retained reference to the new appearance */
+        else
+            ++program_uses_.at(known->second).refs;
         ++shared_effect_hits_;
         return known->second;
     }
-    const int fx = gpu_->effect(vs.c_str(), fs.c_str(), err);
+    int fx = gpu_->effect(vs.c_str(), fs.c_str(), err);
+    if (!fx && !recent_programs_.empty()) {
+        // Give the backend all retained resources back before declaring a new program unavailable.
+        expire_programs(INT64_MAX);
+        err->clear();
+        fx = gpu_->effect(vs.c_str(), fs.c_str(), err);
+    }
     if (!fx)
         return 0;
     ++compiled_programs_;
@@ -310,10 +322,37 @@ void Compositor::drop_effect(int fx)
     gpu_->drop_effect(fx);
 }
 
-void Compositor::drop_effects(Entry &e)
+void Compositor::expire_programs(int64_t now_ms, uint64_t owner)
 {
-    if (e.effect)
-        drop_effect(e.effect);
+    for (auto it = recent_programs_.begin(); it != recent_programs_.end();) {
+        if (it->until > now_ms && it->owner != owner) {
+            if (!owner)
+                break;
+            ++it;
+            continue;
+        }
+        drop_effect(it->effect);
+        it = recent_programs_.erase(it);
+    }
+}
+
+void Compositor::drop_effects(Entry &e, int64_t dropped_at)
+{
+    if (e.effect) {
+        const auto use = program_uses_.find(e.effect);
+        const int target = e.layer->target();
+        if (dropped_at >= 0 && use != program_uses_.end() && use->second.refs == 1 &&
+            slots_->targets()[target].name == "panel" && slots_->status(target).state == TargetState::Shown) {
+            // Transfer the last reference on an explicit drop. Keep no drawable or uniform values.
+            if (recent_programs_.size() == 32) {
+                drop_effect(recent_programs_.front().effect);
+                recent_programs_.erase(recent_programs_.begin());
+            }
+            recent_programs_.push_back({e.effect, e.owner, dropped_at + kReplacementMs});
+        } else {
+            drop_effect(e.effect);
+        }
+    }
     if (e.layer->layer_kind() == LayerKind::Mesh)
         for (int fx : static_cast<MeshLayer *>(e.layer.get())->effects())
             drop_effect(fx);
@@ -1714,6 +1753,11 @@ bool Compositor::host_layers(uint64_t owner, int into, int hosted, const Host &h
     LayerHost &l = layer_hosts_[std::make_pair(hosted, owner)];
     if (!l.seq)
         l.seq = ++layer_host_seq_;
+    if (l.into != into) {
+        l.live = false;
+        l.anchor = 0;
+        l.replacement_until = 0;
+    }
     l.owner = owner;
     l.into = into;
     l.host = h;
@@ -1766,7 +1810,7 @@ void Compositor::host_eligibility(LayerHost &lh) const
     const std::string &into = slots_->targets()[lh.into].name;
     const Target &t = targets_[lh.into];
     const TargetState st = slots_->status(lh.into).state;
-    lh.eligible = lh.over = false;
+    lh.eligible = lh.over = lh.missing_anchor = false;
     lh.wait.clear();
     if (!lh.host.shown && !lh.host.hide) {
         lh.wait = "it shows the target nowhere (shown 0)";
@@ -1821,8 +1865,10 @@ void Compositor::host_eligibility(LayerHost &lh) const
         }
         lh.top_pos = p;
     }
-    if (!lh.eligible)
+    if (!lh.eligible) {
         lh.wait = "no layer of the client is drawn over its rect on " + into;
+        lh.missing_anchor = lh.anchor && !layers_.count(lh.anchor);
+    }
 }
 
 std::map<int, const Compositor::LayerHost *> Compositor::host_winners(const std::vector<bool> &by_scene) const
@@ -1882,7 +1928,18 @@ void Compositor::host_decided(int target, LayerHost &lh, const LayerHost *winner
                                         : "target " + name + " is hosted by another client's layers on " + on +
                                               ", there first";
     }
-    if (live != lh.live || why != lh.why || by != lh.by) {
+    /* During a center rebuild the owner can drop the old anchor several
+     * frames before revealing its replacement. A producer sent back to the
+     * map slot would acquire it and upload a whole map, only to move back.
+     * Tell it to hide in the interim. No slot or drawable is held by this. */
+    const int64_t previous_until = lh.replacement_until;
+    if (winner || by_scene || !lh.missing_anchor || name != "map" || slots_->targets()[lh.into].name != "panel")
+        lh.replacement_until = 0;
+    else if (lh.live)
+        lh.replacement_until = now_ms_ + kReplacementMs;
+    else if (now_ms_ >= lh.replacement_until)
+        lh.replacement_until = 0;
+    if (live != lh.live || why != lh.why || by != lh.by || previous_until != lh.replacement_until) {
         host_serial_++;
         log_info("compositor: host of %s from client %llu's layers on %s: %s", name.c_str(),
                  (unsigned long long)lh.owner, slots_->targets()[lh.into].name.c_str(), live ? "live" : why.c_str());
@@ -2008,12 +2065,14 @@ std::vector<Compositor::Hosted> Compositor::hosts() const
         }
     }
     for (const auto &kv : layer_hosts_) {
-        if (!kv.second.live)
+        if (!kv.second.live && !kv.second.replacement_until)
             continue;
         Hosted x;
         x.target = kv.first.first;
         x.into = kv.second.into;
         x.host = kv.second.host;
+        if (kv.second.replacement_until)
+            x.host.shown = false;
         out.push_back(x);
     }
     return out;
@@ -2146,7 +2205,7 @@ void Compositor::changed(Layer *l, const Rect *old_position)
         reconcile();
 }
 
-void Compositor::remove(uint64_t owner, uint32_t id)
+void Compositor::remove(uint64_t owner, uint32_t id, int64_t dropped_at)
 {
     mark_arrangement_dirty();
     /* A scene content: its scene is stale now (the slot manager). */
@@ -2168,7 +2227,7 @@ void Compositor::remove(uint64_t owner, uint32_t id)
         in->second.layer->detach(true);
         if (t.graph)
             t.dirty = true;
-        drop_effects(in->second);
+        drop_effects(in->second, dropped_at);
         ck.second.order.clear();
         ck.second.layers.erase(in);
         ck.second.canvas->touch();
@@ -2189,7 +2248,7 @@ void Compositor::remove(uint64_t owner, uint32_t id)
     it->second.layer->detach(true);
     if (t.graph)
         t.dirty = true;
-    drop_effects(it->second);
+    drop_effects(it->second, dropped_at);
     layers_.erase(it);
     if (video)
         reconcile();
@@ -2255,6 +2314,7 @@ bool Compositor::apply_cuts(Target &t)
 
 void Compositor::remove_owner(uint64_t owner)
 {
+    expire_programs(now_ms_, owner);
     mark_arrangement_dirty();
     for (Target &t : targets_) {
         const size_t n = t.cuts.size();
@@ -2349,6 +2409,9 @@ bool Compositor::arrangement_needed(int64_t now_ms) const
 {
     if (arrangement_dirty_)
         return true;
+    for (const auto &kv : layer_hosts_)
+        if (kv.second.replacement_until && now_ms >= kv.second.replacement_until)
+            return true;
     for (size_t ti = 0; ti < targets_.size(); ti++) {
         const Target &t = targets_[ti];
         if ((t.remake_ms >= 0 && now_ms >= t.remake_ms) || (t.hold_ms >= 0 && now_ms >= t.hold_ms) ||
@@ -2384,6 +2447,8 @@ bool Compositor::arrangement_needed(int64_t now_ms) const
 void Compositor::arrange(int64_t now_ms)
 {
     now_ms_ = now_ms;
+    if (!recent_programs_.empty() && recent_programs_.front().until <= now_ms)
+        expire_programs(now_ms);
     settle_shaders();
     admit_shaders();
     if (!arrangement_needed(now_ms)) {
@@ -3542,6 +3607,11 @@ int64_t Compositor::wake_in_ms(int64_t now_ms) const
         if (w > 0 && (best < 0 || w < best))
             best = w;
     };
+    if (!recent_programs_.empty())
+        at(std::max<int64_t>(1, recent_programs_.front().until - now_ms));
+    for (const auto &kv : layer_hosts_)
+        if (kv.second.replacement_until)
+            at(std::max<int64_t>(1, kv.second.replacement_until - now_ms));
     if (fx_waiting_ && fx_sent_.size() != fx_known_at_retry_)
         at(1);
     if (fx_waiting_ && shader_pace_ms_ > 0 && fx_tokens_ < fx_cap_) {

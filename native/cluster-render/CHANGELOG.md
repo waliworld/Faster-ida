@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Avoid requesting the stock map slot while a style replaces the layer framing its center map. The replacement or a competing host takes effect immediately, with a bounded fallback if the anchor never returns.
+- A live panel that rebuilds its effect layers can reuse up to 32 recently released shader programs for 1.5 seconds. Gauges and other appearances still receive their own fresh uniform state.
+
 ## 1.9.12
 
 - Show a waiting layer as soon as another target finishes fetching the same shader. New shaders still follow the configured pacing.

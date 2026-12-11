@@ -470,6 +470,8 @@ public:
         /* As of the last arrange(): */
         bool eligible = false, live = false;
         std::string wait;      /* not eligible: why */
+        int64_t replacement_until = 0;   /* map hidden during a panel anchor replacement, zero otherwise */
+        bool missing_anchor = false;     /* on screen, but the previous anchor has been removed */
         uint32_t anchor = 0;   /* eligible: owner's layer it is stacked by */
         size_t top_pos = 0;    /* in into's stack: owner's topmost layer over the rect */
         bool over = false;     /* the anchor is exclusive: just over it */
@@ -499,7 +501,7 @@ public:
     /* After a change of layer->params: placed and arranged again. */
     /* old_position is supplied when only the effect's x or y changed. */
     void changed(Layer *l, const Rect *old_position = nullptr);
-    void remove(uint64_t owner, uint32_t id);
+    void remove(uint64_t owner, uint32_t id, int64_t dropped_at = -1);
     void remove_owner(uint64_t owner);
     /* owner has anything on target: a layer (also one a host of target
      * placed elsewhere, LayerParams::hosted), a scene, a canvas, an asset, a
@@ -937,7 +939,8 @@ private:
      * compiled it noted (inputs_); dropped with them. */
     int compile(const std::string &vs, const std::string &fs, std::string *err);
     void drop_effect(int fx);
-    void drop_effects(Entry &e);
+    void drop_effects(Entry &e, int64_t dropped_at = -1);
+    void expire_programs(int64_t now_ms, uint64_t owner = 0);
 public:
     /* Effects whose uniforms are noted (for tests). */
     size_t compiled_effects() const { return inputs_.size(); }
@@ -1068,7 +1071,10 @@ private:
     /* Shader pacing (set_shader_pace_ms): by effect, its shaders' hash. */
     int shader_pace_ms_ = 0, shader_burst_ = 1;
     std::map<int, size_t> fx_hash_;
-    // Only live immutable programs are shared. Appearances and uniforms belong to each drawable.
+    /* Immutable programs can be shared. Appearances and uniforms belong to each drawable. */
+    static constexpr int64_t kReplacementMs = 1500;
+    struct RecentProgram { int effect; uint64_t owner; int64_t until; };
+    std::vector<RecentProgram> recent_programs_;   /* one reference each, oldest first, maximum 32 */
     using ShaderSources = std::pair<std::string, std::string>;
     using Programs = std::map<ShaderSources, int>;
     Programs programs_;

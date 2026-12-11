@@ -1494,7 +1494,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         return;
     }
     if (op == "drop") {
-        comp_->remove(c.id, it->second);
+        comp_->remove(c.id, it->second, now_ms);
         c.refs.erase(it);
         c.layer_sent.erase(ref);
         c.frame_error.erase(ref);
