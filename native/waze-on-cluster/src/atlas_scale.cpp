@@ -149,6 +149,32 @@ void scale_half(const uint8_t *src, uint32_t sp, uint8_t *dst, uint32_t dp, uint
         }
     }
 }
+
+/* With an unchanged height the final vertical step only rounds the
+ * horizontal result. Its two rounding steps combine to a bias of 2056
+ * on the original 12-bit weighted sum. */
+void horizontal_two_tap_row(const uint8_t *src, uint8_t *dst, uint32_t width, const uint16_t *weights)
+{
+    const uint32_t bias = kOne / 2 + 8;
+    uint32_t i = 0;
+#if defined(__SSE2__)
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i round = _mm_set1_epi32(bias);
+    for (; i + 8 <= width; i += 8) {
+        const __m128i a = _mm_unpacklo_epi8(_mm_loadl_epi64(reinterpret_cast<const __m128i *>(src + i)), zero);
+        const __m128i b = _mm_unpacklo_epi8(_mm_loadl_epi64(reinterpret_cast<const __m128i *>(src + i + 1)), zero);
+        const __m128i w0 = _mm_loadu_si128(reinterpret_cast<const __m128i *>(weights + 2 * i));
+        const __m128i w1 = _mm_loadu_si128(reinterpret_cast<const __m128i *>(weights + 2 * i + 8));
+        const __m128i lo = _mm_madd_epi16(_mm_unpacklo_epi16(a, b), w0);
+        const __m128i hi = _mm_madd_epi16(_mm_unpackhi_epi16(a, b), w1);
+        const __m128i p16 = _mm_packs_epi32(_mm_srli_epi32(_mm_add_epi32(lo, round), 12),
+                                            _mm_srli_epi32(_mm_add_epi32(hi, round), 12));
+        _mm_storel_epi64(reinterpret_cast<__m128i *>(dst + i), _mm_packus_epi16(p16, p16));
+    }
+#endif
+    for (; i < width; ++i)
+        dst[i] = (uint8_t)((src[i] * weights[2 * i] + src[i + 1] * weights[2 * i + 1] + bias) >> 12);
+}
 }  // namespace
 
 /* Output pixel i covers source [i*src/dst, (i+1)*src/dst); each source pixel
@@ -263,6 +289,23 @@ void AtlasScaler::plane(const uint8_t *src, uint32_t sp, uint32_t sh, uint8_t *d
         for (uint32_t j = 0; j < dh; ++j)
             vertical_row(src + (size_t)y.first[j] * sp, sp, dst + (size_t)j * dp, dw,
                          y.weight.data() + y.offset[j], y.count[j]);
+        return;
+    }
+
+    /* If the source is one sample wider than the output (or two wider,
+     * with an even output), each output spans two adjacent samples. The
+     * first-sample indices are contiguous within one or two equal runs. */
+    const uint32_t drop = x.src_len - dw;
+    if (y.src_len == dh && x.max_k == 2 && (drop == 1 || (drop == 2 && dw % 2 == 0))) {
+        const uint32_t run_width = dw / drop;
+        for (uint32_t j = 0; j < dh; ++j) {
+            const uint8_t *in = src + (size_t)j * sp;
+            uint8_t *out = dst + (size_t)j * dp;
+            for (uint32_t run = 0; run < drop; ++run) {
+                const uint32_t first = run * run_width;
+                horizontal_two_tap_row(in + first + run, out + first, run_width, x.weight.data() + 2 * first);
+            }
+        }
         return;
     }
     const uint32_t mask = y.ring_h - 1;

@@ -72,6 +72,48 @@ int main()
         }
     ok("2:1 is the 2x2 average (within rounding)", avg);
 
+    {
+        const uint32_t sw = 1088, sh = 480, dh = 472, crop_x = 64;
+        std::vector<uint8_t> in((size_t)sw * crk::atlas_height(sh));
+        uint32_t seed = 0x12345678;
+        for (uint8_t &b : in) {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            b = (uint8_t)seed;
+        }
+        AtlasScaler horizontal;
+        bool exact = true;
+        /* Toro's hosted crop and a width that leaves scalar tails on both planes. */
+        for (uint32_t width : {960u, 130u}) {
+            if (!horizontal.configure(sw, sh, width, dh, 0, crop_x, 0, width + 2, dh)) {
+                exact = false;
+                break;
+            }
+            horizontal.scale(in.data(), &out);
+            for (uint32_t plane = 0; plane < 3; ++plane) {
+                const uint32_t divisor = plane ? 2 : 1;
+                const uint32_t dw = width / divisor, cw = (width + 2) / divisor;
+                const size_t src0 = (plane ? (size_t)sw * sh + (plane - 1) * sw / 2 : 0) + crop_x / divisor;
+                const size_t dst0 = plane ? (size_t)width * dh + (plane - 1) * width / 2 : 0;
+                for (uint32_t y = 0; y < dh / divisor && exact; ++y)
+                    for (uint32_t x = 0; x < dw && exact; ++x) {
+                        /* Reference box weights and the general filter's two rounding steps. */
+                        const uint32_t start = x * cw, first = start / dw;
+                        const uint32_t left = (first + 1) * dw - start;
+                        int w0 = (int)((left * 4096 + cw / 2) / cw);
+                        int w1 = (int)(((cw - left) * 4096 + cw / 2) / cw);
+                        (w1 > w0 ? w1 : w0) += 4096 - w0 - w1;
+                        const uint8_t *src = in.data() + src0 + (size_t)y * sw + first;
+                        const uint32_t sum = src[0] * w0 + src[1] * w1;
+                        const uint32_t want = (((sum + 8) >> 4) + 128) >> 8;
+                        exact = out[dst0 + (size_t)y * width + x] == want;
+                    }
+            }
+        }
+        ok("horizontal alignment trims preserve every luma and chroma byte", exact);
+    }
+
     /* a horizontal ramp at 1088 -> 452 keeps its mean and stays monotonic */
     std::vector<uint8_t> ramp = atlas(1088, 480, 0, 128, 128);
     for (uint32_t r = 0; r < 480; r++)

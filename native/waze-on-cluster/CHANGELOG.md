@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A hosted map crop that loses two columns for alignment uses a faster horizontal filter with the same output bytes.
+
 ## 1.16.5
 
 Cluster map layout changes resize or move the existing GPU layer. Each driver can keep a layout while their cluster style controls any hosted map window.
