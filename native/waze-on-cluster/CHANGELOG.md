@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.5
+
 Cluster map layout changes resize or move the existing GPU layer. Each driver can keep a layout while their cluster style controls any hosted map window.
 
 Moving a hosted map without changing its crop, size or video-buffer alignment keeps its existing texture and video layer.

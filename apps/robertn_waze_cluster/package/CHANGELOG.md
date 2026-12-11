@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.5
+
 Choose a live cluster map layout in General. HUD controls appear when the HUD map is on.
 
 ## 1.7.4
