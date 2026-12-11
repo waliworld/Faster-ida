@@ -110,6 +110,7 @@ struct FeedConfig {
     cr::VideoOptions video;   /* w and h are the decoded frame's */
     MapRect rect;             /* where in the target; unset: the map area */
     unsigned cluster_layout = 0;   /* standard, compact centred/left/right/up/down */
+    unsigned hosted_layout = 0;    /* the same presets inside a style’s window */
     bool guide_hold = true;   /* the layer's guide_hold: BMW's turn box hidden while the map shows */
     /* On the HUD: the map's width in percent of the HUD's (its height follows
      * the picture's shape, at most the HUD's), centred. 0: the kit's fitted
@@ -158,6 +159,7 @@ struct FeedStatus {
     bool disabled = false;         /* cluster-render reports the target disabled */
     bool cluster = true;           /* the cluster setting (MapFeeds) */
     unsigned cluster_layout = 0;
+    unsigned hosted_layout = 0;
     bool cluster_layout_limited = false;
     bool hud = false;              /* the HUD setting (MapFeeds) */
     std::string hud_state = "off";   /* off, disabled, or the HUD feed's state */
@@ -215,7 +217,7 @@ public:
     /* The card has a layer (for the tests and the status). */
     bool card_drawn() const { return card_layer_ != 0; }
     const std::string &target() const { return cfg_.target; }
-    void set_cluster_layout(unsigned layout);
+    void set_cluster_layout(unsigned layout, bool for_host = false);
     /* The HUD map's size (FeedConfig::hud_width_pct), applied at once to a
      * map on the HUD. */
     void set_hud_width(unsigned pct);
@@ -339,6 +341,7 @@ private:
      * card set and the map's layer. */
     void sync_card();
     void place_cluster_map();
+    unsigned active_cluster_layout() const { return hosted() ? cfg_.hosted_layout : cfg_.cluster_layout; }
 
     FeedConfig cfg_;
     cr::Client client_;
@@ -354,7 +357,7 @@ private:
     void remake_layer();
     uint32_t layer_ = 0;
     cr::LayerOptions lo_;   /* the layer's options as last sent */
-    crk::QuadRect cluster_area_{};   /* before the owner's layout, or a host */
+    crk::QuadRect cluster_area_{};   /* standalone map area or the mapped part of the host window */
     bool cluster_layout_limited_ = false;
     /* the turn card as set, its layer (0: none) and its options as last sent */
     std::vector<uint8_t> card_px_;

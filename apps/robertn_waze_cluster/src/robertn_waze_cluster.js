@@ -7,8 +7,8 @@
  *
  * The main page starts with Map display: Show on (Cluster, HUD, both or
  * Off), the standalone Cluster map layout and the cluster map status. A
- * status row shows when the layout picker is unavailable or a style places
- * the map. HUD controls follow while the HUD map is on, then General,
+ * status row shows when the layout picker is unavailable. Hosted presets
+ * fit within the cluster style’s window. HUD controls follow while the HUD map is on, then General,
  * CarPlay, Android Auto and any restart prompt. General: the Own
  * settings for this driver checkbox (profile_sync.js; greyed while no driver
  * profile is detected), the Hide
@@ -619,7 +619,7 @@ class WazeClusterApp extends OnlineApp {
         const clusterOn = c.clusterOn();
         const clusterLayout = c.clusterLayout();
         const { hosted, cluster_layout_limited: limited } = c.renderStatus || {};
-        const showLayout = clusterOn === true && clusterLayout !== null && !hosted;
+        const showLayout = clusterOn === true && clusterLayout !== null;
         let layoutMessage = '';
         if (showLayout) {
             this._writeCell(CLUSTER_LAYOUT_NAME, 'HeaderText', t('Cluster map layout'), 'Text');

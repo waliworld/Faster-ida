@@ -680,8 +680,28 @@ static void layers_hosting()
     ok("layer host: an aligned translation keeps its layer, crop and displayed frame",
        hosted_video && same_video == hosted_video && same_video->params.rect.x == 720 && same_video->params.rect.y == 170 &&
            r.st().state == "showing" && r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
+    r.feed->set_cluster_layout(2);
+    r.pump(350);
+    ok("standalone preset does not change the hosted map", same_video && same_video->params.rect.w == 560 &&
+       r.st().cluster_layout == 2 && r.st().hosted_layout == 0);
+    r.feed->set_cluster_layout(3, true);
+    r.pump(350);
+    const auto *compact = host_video();
+    ok("hosted preset keeps the layer and pixels inside the host's window",
+       compact && compact == same_video && compact->params.rect.w == 476 && compact->params.rect.h == 340 &&
+           compact->params.rect.x == 782 && compact->params.rect.y == 200 &&
+           r.st().hosted_layout == 3 && r.st().cluster_layout == 2 &&
+           r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
     theme->host(h);
     r.pump(350);
+    ok("host movement carries the compact layout without changing its crop",
+       host_video() == compact && compact->params.rect.x == 762 && compact->params.rect.y == 190);
+    r.feed->set_cluster_layout(0, true);
+    r.feed->set_cluster_layout(0);
+    r.pump(350);
+    ok("hosted Standard restores the original window on the same live layer",
+       host_video() == compact && compact->params.rect.x == 700 && compact->params.rect.y == 160 &&
+           compact->params.rect.w == 560 && compact->params.rect.h == 400);
 
     bg.visible = frame.visible = false;
     theme->set(bg_ref, bg);

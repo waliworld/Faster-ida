@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A cluster style’s hosted map can use its own compact preset. Layout changes adjust the existing video layer within the style’s window and keep the same frame upload.
+
 A hosted map crop that loses two columns for alignment uses a faster horizontal filter with the same output bytes.
 
 ## 1.16.5

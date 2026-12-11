@@ -502,9 +502,20 @@ async function main() {
         render.announce(render.state, render.reason);
         await until('the installed style owns hosted placement', () => !layout.visible && !layout.enabled &&
             layoutStatus.visible && layoutStatus.text === 'Cluster map layout: Set by cluster style');
+        render.hostedLayout = 0;
+        render.announce(render.state, render.reason);
+        await until('new tool exposes a separate hosted preset', () => layout.visible && layout.enabled &&
+            clusterLayoutRow() === 0 && !layoutStatus.visible);
+        await sleep(450);
+        layout.emit('action', { row: 4 });
+        await until('hosted preset changes live and saves separately', () => render.hostedLayout === 4 &&
+            patch.map.hosted_layout === 4 && render.clusterLayout === 2 && patch.map.cluster_layout === 2);
+        assert.strictEqual(byName.wocRestart.visible, false, 'hosted layout needs no restart');
         render.hosted = false;
         render.announce(render.state, render.reason);
-        await until('layout available again', () => layout.visible && layout.enabled && !layoutStatus.visible);
+        await until('standalone layout returns', () => layout.visible && layout.enabled && !layoutStatus.visible && clusterLayoutRow() === 2);
+        render.hostedLayout = null;
+        delete patch.map.hosted_layout;
         render.clusterLayoutLimited = true;
         render.announce(render.state, render.reason);
         await until('standard layout after a limit', () => layout.visible && layout.enabled && clusterLayoutRow() === 0 &&

@@ -13,6 +13,7 @@ void define_keys(cld::Config *cfg)
     cfg->define("src_crop", "");
     cfg->define("map_rect", "");
     cfg->define("cluster_layout", "0");
+    cfg->define("hosted_layout", "0");
     cfg->define("dirty_threshold", "8");
     cfg->define("dirty_settle_ms", "1000");
     cfg->define("stall_ms", "6000");

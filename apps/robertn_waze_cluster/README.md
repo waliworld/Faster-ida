@@ -59,8 +59,8 @@ The app is in the head unit's display language.
   (experimental)**, **Cluster and HUD (experimental)** or **Off**. The
   change is immediate. **Off** shows BMW's own content on both.
 - **Cluster map layout:** choose **Standard** or an 85% view centred
-  or moved left, right, up or down. The change applies live. When a
-  cluster style hosts the map, its own controls set the placement.
+  or moved left, right, up or down. The change applies live. A hosted
+  map has a separate preset that fits inside the cluster style's window.
 - **Cluster map:** shows the map's current status.
 
 **HUD** appears below Map display when the HUD map is on.
@@ -254,3 +254,12 @@ Enter starts or stops a fake CarPlay stream.
 ### License
 
 GPL-3.0-or-later (`LICENSE`). Third-party files keep their own licenses.
+
+### Custom dashboard preview
+
+Run `node apps/robertn_waze_cluster/tools/dashboard_preview.js` from the
+repository root. It serves the browser-rendered control panel on
+`127.0.0.1:3000` using simulated map and profile services. The browser
+panel and the BMW menu use the same settings controller. The in-car
+launcher needs to pass that controller to `createDashboard` and manage
+its lifetime with the app's foreground state.

@@ -13,7 +13,7 @@
 
 namespace woc {
 
-const char *const kMapStateKeys[7] = {"cluster", "cluster_layout", "hud", "hud_width_pct",
+const char *const kMapStateKeys[8] = {"cluster", "cluster_layout", "hosted_layout", "hud", "hud_width_pct",
                                       "hud_offset_x", "hud_offset_y", "hud_keep_shown"};
 
 namespace {
@@ -32,7 +32,7 @@ bool valid(const std::string &key, const std::string &value)
     const long v = std::strtol(value.c_str(), &end, 10);
     if (value.empty() || *end)
         return false;
-    if (key == "cluster_layout")
+    if (key == "cluster_layout" || key == "hosted_layout")
         return v >= 0 && v <= 5;
     if (key == "hud_width_pct")
         return v == 0 || (v >= 20 && v <= 100);

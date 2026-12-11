@@ -68,11 +68,11 @@ void MapFeeds::set_cluster(bool on)
     follow();
 }
 
-void MapFeeds::set_cluster_layout(unsigned layout)
+void MapFeeds::set_cluster_layout(unsigned layout, bool for_host)
 {
-    base_.cluster_layout = layout;
+    (for_host ? base_.hosted_layout : base_.cluster_layout) = layout;
     if (cluster_)
-        cluster_->set_cluster_layout(layout);
+        cluster_->set_cluster_layout(layout, for_host);
 }
 
 void MapFeeds::set_hud(bool on)
@@ -305,6 +305,7 @@ FeedStatus MapFeeds::status(const std::string &decode, const std::string &stream
     }
     s.hud_width_pct = base_.hud_width_pct;
     s.cluster_layout = base_.cluster_layout;
+    s.hosted_layout = base_.hosted_layout;
     s.hud_keep_shown = base_.hud_keep_shown;
     s.hud_offset_x = hud_ ? hud_->hud_offset_x() : base_.hud_offset_x;
     s.hud_offset_y = hud_ ? hud_->hud_offset_y() : base_.hud_offset_y;
