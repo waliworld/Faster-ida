@@ -6,6 +6,9 @@
     "fr_CA"
   ],
   "words": {
+    "Map display": "Affichage de la carte",
+    "Set by cluster style": "Défini par le style du combiné",
+    "Compact layout unavailable": "Disposition compacte indisponible",
     "Cluster map layout": "Disposition de la carte au combiné",
     "Patch": "Appliquer le correctif",
     "Remove patch": "Retirer le correctif",

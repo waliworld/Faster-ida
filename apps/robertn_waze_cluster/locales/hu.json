@@ -6,6 +6,9 @@
     "hu_HU"
   ],
   "words": {
+    "Map display": "Térkép megjelenítése",
+    "Set by cluster style": "A műszeregység stílusa határozza meg",
+    "Compact layout unavailable": "A kompakt elrendezés nem érhető el",
     "Cluster map layout": "A műszeregység térképének elrendezése",
     "Patch": "Javítás alkalmazása",
     "Remove patch": "Javítás eltávolítása",

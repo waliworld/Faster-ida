@@ -6,6 +6,9 @@
     "fi_FI"
   ],
   "words": {
+    "Map display": "Kartan näyttö",
+    "Set by cluster style": "Mittariston tyyli määrää",
+    "Compact layout unavailable": "Tiivis asettelu ei ole käytettävissä",
     "Cluster map layout": "Mittariston kartan asettelu",
     "Patch": "Asenna korjaus",
     "Remove patch": "Poista korjaus",

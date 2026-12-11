@@ -8,6 +8,9 @@
     "zh_yue_Hans_CN"
   ],
   "words": {
+    "Map display": "地图显示",
+    "Set by cluster style": "由仪表主题设置",
+    "Compact layout unavailable": "紧凑布局不可用",
     "Cluster map layout": "仪表盘地图布局",
     "Patch": "应用补丁",
     "Remove patch": "移除补丁",

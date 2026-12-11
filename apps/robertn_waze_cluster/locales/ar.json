@@ -6,6 +6,9 @@
     "ar_AE"
   ],
   "words": {
+    "Map display": "عرض الخريطة",
+    "Set by cluster style": "يحدده نمط لوحة العدادات",
+    "Compact layout unavailable": "التخطيط المصغّر غير متاح",
     "Cluster map layout": "تخطيط خريطة العدادات",
     "Patch": "تطبيق التصحيح",
     "Remove patch": "إزالة التصحيح",

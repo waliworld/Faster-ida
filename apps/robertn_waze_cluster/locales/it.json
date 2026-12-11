@@ -6,6 +6,9 @@
     "it_IT"
   ],
   "words": {
+    "Map display": "Visualizzazione mappa",
+    "Set by cluster style": "Impostato dallo stile del quadro strumenti",
+    "Compact layout unavailable": "Layout compatto non disponibile",
     "Cluster map layout": "Layout mappa nel quadro strumenti",
     "Patch": "Applica patch",
     "Remove patch": "Rimuovi patch",

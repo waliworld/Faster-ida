@@ -8,6 +8,9 @@
     "nl_BE"
   ],
   "words": {
+    "Map display": "Kaartweergave",
+    "Set by cluster style": "Bepaald door de stijl van het instrumentenpaneel",
+    "Compact layout unavailable": "Compacte indeling niet beschikbaar",
     "Cluster map layout": "Kaartindeling in het instrumentenpaneel",
     "Patch": "Patchen",
     "Remove patch": "Patch verwijderen",

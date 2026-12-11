@@ -8,13 +8,9 @@
  *
  *   node tools/build.js && node tools/test_page.js
  *
- * Covers: the main page's four sections in order (General, HUD, CarPlay,
- * Android Auto), each under an unfocusable header row, the same in
- * application.xml; no log rows on it; its labels; every row stays on the
- * page through every state (CarPlay showing and waiting, patched and not,
- * Android Auto on, off and not supported, a patch pending), greyed where it
- * cannot act, with the only rows shown and hidden CarPlay Wi-Fi and its
- * line, CarPlay's last, and the restart's two rows, the page's last;
+ * Covers: XML and metadata order, first-screen layout states, HUD controls,
+ * profile and phone controls, CarPlay and Android Auto states, and the
+ * conditional Wi-Fi and restart rows.
  * CarPlay Wi-Fi: 5 GHz, and 2.4 GHz with the line to turn the iPhone's Wi-Fi
  * off and on, neither while patchd does not know the band; CarPlay's
  * Patch button
@@ -290,27 +286,29 @@ async function main() {
     const main = xmlIds('1').map(([id]) => [id, components[id].type, components[id].name, shipped(components[id])]);
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
-        'wocHeadGeneral General', 'wocShowOn Show on: Cluster', 'wocProfile Own settings for this driver', 'wocProfileStatus ', 'wocMap Cluster map: Off',
-        'wocClusterLayout Cluster map layout: Standard', "wocGuide Hide BMW's turn box", 'wocTurnCard Turn card: \u2014', 'wocTurnCardShow Show an example', 'wocTurnCardHint ', 'wocLogs Logs',
+        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocClusterLayout Cluster map layout: Standard',
+        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
+        'wocHeadGeneral General', 'wocProfile Own settings for this driver', 'wocProfileStatus ',
+        "wocGuide Hide BMW's turn box", 'wocTurnCard Turn card: \u2014', 'wocTurnCardShow Show an example', 'wocTurnCardHint ', 'wocLogs Logs',
         'wocHeadCarPlay CarPlay', 'wocStatus Status: Connecting…', 'wocEnable Patch', 'wocDisable Remove patch', 'wocWifi ', 'wocWifiHint ',
         'wocHeadAa Android Auto', 'wocAaStatus Status: Connecting…', 'wocAaEnable Patch', 'wocAaDisable Remove patch',
         'wocAaZoom Zoom: —', 'wocAaZoomOut Zoom out', 'wocAaZoomIn Zoom in', "wocAaCard Hide phone's turn card",
         'wocRestart Restart head unit', 'wocRestartStatus '],
-        'the main page: four sections, in order');
+        'the main page: display controls first, then driver and phone controls');
     assert.deepStrictEqual(xmlIds('1').map(([id, type]) => `${id} ${type}`).sort(),
         Object.entries(components).map(([id, d]) => `${id} ${d.type}`).sort(), 'application.xml and uiDescription agree on the main page');
     const widgets = {};
     xmlIds('1').forEach(([id, , widget]) => { widgets[components[id].name] = widget; });
-    assert.deepStrictEqual(['wocHeadGeneral', 'wocHeadHud', 'wocHeadCarPlay', 'wocHeadAa'].map((n) => widgets[n]), Array(4).fill('LT_Label_Header_1Row'),
+    assert.deepStrictEqual(['wocHeadDisplay', 'wocHeadHud', 'wocHeadGeneral', 'wocHeadCarPlay', 'wocHeadAa'].map((n) => widgets[n]), Array(5).fill('LT_Label_Header_1Row'),
         'the section headers are header rows');
     /* application.xml's property 3: 0 a row the controller passes over, 3 one it stops on */
     const focus = Object.fromEntries([...XML.split('<container id="2"')[0]
         .matchAll(/<component id="(\d+)"[^>]*>\s*<property id="2" value="\d"\/>\s*<property id="3" value="(\d)"\/>/g)]
         .map((m) => [components[m[1]].name, m[2]]));
-    assert.deepStrictEqual(['wocHeadGeneral', 'wocHeadHud', 'wocHeadCarPlay', 'wocHeadAa'].map((n) => [focus[n], components[Object.keys(components)
-        .find((id) => components[id].name === n)].properties.Focusable.value]), Array(4).fill(['0', 0]), 'the section headers take no focus');
+    assert.deepStrictEqual(['wocHeadDisplay', 'wocHeadHud', 'wocHeadGeneral', 'wocHeadCarPlay', 'wocHeadAa'].map((n) => [focus[n], components[Object.keys(components)
+        .find((id) => components[id].name === n)].properties.Focusable.value]), Array(5).fill(['0', 0]), 'the section headers take no focus');
     assert.strictEqual(main.find(([, , name]) => focus[name] === '3')[2], 'wocShowOn', 'the first row the controller stops on: Show on');
     assert(!main.some(([, , name]) => /^wocRow|^wocSetup|^wocCapture/.test(name)), 'no log rows, setup line or capture on the main page');
     assert.deepStrictEqual(['wocAaCard', 'wocGuide', 'wocProfile', 'wocHudKeep'].map((n) => widgets[n]), Array(4).fill('LT_CheckBox_1Row'),
@@ -330,8 +328,9 @@ async function main() {
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +
         '<property id="3" value="0"\\/>').test(XML), `application.xml: ${components[id].name}, hidden and unfocusable`));
-    console.log('ok   the main page: General, HUD, CarPlay and Android Auto under unfocusable header rows, Show on the first stop; no log rows; ' +
-        'the driver profile\'s line under Own, CarPlay Wi-Fi and its line CarPlay\'s last, the restart\'s rows the page\'s last, all six hidden');
+    assert.strictEqual(focus.wocClusterLayoutStatus, '0', 'layout status is not focusable');
+    assert.strictEqual(components['96'].properties.Visible.value, 1, 'layout status is visible while starting');
+    console.log('ok   the main page: Map display and layout first, HUD before General, CarPlay and Android Auto');
     const logsPage = UI.containers['2'];
     assert.strictEqual(logsPage.name, 'ST_OnlineApps_WazeClusterLogs');
     assert.deepStrictEqual(logsPage.properties.ParentState, { value: 1, type: 'UInt' }, 'the Logs page is a child of the main page');
@@ -490,8 +489,10 @@ async function main() {
         console.log('ok   held off by the cluster renderer: greyed and unticked, its label kept, presses send nothing');
 
         const layout = byName.wocClusterLayout;
+        const layoutStatus = byName.wocClusterLayoutStatus;
         const clusterLayoutRow = () => layout.cells.SelectedItem;
         await until('the standalone layout is enabled', () => layout.visible === true && layout.enabled === true);
+        assert.strictEqual(layoutStatus.visible, false, 'the picker takes the place of the status');
         assert.strictEqual(byName.wocHeadHud.visible, false, 'HUD rows are hidden until selected');
         layout.emit('action', { row: 2 });
         await until('the layout changes live and is saved', () => render.clusterLayout === 2 &&
@@ -499,15 +500,28 @@ async function main() {
         assert.strictEqual(byName.wocRestart.visible, false, 'layout change needs no restart');
         render.hosted = true;
         render.announce(render.state, render.reason);
-        await until('the installed style owns hosted placement', () => layout.enabled === false);
+        await until('the installed style owns hosted placement', () => !layout.visible && !layout.enabled &&
+            layoutStatus.visible && layoutStatus.text === 'Cluster map layout: Set by cluster style');
         render.hosted = false;
         render.announce(render.state, render.reason);
-        await until('layout available again', () => layout.enabled === true);
+        await until('layout available again', () => layout.visible && layout.enabled && !layoutStatus.visible);
+        render.clusterLayoutLimited = true;
+        render.announce(render.state, render.reason);
+        await until('standard layout after a limit', () => layout.visible && layout.enabled && clusterLayoutRow() === 0 &&
+            layoutStatus.visible && layoutStatus.text === 'Compact layout unavailable');
+        render.clusterLayoutLimited = false;
+        render.clusterLayout = null;
+        render.announce(render.state, render.reason);
+        await until('older map tool without a layout field', () => !layout.visible && !layout.enabled && layoutStatus.visible &&
+            layoutStatus.text === 'Cluster map layout: Unavailable');
+        render.clusterLayout = 2;
+        render.announce(render.state, render.reason);
+        await until('layout available again', () => layout.visible && layout.enabled && !layoutStatus.visible);
         await sleep(450);
         layout.emit('action', { row: 0 });
         await until('standard view restored', () => render.clusterLayout === 0 && patch.map.cluster_layout === 0);
         delete patch.map.cluster_layout;   // The rest of the scenario uses older saved profiles.
-        console.log('ok   layout changes live, saves and yields to the host style');
+        console.log('ok   layout changes live and saves, with explicit status when hosted, limited or unsupported');
         render.received.length = 0;
 
         /* ---- where the map shows, and the HUD ---- */
@@ -572,6 +586,8 @@ async function main() {
         assert.deepStrictEqual(mapWrites().slice(-2), [{ cmd: 'hud', on: 1, profile: GUEST, own: 0 }, { cmd: 'cluster', on: 0, profile: GUEST, own: 0 }],
             'each write names the driver profile and the settings the page showed');
         await until('the size and position enabled', () => hudRows().every((e) => e === true));
+        assert(layoutStatus.visible && layoutStatus.text === 'Cluster map layout: Off' && !layout.visible,
+            'HUD-only mode leaves the cluster layout status on the first screen');
         assert.deepStrictEqual(render.received, [{ cmd: 'hud', on: '1' }, { cmd: 'cluster', on: '0' }], 'the HUD on, then the cluster off');
         await until('saved', () => patch.map.hud === 1 && patch.map.cluster === 0);
         size.turn(1);
@@ -831,8 +847,9 @@ async function main() {
         await until('unknown', () => wifi.visible === false && hint.visible === false);
         console.log('ok   CarPlay Wi-Fi: 5 GHz alone, 2.4 GHz with the line under it; neither while the band is unknown');
 
-        assert.deepStrictEqual([...shownOrHidden].sort(), hidden, 'only conditional rows change visibility');
-        Object.values(components).filter((d) => !hidden.includes(d.name) && d.type !== 'title')
+        const conditional = [...hidden, 'wocClusterLayoutStatus'].sort();
+        assert.deepStrictEqual([...shownOrHidden].sort(), conditional, 'only conditional rows change visibility');
+        Object.values(components).filter((d) => !conditional.includes(d.name) && d.type !== 'title')
             .forEach((d) => assert.strictEqual(byName[d.name].visible, true, `${d.name} stays on the page`));
         ['wocEnable', 'wocDisable', 'wocAaEnable', 'wocAaDisable', 'wocAaZoomOut', 'wocAaZoomIn', 'wocAaCard', 'wocGuide', 'wocShowOn', 'wocProfile', 'wocHudSize',
             'wocHudLeft', 'wocHudCentre', 'wocHudKeep']
@@ -840,8 +857,7 @@ async function main() {
         const valueRow = /^[A-Z][A-Za-z ]+: [A-Z0-9\u2014]/;
         ['wocStatus', 'wocAaStatus', 'wocAaZoom', 'wocMap', 'wocHud', 'wocHudSize', 'wocHudPos', 'wocRestartStatus']
             .forEach((n) => assert(valueRow.test(byName[n].text), `${n}: "${byName[n].text}" as Name: Value`));
-        console.log('ok   no row came or went but CarPlay Wi-Fi, its line and the restart\'s; the buttons were greyed and enabled in place; ' +
-            'info rows as Name: Value');
+        console.log('ok   only conditional rows change visibility and the controls enable in place');
 
         /* ---- the Logs page ---- */
         const lserver = new FakeLogs(LSOCK);
@@ -957,10 +973,11 @@ async function main() {
         de.words = { Patch: 'Patchen', 'Remove patch': 'Patch entfernen', General: 'Allgemein', 'Save logs': 'Logs speichern',
             'Status: {0}': 'Zustand: {0}', 'Saved logs: {0}': 'Gespeicherte Logs: {0}', "Hide BMW's turn box": 'BMW-Abbiegebox ausblenden',
             'HUD map: {0}': 'Karte im HUD: {0}', 'Show on': 'Anzeigen auf', 'HUD (experimental)': 'HUD (experimentell)',
-            'Move left': 'Nach links', 'Cluster map layout': 'Kartenlayout im Kombiinstrument' };
+            'Move left': 'Nach links', 'Cluster map layout': 'Kartenlayout im Kombiinstrument', 'Map display': 'Kartenanzeige' };
         const before = ['wocStatus', 'wocAaStatus', 'wocMap', 'wocLogsStatus', 'wocHud'].map((n) => byName[n].text);
         displayLanguage('DEUTSCH');
         await until('German', () => byName.wocEnable.text === 'Patchen' && byName.wocAaDisable.text === 'Patch entfernen' &&
+            byName.wocHeadDisplay.text === 'Kartenanzeige' &&
             byName.wocHeadGeneral.text === 'Allgemein' && byName.wocLogsSave.text === 'Logs speichern' &&
             byName.wocGuide.text === 'BMW-Abbiegebox ausblenden' && byName.wocStatus.text === before[0].replace(/^Status:/, 'Zustand:') &&
             byName.wocAaStatus.text === before[1].replace(/^Status:/, 'Zustand:') && byName.wocLogsStatus.text.startsWith('Gespeicherte Logs: ') &&

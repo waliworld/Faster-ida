@@ -6,6 +6,9 @@
     "da_DK"
   ],
   "words": {
+    "Map display": "Kortvisning",
+    "Set by cluster style": "Bestemmes af instrumentgruppens stil",
+    "Compact layout unavailable": "Kompakt layout er ikke tilgængeligt",
     "Cluster map layout": "Kortlayout i instrumentgruppen",
     "Patch": "Anvend patch",
     "Remove patch": "Fjern patch",

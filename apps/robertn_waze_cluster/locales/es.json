@@ -6,6 +6,9 @@
     "es_ES"
   ],
   "words": {
+    "Map display": "Visualización del mapa",
+    "Set by cluster style": "Lo define el estilo del cuadro",
+    "Compact layout unavailable": "Diseño compacto no disponible",
     "Cluster map layout": "Diseño del mapa en el cuadro",
     "Patch": "Aplicar parche",
     "Remove patch": "Eliminar parche",

@@ -23,6 +23,28 @@
             }
           ]
         },
+        "95": {
+          "type": "label",
+          "name": "wocHeadDisplay",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Map display",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "92": {
           "type": "label",
           "name": "wocHeadGeneral",
@@ -152,6 +174,28 @@
             {
               "ItemText": {
                 "value": "85 % · Move down",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "96": {
+          "type": "label",
+          "name": "wocClusterLayoutStatus",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Cluster map layout: Connecting…",
                 "type": "Text"
               }
             }

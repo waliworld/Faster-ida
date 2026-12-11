@@ -8,6 +8,9 @@
     "zh_yue_Hant_CN"
   ],
   "words": {
+    "Map display": "地圖顯示",
+    "Set by cluster style": "由儀表主題設定",
+    "Compact layout unavailable": "精簡版面配置無法使用",
     "Cluster map layout": "儀表板地圖配置",
     "Patch": "套用修補",
     "Remove patch": "移除修補",

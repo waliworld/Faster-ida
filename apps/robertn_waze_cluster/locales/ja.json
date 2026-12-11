@@ -6,6 +6,9 @@
     "ja_JP"
   ],
   "words": {
+    "Map display": "マップ表示",
+    "Set by cluster style": "メーターのスタイルで設定",
+    "Compact layout unavailable": "コンパクトレイアウトは利用できません",
     "Cluster map layout": "メーターの地図レイアウト",
     "Patch": "パッチを適用",
     "Remove patch": "パッチを解除",

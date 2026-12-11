@@ -6,6 +6,9 @@
     "no_NO"
   ],
   "words": {
+    "Map display": "Kartvisning",
+    "Set by cluster style": "Bestemmes av instrumentpanelets stil",
+    "Compact layout unavailable": "Kompakt oppsett er ikke tilgjengelig",
     "Cluster map layout": "Kartoppsett i instrumentpanelet",
     "Patch": "Bruk patch",
     "Remove patch": "Fjern patch",

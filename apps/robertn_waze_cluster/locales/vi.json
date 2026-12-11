@@ -6,6 +6,9 @@
     "vi_VN"
   ],
   "words": {
+    "Map display": "Hiển thị bản đồ",
+    "Set by cluster style": "Do kiểu bảng đồng hồ quy định",
+    "Compact layout unavailable": "Không có bố cục thu gọn",
     "Cluster map layout": "Bố cục bản đồ trên cụm đồng hồ",
     "Patch": "Áp dụng bản vá",
     "Remove patch": "Gỡ bản vá",

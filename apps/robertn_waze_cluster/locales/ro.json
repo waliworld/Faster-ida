@@ -6,6 +6,9 @@
     "ro_RO"
   ],
   "words": {
+    "Map display": "Afișare hartă",
+    "Set by cluster style": "Stabilit de stilul tabloului de bord",
+    "Compact layout unavailable": "Aspectul compact nu este disponibil",
     "Cluster map layout": "Dispunerea hărții în tabloul de bord",
     "Patch": "Aplicare patch",
     "Remove patch": "Eliminare patch",

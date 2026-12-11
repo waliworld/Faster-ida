@@ -143,6 +143,7 @@ class FakeRender extends LineServer {
         this.hud = 0;
         this.cluster = 1;
         this.clusterLayout = 0;
+        this.clusterLayoutLimited = false;
         this.hosted = false;
         this.hudState = null;
         /* the HUD map kept shown over BMW's pop-ups (null: a tool without the field) */
@@ -179,6 +180,7 @@ class FakeRender extends LineServer {
         if (this.turnCard !== null && this.turnCard !== undefined) s.turn_card = this.turnCard;
         if (this.turnCardBlocked) s.turn_card_blocked = this.turnCardBlocked;
         if (this.clusterLayout !== null) s.cluster_layout = this.clusterLayout;
+        if (this.clusterLayoutLimited) s.cluster_layout_limited = 1;
         if (this.hosted) s.hosted = 1;
         if (this.hide !== null) {
             s.hide_bmw_guidance = this.hide;

@@ -6,6 +6,9 @@
     "uk_UA"
   ],
   "words": {
+    "Map display": "Відображення карти",
+    "Set by cluster style": "Задається стилем панелі приладів",
+    "Compact layout unavailable": "Компактний вигляд недоступний",
     "Cluster map layout": "Розташування карти на панелі приладів",
     "Patch": "Застосувати патч",
     "Remove patch": "Видалити патч",

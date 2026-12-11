@@ -6,6 +6,9 @@
     "ko_KR"
   ],
   "words": {
+    "Map display": "지도 표시",
+    "Set by cluster style": "계기판 스타일에서 설정",
+    "Compact layout unavailable": "축소 레이아웃을 사용할 수 없음",
     "Cluster map layout": "계기판 지도 배치",
     "Patch": "패치 적용",
     "Remove patch": "패치 제거",

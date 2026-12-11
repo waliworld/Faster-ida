@@ -6,6 +6,9 @@
     "tr_TR"
   ],
   "words": {
+    "Map display": "Harita görünümü",
+    "Set by cluster style": "Gösterge paneli stili belirler",
+    "Compact layout unavailable": "Kompakt düzen kullanılamıyor",
     "Cluster map layout": "Gösterge paneli harita yerleşimi",
     "Patch": "Yamala",
     "Remove patch": "Yamayı kaldır",

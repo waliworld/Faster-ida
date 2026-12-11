@@ -6,6 +6,9 @@
     "id_ID"
   ],
   "words": {
+    "Map display": "Tampilan peta",
+    "Set by cluster style": "Diatur oleh gaya panel instrumen",
+    "Compact layout unavailable": "Tata letak ringkas tidak tersedia",
     "Cluster map layout": "Tata letak peta kluster",
     "Patch": "Terapkan patch",
     "Remove patch": "Hapus patch",

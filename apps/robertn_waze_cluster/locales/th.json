@@ -6,6 +6,9 @@
     "th_TH"
   ],
   "words": {
+    "Map display": "การแสดงแผนที่",
+    "Set by cluster style": "กำหนดโดยรูปแบบแผงหน้าปัด",
+    "Compact layout unavailable": "ใช้เค้าโครงแบบย่อไม่ได้",
     "Cluster map layout": "การจัดวางแผนที่บนแผงหน้าปัด",
     "Patch": "ใช้แพตช์",
     "Remove patch": "ลบแพตช์",

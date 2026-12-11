@@ -6,6 +6,9 @@
     "pt_BR"
   ],
   "words": {
+    "Map display": "Exibição do mapa",
+    "Set by cluster style": "Definido pelo estilo do painel de instrumentos",
+    "Compact layout unavailable": "Layout compacto indisponível",
     "Cluster map layout": "Layout do mapa no painel de instrumentos",
     "Patch": "Aplicar patch",
     "Remove patch": "Remover patch",

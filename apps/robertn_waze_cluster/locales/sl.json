@@ -6,6 +6,9 @@
     "sl_SI"
   ],
   "words": {
+    "Map display": "Prikaz zemljevida",
+    "Set by cluster style": "Določa slog instrumentne plošče",
+    "Compact layout unavailable": "Kompaktna postavitev ni na voljo",
     "Cluster map layout": "Postavitev zemljevida na instrumentni plošči",
     "Patch": "Uveljavi popravek",
     "Remove patch": "Odstrani popravek",

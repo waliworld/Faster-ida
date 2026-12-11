@@ -6,6 +6,9 @@
     "pl_PL"
   ],
   "words": {
+    "Map display": "Wyświetlanie mapy",
+    "Set by cluster style": "Określa styl zestawu wskaźników",
+    "Compact layout unavailable": "Układ kompaktowy niedostępny",
     "Cluster map layout": "Układ mapy na zestawie wskaźników",
     "Patch": "Zastosuj poprawkę",
     "Remove patch": "Usuń poprawkę",

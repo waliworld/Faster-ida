@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Map display opens with the display choice, cluster layout and HUD controls. The layout row explains when a cluster style controls placement.
+
 ## 1.7.5
 
 Choose a live cluster map layout in General. HUD controls appear when the HUD map is on.

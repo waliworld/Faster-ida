@@ -6,6 +6,9 @@
     "ru_RU"
   ],
   "words": {
+    "Map display": "Отображение карты",
+    "Set by cluster style": "Задаётся стилем панели приборов",
+    "Compact layout unavailable": "Компактный вид недоступен",
     "Cluster map layout": "Расположение карты на приборной панели",
     "Patch": "Применить патч",
     "Remove patch": "Удалить патч",

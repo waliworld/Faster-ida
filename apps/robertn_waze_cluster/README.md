@@ -53,11 +53,29 @@ No. Leave them alone unless something is wrong.
 
 The app is in the head unit's display language.
 
-**General**
+**Map display**
 
 - **Show on:** where the map shows: **Cluster** (the default), **HUD
   (experimental)**, **Cluster and HUD (experimental)** or **Off**. The
   change is immediate. **Off** shows BMW's own content on both.
+- **Cluster map layout:** choose **Standard** or an 85% view centred
+  or moved left, right, up or down. The change applies live. When a
+  cluster style hosts the map, its own controls set the placement.
+- **Cluster map:** shows the map's current status.
+
+**HUD** appears below Map display when the HUD map is on.
+
+- **HUD map:** what the HUD map is doing.
+- **Keep HUD map over BMW's pop-ups:** unticked (the default), the map steps
+  aside while BMW's pop-ups and lists show on the HUD (calls, Traffic
+  Camera Information, the media source list). Ticked, it
+  stays.
+- **Size:** how wide the map is on the HUD.
+- **Move left / Move right / Move up / Move down** and **Centre:** where the
+  map sits on the HUD.
+
+**General**
+
 - **Own settings for this driver:** ticked, the current driver profile
   keeps its own Show on, HUD size and HUD position.
   Show on and the HUD settings are greyed for a moment while the page loads
@@ -80,17 +98,6 @@ The app is in the head unit's display language.
   says what to set: `Instrument cluster › Central display area: Map view or
   Route preview`.
 - **Logs:** opens the Logs page (see below).
-
-**HUD**
-
-- **HUD map:** what the HUD map is doing.
-- **Keep HUD map over BMW's pop-ups:** unticked (the default), the map steps
-  aside while BMW's pop-ups and lists show on the HUD (calls, Traffic
-  Camera Information, the media source list). Ticked, it
-  stays.
-- **Size:** how wide the map is on the HUD.
-- **Move left / Move right / Move up / Move down** and **Centre:** where the
-  map sits on the HUD.
 
 **CarPlay** and **Android Auto**
 

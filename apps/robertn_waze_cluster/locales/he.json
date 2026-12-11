@@ -6,6 +6,9 @@
     "he_IL"
   ],
   "words": {
+    "Map display": "תצוגת מפה",
+    "Set by cluster style": "נקבע לפי עיצוב לוח המחוונים",
+    "Compact layout unavailable": "פריסה מצומצמת אינה זמינה",
     "Cluster map layout": "פריסת המפה בלוח המחוונים",
     "Patch": "החלת תיקון",
     "Remove patch": "הסרת תיקון",

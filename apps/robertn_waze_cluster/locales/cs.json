@@ -6,6 +6,9 @@
     "cs_CZ"
   ],
   "words": {
+    "Map display": "Zobrazení mapy",
+    "Set by cluster style": "Určuje styl přístrojového štítu",
+    "Compact layout unavailable": "Kompaktní rozložení není dostupné",
     "Cluster map layout": "Rozložení mapy v přístrojovém panelu",
     "Patch": "Použít opravu",
     "Remove patch": "Odebrat opravu",
