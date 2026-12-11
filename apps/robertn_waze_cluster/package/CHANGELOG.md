@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.12
+
 The Maps on cluster tile opens the native iDrive list with the live map controls at the top. Choose Layout preview to open the graphical view. A map output temporarily released for media now reads “Paused for media” and returns to its current status when navigation resumes.
 
 ## 1.7.11
