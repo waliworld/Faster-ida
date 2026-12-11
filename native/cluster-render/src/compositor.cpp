@@ -2008,28 +2008,40 @@ uint64_t Compositor::owner_of(uint32_t id) const
     return e ? e->owner : 0;
 }
 
-void Compositor::changed(Layer *l, bool position_only)
+void Compositor::changed(Layer *l, const Rect *old_position)
 {
     Target &t = targets_[l->target()];
+    auto it = layers_.find(l->id());
     CanvasEntry *in = nullptr;
-    const bool on_canvas = find(l->id(), &in) && in;
-    /* Ordinary effect moves keep their stack keys and visibility. Hosts
-     * can choose a different anchor based on overlap, so keep their full
-     * arrangement path. The touched layer still updates video coverage. */
-    if (position_only && !on_canvas && layer_hosts_.empty() && scenes_.empty()) {
+    if (it == layers_.end())
+        find(l->id(), &in);
+    /* Stack keys and visibility are unchanged. Any host on this target
+     * can use the layer's overlap to choose an anchor or restack a competing
+     * host's video. When every overlap is stable, reuse the stack and still
+     * send the touched layer through the normal coverage path. */
+    bool stable = old_position && !in && scenes_.empty();
+    if (stable)
+        for (const auto &kv : layer_hosts_) {
+            const LayerHost &h = kv.second;
+            if (h.into == l->target() &&
+                overlaps(*old_position, h.host.rect) != overlaps(l->params.rect, h.host.rect)) {
+                stable = false;
+                break;
+            }
+        }
+    if (stable) {
         ++status_gen_;
         ++position_updates_;
     } else {
         mark_arrangement_dirty();
     }
-    if (on_canvas) {
+    if (in) {
         l->place();
         in->canvas->touch();
         if (t.graph)
             t.dirty = true;
         return;
     }
-    auto it = layers_.find(l->id());
     /* A held layer takes the change when it is released (commit). */
     if (it == layers_.end() || !it->second.held) {
         l->place();

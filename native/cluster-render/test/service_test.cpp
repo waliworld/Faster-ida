@@ -4778,6 +4778,18 @@ static void effect_position_updates()
        comp.arrangement_passes() == rebuilt && comp.position_updates() == moved + 1 &&
        g->visible() == before && r1.x == 70 && r1.y == 65 && r1.w == 240 && r1.h == 180);
 
+    const uint64_t flushes = g->flushes;
+    theme.send(R"({"op":"set","ref":1,"x":70,"y":65})");
+    r.pump(50);
+    ok("effect move: repeating the current coordinates does not flush or rearrange",
+       g->flushes == flushes && comp.arrangement_passes() == rebuilt && comp.position_updates() == moved + 1);
+
+    theme.send(R"({"op":"set","ref":1,"x":80,"y":5000})");
+    r.pump(50);
+    ok("effect move: invalid coordinate rejects both coordinates and leaves the previous frame",
+       has(theme.events(), "\"op\":\"set\"") && g->flushes == flushes && g->shown.quads.at(before[0]).r.x == 70 &&
+           g->shown.quads.at(before[0]).r.y == 65);
+
     theme.send(R"({"op":"set","ref":1,"x":80,"z":3})");
     r.pump(50);
     auto expected = before;
@@ -4788,12 +4800,23 @@ static void effect_position_updates()
     theme.send(R"({"op":"host","target":"map","into":"panel","x":90,"y":65,"w":150,"h":120,"src_x":0,"src_y":0,"src_w":150,"src_h":120})");
     r.pump(200);
     const uint64_t hosted = comp.arrangement_passes();
+    theme.send(R"({"op":"set","ref":1,"x":92,"y":62})");
+    r.pump(50);
+    ok("effect move with stable host overlap: keep the arrangement and flush the moved quad",
+       comp.arrangement_passes() == hosted && comp.position_updates() == moved + 2 &&
+       g->visible() == expected && g->shown.quads.at(before[0]).r.x == 92 && g->shown.quads.at(before[0]).r.y == 62);
+
     theme.send(R"({"op":"set","ref":1,"x":600})");
     r.pump(50);
     ok("effect move with a map host: the overlap can change hosting, so rearrange",
        has(r.svc->server().status_text(r.now), "effect-move hosts map from its layers") &&
-       comp.arrangement_passes() > hosted && comp.position_updates() == moved + 1 &&
+       comp.arrangement_passes() > hosted && comp.position_updates() == moved + 2 &&
        g->shown.quads.at(before[0]).r.x == 600);
+
+    theme.send(R"({"op":"set","ref":2,"x":600})");
+    r.pump(50);
+    ok("effect move: when the last overlapping layer leaves, release the host",
+       has(r.svc->server().status_text(r.now), "no layer of the client is drawn over its rect on panel"));
 }
 
 /* Static shown targets idle at 250 ms; active work (time_fps, fade, video
