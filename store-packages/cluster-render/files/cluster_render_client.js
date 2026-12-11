@@ -785,6 +785,7 @@ class ClusterRender extends EventEmitter {
             m.src_w = opts.src_w;
             m.src_h = opts.src_h;
         }
+        if (m.into && (opts.turn_card === false || opts.turn_card === 0)) m.turn_card = 0;
         if (m.into && (opts.mask_radius || opts.mask_feather)) {
             m.mask_radius = opts.mask_radius || 0;
             m.mask_feather = opts.mask_feather || 0;

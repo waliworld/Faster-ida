@@ -701,6 +701,7 @@ class WazeClusterControl extends EventEmitter {
         if (!on) {
             return t('Off');
         }
+        if (this.renderStatus && this.renderStatus.map_held) return t('Off');
         if (this.hudDisabled()) {
             return t('Disabled after errors');
         }
@@ -801,6 +802,14 @@ class WazeClusterControl extends EventEmitter {
         }, HUD_ASKED_MS);
         this._write([[{ cmd: 'map-zoom', zoom: String(zoom) }, { cmd: 'map-zoom', map_zoom: zoom }]]);
         this.emit('change');
+    }
+
+    // Temporary ownership for a media adapter. Never save it in the driver's profile.
+    holdMapOutputs(on) {
+        if (this.render.link !== 'up' || !this.renderStatus ||
+            this.renderStatus.map_held === undefined || typeof on !== 'boolean') return false;
+        this.render.send({ cmd: 'hold-map', on: on ? 1 : 0 });
+        return true;
     }
 
     zoomMap(step) {
@@ -1036,6 +1045,7 @@ class WazeClusterControl extends EventEmitter {
             return t('Unavailable');
         }
         const rs = this.renderStatus;
+        if (rs && rs.map_held) return t('Off');
         switch (rs && rs.state) {
         case 'starting':
             return t('Starting…');
