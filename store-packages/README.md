@@ -1,15 +1,18 @@
-# Faster-ida packages for MGU Store
+# Faster-ida Store test branch
 
-Follow the **main** branch of **waliworld/Faster-ida** in the Store. Its
-root manifest lists Cluster renderer 1.9.7, Maps on cluster 1.16.4 (tool)
-and Maps on cluster 1.7.4 (app) for iDrive 7.
+Add `waliworld/Faster-ida` with branch `test/live-map-layout` in MGU
+Store. The branch packages Maps on cluster 1.7.5 with Waze on Cluster
+1.16.5 and Cluster renderer 1.9.7 for iDrive 7.
 
-The Store copies the packaged tools and uses the existing head-unit SDK
-to build the Maps on cluster app. The branch tools repack to the same
-archives as the HTTPS catalog.
+In Maps on cluster, use **General → Cluster map layout** to choose
+Standard, or an 85% view centred, left, right, higher or lower. A theme
+that hosts the map sets the placement in its window. Select the HUD in
+**Show on** to see its size and position controls.
 
-Run `node store-packages/check.js` to verify the files the branch installer
-reads before publishing this folder.
+Layout changes apply live. Initial projection activation can still
+require the head unit's next start. Save logs from the app's **Logs**
+page after comparing the standard and compact views on your cluster.
 
-[Release source](https://github.com/waliworld/Faster-ida/tree/0898bec43c3aa4a5184367d493203978c8458a0b)
-· [Archive checksums](https://github.com/waliworld/Faster-ida/blob/main/catalog.json)
+`node store-packages/check.js` verifies the inputs the branch installer
+reads. The package passed the host and iDrive 7 binary checks. Physical
+MGU testing is pending.
