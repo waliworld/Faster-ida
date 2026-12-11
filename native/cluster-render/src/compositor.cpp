@@ -497,6 +497,7 @@ void Compositor::withdraw(Entry &e, CanvasEntry *in)
 void Compositor::forget_shaders()
 {
     fx_sent_.clear();
+    fx_known_at_retry_ = 0;
     fx_tokens_ = fx_cap_ = shader_burst_;
     for (Target &t : targets_)
         t.fx_pending.clear();
@@ -507,8 +508,9 @@ void Compositor::admit_shaders()
     if (!fx_waiting_)
         return;
     refill_shaders();
-    if (fx_tokens_ < 1.0)
+    if (fx_tokens_ < 1.0 && fx_sent_.size() == fx_known_at_retry_)
         return;
+    fx_known_at_retry_ = fx_sent_.size();
     fx_waiting_ = false;
     bool any = false;
     for (auto &kv : layers_) {
@@ -1009,26 +1011,33 @@ void Compositor::arrange_canvases(int ti)
         CanvasEntry &c = ck.second;
         if (c.canvas->target() != ti || !c.canvas->attached())
             continue;
-        std::vector<Entry *> order;
-        for (auto &kv : c.layers)
-            if (kv.second.layer->attached())
-                order.push_back(&kv.second);
-        std::sort(order.begin(), order.end(), [](const Entry *a, const Entry *b) {
+        if (c.order.size() != c.layers.size()) {
+            c.order.clear();
+            c.order.reserve(c.layers.size());
+            for (auto &kv : c.layers)
+                c.order.push_back(&kv.second);
+        }
+        const auto before = [](const Entry *a, const Entry *b) {
             const LayerParams &p = a->layer->params, &q = b->layer->params;
             if (p.klass != q.klass)
                 return p.klass < q.klass;
             if (p.z != q.z)
                 return p.z < q.z;
             return a->layer->id() < b->layer->id();
-        });
-        for (size_t pos = 0; pos < order.size(); pos++) {
-            Entry &e = *order[pos];
+        };
+        if (!std::is_sorted(c.order.begin(), c.order.end(), before))
+            std::sort(c.order.begin(), c.order.end(), before);
+        int32_t pos = 0;
+        for (Entry *entry : c.order) {
+            Entry &e = *entry;
+            if (!e.layer->attached())
+                continue;
             /* As a layer on screen: visible and ready, nothing it samples
              * refused, and drawn once all of that is in its buffers. */
             const Layer &l = *e.layer;
             const bool drawn = l.params.visible && e.error.empty() && l.refusal().empty() && !asset_refused(e) &&
                                l.ready(now_ms_) && assets_have(e) && assets_clean(e);
-            const int32_t at = (int32_t)pos * 4;
+            const int32_t at = pos++ * 4;
             if (drawn == e.drawn && at == e.order)
                 continue;
             e.layer->arrange(drawn, at);
@@ -2160,6 +2169,7 @@ void Compositor::remove(uint64_t owner, uint32_t id)
         if (t.graph)
             t.dirty = true;
         drop_effects(in->second);
+        ck.second.order.clear();
         ck.second.layers.erase(in);
         ck.second.canvas->touch();
         return;
@@ -3532,6 +3542,8 @@ int64_t Compositor::wake_in_ms(int64_t now_ms) const
         if (w > 0 && (best < 0 || w < best))
             best = w;
     };
+    if (fx_waiting_ && fx_sent_.size() != fx_known_at_retry_)
+        at(1);
     if (fx_waiting_ && shader_pace_ms_ > 0 && fx_tokens_ < fx_cap_) {
         /* at the next whole token (at the cap, what waits waits for a
          * target's fetch, not for time) */

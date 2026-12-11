@@ -1008,6 +1008,34 @@ static void shader_pacing()
         ok("  and all show once it is", shown(ep) == 16 && shown(ec) == 16);
     }
     {
+        Rig r;
+        r.sc.shader_pace_ms = 1000;
+        r.sc.shader_burst = 1;
+        r.port.grant_ms = 200;
+        r.start();
+        cr::Client c("theme", r.path);
+        Events ec;
+        ec.wire(c);
+        r.clients = {&c};
+        r.pump(50);
+        cr::LayerOptions lo;
+        lo.target = "panel";
+        lo.contend = true;
+        c.effect(lo, cr::EffectOptions{fs(81), "", 0});
+        r.pump(75);
+        lo.target = "map";
+        const auto shared = c.effect(lo, cr::EffectOptions{fs(81), "", 0});
+        const auto fresh = c.effect(lo, cr::EffectOptions{fs(82), "", 0});
+        r.pump(75);
+        ok("both map programs wait while the panel fetch is pending",
+           shown(ec) == 0 && has(r.svc->server().status_text(r.now), Compositor::kShaderWaitReason));
+        r.pump(500);
+        ok("a waiting layer shows with the program fetched by the other slot before the next token",
+           ec.layer[shared] == "shown" && ec.layer[fresh] != "shown");
+        r.pump(1500);
+        ok("the fresh program shows on its normal paced turn", shown(ec) == 3);
+    }
+    {
         /* A target the KOMBI parks behind the stock HMI's content holds
          * nothing back: another app's new shaders still go. */
         Rig r;

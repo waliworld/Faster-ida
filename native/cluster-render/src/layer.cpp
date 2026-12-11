@@ -25,58 +25,76 @@ Turn LayerParams::turn() const
 
 /* ---- uniforms ------------------------------------------------------------- */
 
+void Uniforms::queue(Values::value_type &entry)
+{
+    if (entry.second.queued)
+        return;
+    auto pos = std::lower_bound(pending_.begin(), pending_.end(), entry.first,
+                                [](const Values::value_type *e, const std::string &key) { return e->first < key; });
+    pending_.insert(pos, &entry);
+    entry.second.queued = true;
+}
+
+Uniforms::Values::value_type *Uniforms::prepare(const std::string &name, size_t count)
+{
+    auto it = values_.lower_bound(name);
+    const bool exists = it != values_.end() && it->first == name;
+    const size_t old = exists ? it->second.v.size() : 0;
+    if ((!exists && values_.size() >= kMaxNames) || count > kMaxFloats - (floats_ - old))
+        return nullptr;
+    if (!exists)
+        it = values_.emplace_hint(it, name, Value{});
+    floats_ = floats_ - old + count;
+    return &*it;
+}
+
 bool Uniforms::set(const std::string &name, const float *v, int n)
 {
-    auto it = values_.find(name);
-    const size_t old = it == values_.end() ? 0 : it->second.v.size();
-    if ((it == values_.end() && values_.size() >= kMaxNames) || floats_ - old + (size_t)n > kMaxFloats)
+    auto *entry = prepare(name, (size_t)n);
+    if (!entry)
         return false;
-    Value &u = values_[name];
-    if (u.n == n && (u.dirty || u.accepted) && std::memcmp(u.v.data(), v, (size_t)n * sizeof(float)) == 0)
+    Value &u = entry->second;
+    if (u.n == n && (u.queued || u.accepted) && std::memcmp(u.v.data(), v, (size_t)n * sizeof(float)) == 0)
         return true;
-    floats_ = floats_ - old + (size_t)n;
     u.v.assign(v, v + n);
     u.n = n;
-    u.dirty = true;
-    any_dirty_ = true;
+    queue(*entry);
     return true;
 }
 
 bool Uniforms::set(const std::string &name, UniformType t, const float *v, uint32_t elements)
 {
     const size_t n = (size_t)elements * uniform_width(t);
-    auto it = values_.find(name);
-    const size_t old = it == values_.end() ? 0 : it->second.v.size();
-    if ((it == values_.end() && values_.size() >= kMaxNames) || floats_ - old + n > kMaxFloats)
+    auto *entry = prepare(name, n);
+    if (!entry)
         return false;
-    Value &u = values_[name];
-    if (!u.n && u.type == t && u.elements == elements && old == n && old && (u.dirty || u.accepted) &&
+    Value &u = entry->second;
+    if (!u.n && u.type == t && u.elements == elements && u.v.size() == n && n && (u.queued || u.accepted) &&
         std::memcmp(u.v.data(), v, n * sizeof(float)) == 0)
         return true;
-    floats_ = floats_ - old + n;
     u.v.assign(v, v + n);
     u.n = 0;
     u.type = t;
     u.elements = elements;
-    u.dirty = true;
-    any_dirty_ = true;
+    queue(*entry);
     return true;
 }
 
 void Uniforms::dirty_all()
 {
-    for (auto &kv : values_)
-        kv.second.dirty = true;
-    any_dirty_ = !values_.empty();
+    pending_.clear();
+    pending_.reserve(values_.size());
+    for (auto &kv : values_) {
+        kv.second.queued = true;
+        pending_.push_back(&kv);
+    }
 }
 
 void Uniforms::dirty(const std::string &name)
 {
     auto it = values_.find(name);
-    if (it != values_.end()) {
-        it->second.dirty = true;
-        any_dirty_ = true;
-    }
+    if (it != values_.end())
+        queue(*it);
 }
 
 void Uniforms::link(const std::string &name, bool on)
@@ -91,31 +109,29 @@ void Uniforms::link(const std::string &name, bool on)
 
 bool Uniforms::stage(Graph *g, int drawable)
 {
-    if (!any_dirty_)
-        return false;
-    bool any = false;
-    for (auto &kv : values_) {
-        Value &u = kv.second;
-        if (!u.dirty || linked_.count(kv.first))
-            continue;
-        const bool went = u.n ? g->uniform(drawable, kv.first.c_str(), u.v.data(), u.n)
-                              : g->uniform_array(drawable, kv.first.c_str(), u.type, u.v.data(), u.elements);
-        u.accepted = went;
-        if (!went)
-            u.dirty = false;
-        else
-            any = true;
+    size_t kept = 0;
+    for (auto *entry : pending_) {
+        Value &u = entry->second;
+        if (!linked_.count(entry->first)) {
+            const char *name = entry->first.c_str();
+            u.accepted = u.n ? g->uniform(drawable, name, u.v.data(), u.n)
+                             : g->uniform_array(drawable, name, u.type, u.v.data(), u.elements);
+            if (u.accepted) {
+                pending_[kept++] = entry;
+                continue;
+            }
+        }
+        u.queued = false;
     }
-    if (!any)
-        any_dirty_ = false;
-    return any;
+    pending_.resize(kept);
+    return kept != 0;
 }
 
 void Uniforms::committed()
 {
-    for (auto &kv : values_)
-        kv.second.dirty = false;
-    any_dirty_ = false;
+    for (auto *entry : pending_)
+        entry->second.queued = false;
+    pending_.clear();
 }
 
 /* ---- animations ----------------------------------------------------------- */

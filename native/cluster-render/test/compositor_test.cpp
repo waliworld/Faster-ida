@@ -1263,6 +1263,40 @@ static void effects()
     ok("a uniform the shader lacks is dropped, not retried", g->flushes <= f0 + 1);
 }
 
+static void uniform_flush_retry()
+{
+    Uniforms u;
+    FakeGraph g;
+    const int q = 1;
+    g.pending.quads[q] = FakeQuad();
+    const float first = 0.5f, last = 0.75f;
+    u.set("late", &first, 1);
+    u.set("missing", &first, 1);
+    u.set("linked", &first, 1);
+    u.link("linked", true);
+    g.unknown_uniform = "missing";
+    ok("uniform staging accepts the drawable's own value", u.stage(&g, q));
+    u.set("late", &last, 1);   /* the last flush failed before the next update */
+    u.stage(&g, q);
+    const auto &quad = g.pending.quads.at(q);
+    ok("a retry writes the latest value once and skips linked and refused names",
+       quad.sets.size() == 1 && quad.sets.at("late") == 2 && quad.uniforms.at("late")[0] == last);
+    u.committed();
+    ok("a committed value has no pending retry", !u.stage(&g, q));
+    g.unknown_uniform.clear();
+    u.set("missing", &first, 1);
+    u.link("linked", false);
+    u.stage(&g, q);
+    u.committed();
+    ok("a rejected value can be resent and unlink restores its own value",
+       quad.sets.at("missing") == 1 && quad.sets.at("linked") == 1 && quad.sets.at("late") == 2);
+    u.dirty_all();
+    u.stage(&g, q);
+    u.committed();
+    ok("republishing replays even clean names", quad.sets.at("missing") == 2 &&
+       quad.sets.at("linked") == 2 && quad.sets.at("late") == 3);
+}
+
 static void shared_programs()
 {
     Rig r;
@@ -2768,6 +2802,22 @@ static void canvases()
     ok("canvas: dropping it refused while in use", !r.comp->remove_asset(1, cv, &err) &&
                                                        err == "canvas in use: its layers go first");
 
+    in.z = -1;
+    const auto lower = r.comp->add_effect(1, r.panel, in, "", kSample, 0, r.now, &err);
+    r.run(50);
+    ok("canvas: an added lower layer moves the original up", g->shown.quads.at(in_q).order == 4);
+    r.comp->layer(1, lower)->params.z = 1;
+    r.comp->changed(r.comp->layer(1, lower));
+    r.run(50);
+    ok("canvas: an in-place z change moves the original back", g->shown.quads.at(in_q).order == 0);
+    r.comp->remove(1, lower);
+    const auto replacement = r.comp->add_effect(1, r.panel, in, "", kSample, 0, r.now, &err);
+    r.run(50);
+    ok("canvas: replacing a layer between frames reorders the new drawable",
+       replacement != lower && g->shown.quads.at(in_q).order == 4);
+    r.comp->remove(1, replacement);
+    r.run(50);
+
     /* Drawn once: again only when what is in it changes. */
     CanvasSpec once = cs;
     once.w = once.h = 64;
@@ -4166,6 +4216,7 @@ int main()
     draw_modes();
     cube_maps();
     compiled_samplers();
+    uniform_flush_retry();
     shared_programs();
     shared_values();
     value_keys();

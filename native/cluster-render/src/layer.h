@@ -91,6 +91,9 @@ struct WriteStats {
  * them, each sent in the next flush after it changes. */
 class Uniforms {
 public:
+    Uniforms() = default;
+    Uniforms(const Uniforms &) = delete;
+    Uniforms &operator=(const Uniforms &) = delete;
     static const size_t kMaxNames = 32;
     static const size_t kMaxFloats = 4096;
 
@@ -117,13 +120,18 @@ private:
         int n = 0;   /* 1-4: the plain form, else type and elements */
         UniformType type = UniformType::Float;
         uint32_t elements = 1;
-        bool dirty = true;
+        bool queued = false;
         bool accepted = false;
     };
-    std::map<std::string, Value> values_;
+    using Values = std::map<std::string, Value>;
+    Values values_;
+    /* Map nodes remain valid for the lifetime of the layer. Keep only
+     * outstanding writes here, in the graph's original name order. */
+    std::vector<Values::value_type *> pending_;
+    Values::value_type *prepare(const std::string &name, size_t count);
+    void queue(Values::value_type &entry);
     std::set<std::string> linked_;
     size_t floats_ = 0;
-    bool any_dirty_ = false;
 };
 
 class Layer {

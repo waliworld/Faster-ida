@@ -689,6 +689,7 @@ private:
         std::unique_ptr<Canvas> canvas;
         uint64_t owner = 0;
         std::map<uint32_t, Entry> layers;
+        std::vector<Entry *> order;   /* stable layer nodes, cleared before a node is erased */
     };
     struct SceneEntry {
         uint64_t owner = 0;
@@ -1080,6 +1081,7 @@ private:
     double fx_cap_ = 1;          /* what fx_tokens_ refills up to: the burst less what targets being fetched hold */
     int64_t fx_refill_ms_ = -1;
     bool fx_waiting_ = false;
+    size_t fx_known_at_retry_ = 0;   /* a newly fetched program can unblock another target without a token */
     std::vector<size_t> shader_hashes(const Entry &e) const;
     /* A new shader may go into target's scene: the display is fetching it
      * or has it. */
