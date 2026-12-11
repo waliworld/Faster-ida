@@ -494,7 +494,8 @@ public:
     /* The layer if it exists and belongs to owner. */
     Layer *layer(uint64_t owner, uint32_t id);
     /* After a change of layer->params: placed and arranged again. */
-    void changed(Layer *l, bool position_only = false);
+    /* old_position is supplied when only the effect's x or y changed. */
+    void changed(Layer *l, const Rect *old_position = nullptr);
     void remove(uint64_t owner, uint32_t id);
     void remove_owner(uint64_t owner);
     /* owner has anything on target: a layer (also one a host of target

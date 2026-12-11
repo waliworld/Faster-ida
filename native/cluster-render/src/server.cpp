@@ -433,6 +433,16 @@ bool animation_fields(const cr::Json &j, bool of_value, Animation *a, double *an
     return true;
 }
 
+bool layer_position(const cr::Json &j, Rect *rect, std::string *err)
+{
+    double x = rect->x, y = rect->y;
+    if (!num(j, "x", -4096, 4096, &x, err) || !num(j, "y", -4096, 4096, &y, err))
+        return false;
+    rect->x = (int32_t)x;
+    rect->y = (int32_t)y;
+    return true;
+}
+
 /* The client-settable parameters present in j, over *p. */
 bool layer_params(const cr::Json &j, LayerParams *p, std::string *err)
 {
@@ -445,12 +455,7 @@ bool layer_params(const cr::Json &j, LayerParams *p, std::string *err)
     v = n.z;
     if (!num(j, "z", -1000, 1000, &v, err)) return false;
     n.z = (int)v;
-    v = n.rect.x;
-    if (!num(j, "x", -4096, 4096, &v, err)) return false;
-    n.rect.x = (int32_t)v;
-    v = n.rect.y;
-    if (!num(j, "y", -4096, 4096, &v, err)) return false;
-    n.rect.y = (int32_t)v;
+    if (!layer_position(j, &n.rect, err)) return false;
     v = n.rect.w;
     if (!num(j, "w", 1, 4096, &v, err)) return false;
     n.rect.w = (uint32_t)v;
@@ -1095,12 +1100,25 @@ std::string Server::scene_reason(const Client &c, uint32_t layer) const
 
 bool Server::apply(Layer *l, const cr::Json &j, std::string *err)
 {
+    /* A style moves many effect layers together. Validate the coordinates
+     * with the same rules as a full set, and leave every other field alone. */
+    const bool effect = l->layer_kind() == LayerKind::Effect;
+    const size_t position_fields = j.count("x") + j.count("y");
+    if (effect && position_fields && j.size() == position_fields + 2 && j.count("op") && j.count("ref")) {
+        const Rect before = l->params.rect;
+        if (!layer_position(j, &l->params.rect, err))
+            return false;
+        if (l->params.rect != before)
+            comp_->changed(l, &before);
+        return true;
+    }
+
     LayerParams p = l->params;
     if (!layer_params(j, &p, err))
         return false;
     /* An effect layer's render state; on other layers its fields are
      * ignored (a mesh part's is set by its part message). */
-    EffectLayer *fx = l->layer_kind() == LayerKind::Effect ? static_cast<EffectLayer *>(l) : nullptr;
+    EffectLayer *fx = effect ? static_cast<EffectLayer *>(l) : nullptr;
     PartLook look = fx ? fx->look() : PartLook();
     if (fx && !look_fields(j, true, &look, err, stencil_ok(l->params)))
         return false;
@@ -1121,11 +1139,8 @@ bool Server::apply(Layer *l, const cr::Json &j, std::string *err)
         m->mesh = mp;
     if (fx && look != fx->look())
         fx->set_look(look);
-    const size_t position_fields = j.count("x") + j.count("y");
-    const bool position_only = fx && position_fields && j.size() == position_fields + 2 &&
-                               j.count("op") && j.count("ref");
     l->params = p;
-    comp_->changed(l, position_only);
+    comp_->changed(l);
     return true;
 }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Effect layers that move across a stable map window reuse their stack order and still update coverage. A move that changes host overlap runs full arrangement. Repeated positions skip redundant placement and flush work.
+
 ## 1.9.7
 
 Saved logs time socket handling, arrangement, staging and flush separately. Position-only effect updates reuse the existing arrangement when no scene or layer host can change it.
