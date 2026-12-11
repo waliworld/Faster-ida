@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.9
+
 Accepts an opt-in 1632×720 input for hosted maps. The host’s source crop is applied before scaling and upload. The stock map slot stays at 1088×480.
 
 ## 1.16.8

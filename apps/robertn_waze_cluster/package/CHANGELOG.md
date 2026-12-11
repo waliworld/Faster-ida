@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.10
+
 Uses the renderer and map service with support for rounded, feathered style windows and a wider input profile.
 
 ## 1.7.9

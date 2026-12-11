@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.10
+
 A style can feather a rounded map window through its existing host request. The map keeps its GPU texture and live zoom.
 
 ## 1.9.9
