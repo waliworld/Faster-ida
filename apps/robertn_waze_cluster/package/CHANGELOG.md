@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Choose a live cluster map layout in General. HUD controls appear when the HUD map is on.
+
 ## 1.7.4
 
 The Store installs this app with the Faster-ida renderer and map timing update.

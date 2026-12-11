@@ -264,7 +264,16 @@ app sends `none`, or for 12 s at most (`src/card_choice.h`): the app's own
 end does not come while its page is in the background.
 
 **Where the map shows.** The app's **Show on** sets the cluster, the HUD,
-both or neither (**Off**), at once. On the HUD the frames are scaled on the
+both or neither (**Off**), at once. **Cluster map layout** keeps the
+standard full map or draws an 85% view centred, left, right, higher or
+lower within the native map area. The display scales the existing video
+and turn card on the GPU. The layout applies immediately and can be
+saved per driver. A style hosting the map controls its own window.
+Size and position take effect without restarting the phone projection or
+the head unit. Initial activation and changes to the projection setup
+may need the next head-unit start, as described under Install and remove.
+
+The HUD section appears when the HUD map is enabled. Its frames are scaled on the
 head unit to the size shown (**Size**, 30 % to 85 % of the HUD's width, or
 Standard, about 57 %), moved by **Position**, the corners rounded and a
 night map's background made black, which the HUD shows as nothing. With
@@ -281,7 +290,9 @@ layers only, a cluster theme on the panel for example, with no scene file
 (PROTOCOL.md "Hosting from layers", cluster-render releases after 0.8.1): the map
 is then drawn only in the rect it names, scaled on the head unit to that
 part of the picture, under the theme's layers (the map's layer is marked
-as the hosted map, so cluster-render knows it). With
+as the hosted map, so cluster-render knows it). An aligned move within the
+same target keeps the current video layer and texture when its crop and
+display size stay the same. With
 `hosted_vpp_scale = 1` the GPU does that scaling instead ("Experimental:
 hosted_vpp_scale and always_packed" below). The app hiding its layers,
 ending the host or exiting puts the map back on its own slot, and so does

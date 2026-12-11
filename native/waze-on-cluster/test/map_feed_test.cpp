@@ -664,6 +664,25 @@ static void layers_hosting()
            r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with && under &&
            r.svc->slots().status(map_i).state == crs::TargetState::Idle);
 
+    const auto host_video = [&r]() -> const crs::Layer * {
+        for (const crs::Layer *l : r.svc->compositor().layers())
+            if (l->layer_kind() == crs::LayerKind::Video)
+                return l;
+        return nullptr;
+    };
+    const auto *hosted_video = host_video();
+    cr::Host moved = h;
+    moved.x += 20;
+    moved.y += 10;
+    theme->host(moved);
+    r.pump(350);
+    const auto *same_video = host_video();
+    ok("layer host: an aligned translation keeps its layer, crop and displayed frame",
+       hosted_video && same_video == hosted_video && same_video->params.rect.x == 720 && same_video->params.rect.y == 170 &&
+           r.st().state == "showing" && r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
+    theme->host(h);
+    r.pump(350);
+
     bg.visible = frame.visible = false;
     theme->set(bg_ref, bg);
     theme->set(frame_ref, frame);
@@ -1695,6 +1714,21 @@ static void turn_card()
         for (const auto &kv : g->shown.buffers)
             pixels = pixels || kv.second.px == card;
     ok("turn card: its pixels in the map's scene", pixels);
+    const auto *map = r.map_layer();
+    r.feed->set_cluster_layout(3);
+    r.pump(400);
+    ok("compact layout: GPU resize and right position reuse the video and turn card layers",
+       r.map_layer() == map && map && map->params.rect.w == 924 && map->params.rect.h == 408 &&
+           map->params.rect.x == 122 && map->params.rect.y == 36 && card_layer(&r) == c &&
+           c && c->params.rect.w == 305 && r.st().state == "showing");
+    r.feed->set_cluster_layout(0);
+    r.pump(300);
+    bool restored_frame = false;
+    ok("standard layout: exact original rectangle, same displayed frame and card",
+       r.map_layer() == map && map && map->params.rect.w == 1088 && map->params.rect.h == 480 &&
+           map->params.rect.x == 0 && map->params.rect.y == 0 && r.drawing("map", f, &restored_frame) &&
+           restored_frame && card_layer(&r) == c &&
+           c && c->params.rect.w == 360);
     m.distance = "150 m";
     std::vector<uint8_t> next;
     render_turn_card(m, &next);

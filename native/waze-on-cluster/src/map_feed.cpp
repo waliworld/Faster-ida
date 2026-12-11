@@ -97,6 +97,19 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         budget_reason_ = reason;
     };
     client_.on_error = [this](const std::string &op, uint32_t ref, const std::string &reason) {
+        if (op == "set" && ref == layer_ && hosted() && hosted_position_updated_) {
+            hosted_position_updated_ = false;
+            log_warn("render: hosted map move refused (%s); rebuilding the layer", reason.c_str());
+            remake_ = true;
+            return;
+        }
+        if (op == "set" && ref == layer_ && cfg_.target == "map" && cfg_.cluster_layout &&
+            !cluster_layout_limited_ && !hosted()) {
+            cluster_layout_limited_ = true;
+            log_warn("render: cluster layout unavailable (%s); restored the standard view", reason.c_str());
+            place_cluster_map();
+            return;
+        }
         if (card_layer_ && ref == card_layer_) {
             /* the map stays as it is without its card */
             log_warn("render: turn card: %s refused: %s", op.c_str(), reason.c_str());
@@ -123,6 +136,7 @@ MapFeed::MapFeed(const FeedConfig &cfg)
 
 void MapFeed::make_layer()
 {
+    hosted_position_updated_ = false;
     part_ = OutputPart();
     uint32_t tw = 0, th = 0;
     if (!target_size(client_.targets, cfg_.target, &tw, &th)) {
@@ -149,6 +163,8 @@ void MapFeed::make_layer()
     else if (cfg_.rect.set())
         log_warn("render: map_rect %u,%u,%u,%u is outside %s (%ux%u); the map area instead", cfg_.rect.x,
                  cfg_.rect.y, cfg_.rect.w, cfg_.rect.h, cfg_.target.c_str(), tw, th);
+    cluster_area_ = q;
+    cluster_layout_limited_ = false;
     /* The HUD, shown smaller than the decoded frame: the frame is scaled to
      * the size it is shown at (a multiple of 4 wide and high, as the
      * renderer and packed motion need), drawn 1:1 centred where the quad
@@ -243,6 +259,7 @@ void MapFeed::make_layer()
     lo_.h = q.h;
     lo_.visible = live_ && !frozen_ && picture_ == Picture::Shown;
     layer_ = client_.video(lo_, vo);
+    place_cluster_map();
     if (hosted())
         target_size(client_.targets, host_.into, &tw, &th);
     log_info("render: map layer on %s (%ux%u), quad %ux%u at %u,%u%s%s", lo_.target.c_str(), tw, th, q.w, q.h, q.x, q.y,
@@ -301,13 +318,13 @@ void MapFeed::set_card(const std::vector<uint8_t> *rgba, unsigned w, unsigned h,
 
 void MapFeed::sync_card()
 {
-    /* only over a map shown at its picture's size on a cluster target of
-     * the feed's own (the card's place is in the picture's pixels), and
+    /* Only over the standard picture on the feed's own cluster target.
+     * A compact layout scales the card and map together, and
      * only while that map is shown and its video live: not before its
      * first frame, stalled or refused. Otherwise no layer at all. */
     const bool live = lo_.visible && layer_state_ != "stalled" && layer_state_ != "error" && layer_state_ != "hidden";
     const bool want = !card_px_.empty() && !card_refused_ && layer_ && live && !hosted() && !scaling_ &&
-                      cfg_.target != "hud" && lo_.w == cfg_.video.w && lo_.h == cfg_.video.h;
+                      cfg_.target != "hud" && cluster_area_.w == cfg_.video.w && cluster_area_.h == cfg_.video.h;
     if (!want || (card_layer_ && card_lo_.target != lo_.target)) {
         if (card_layer_)
             client_.drop(card_layer_);
@@ -326,10 +343,10 @@ void MapFeed::sync_card()
     lo.contend = false;
     lo.guide_hold = true;
     lo.yield = true;
-    lo.x = lo_.x + card_x_;
-    lo.y = lo_.y + card_y_;
-    lo.w = card_w_;
-    lo.h = card_h_;
+    lo.x = lo_.x + (int)(card_x_ * (int)lo_.w / (int)cfg_.video.w);
+    lo.y = lo_.y + (int)(card_y_ * (int)lo_.h / (int)cfg_.video.h);
+    lo.w = card_w_ * lo_.w / cfg_.video.w;
+    lo.h = card_h_ * lo_.h / cfg_.video.h;
     if (!card_layer_) {
         cr::ImageOptions io;
         io.w = card_w_;
@@ -345,10 +362,45 @@ void MapFeed::sync_card()
         log_info("render: turn card on %s, %ux%u at %d,%d", lo.target.c_str(), lo.w, lo.h, lo.x, lo.y);
         return;
     }
-    if (lo.x != card_lo_.x || lo.y != card_lo_.y) {
+    if (lo.x != card_lo_.x || lo.y != card_lo_.y || lo.w != card_lo_.w || lo.h != card_lo_.h) {
         card_lo_ = lo;
         client_.set(card_layer_, lo);
     }
+}
+
+void MapFeed::set_cluster_layout(unsigned layout)
+{
+    if (layout == cfg_.cluster_layout)
+        return;
+    cfg_.cluster_layout = layout;
+    cluster_layout_limited_ = false;
+    place_cluster_map();
+}
+
+void MapFeed::place_cluster_map()
+{
+    if (!layer_ || cfg_.target != "map" || hosted())
+        return;
+    crk::QuadRect q = cluster_area_;
+    const unsigned layout = cluster_layout_limited_ ? 0 : cfg_.cluster_layout;
+    if (layout && q.w >= 8 && q.h >= 8) {
+        /* A compact view within the existing map area. Keep the source
+         * atlas and upload budget: the GPU scales the same video layer. */
+        q.w = (q.w * 85 / 100) & ~3u;
+        q.h = (q.h * 85 / 100) & ~3u;
+        const unsigned dx = cluster_area_.w - q.w, dy = cluster_area_.h - q.h;
+        q.x += (layout == 2 ? dx / 4 : layout == 3 ? dx * 3 / 4 : dx / 2) & ~1u;
+        q.y += (layout == 4 ? dy / 4 : layout == 5 ? dy * 3 / 4 : dy / 2) & ~1u;
+    } else if (layout)
+        cluster_layout_limited_ = true;
+    if (lo_.x == (int)q.x && lo_.y == (int)q.y && lo_.w == q.w && lo_.h == q.h)
+        return;
+    lo_.x = (int)q.x;
+    lo_.y = (int)q.y;
+    lo_.w = q.w;
+    lo_.h = q.h;
+    client_.set(layer_, lo_);
+    sync_card();
 }
 
 void MapFeed::fall_back(const std::string &why)
@@ -362,6 +414,20 @@ void MapFeed::set_host(const cr::Host &h)
 {
     if (h == host_)
         return;
+    const int dx = h.x - host_.x, dy = h.y - host_.y;
+    cr::Host old_at_new_position = host_;
+    old_at_new_position.x = h.x;
+    old_at_new_position.y = h.y;
+    /* A translation keeps the decoded crop and its output size. Preserve
+     * the layer and its pixels when the move also keeps sharing eligibility. */
+    if (layer_ && !remake_ && hosted() && host_.shown && dx % 2 == 0 && dy % 2 == 0 && h == old_at_new_position) {
+        host_ = h;
+        lo_.x += dx;
+        lo_.y += dy;
+        hosted_position_updated_ = true;
+        client_.set(layer_, lo_);
+        return;
+    }
     host_ = h;
     host_unusable_ = remake_ = false;
     part_ = OutputPart();   /* the next layer's, if any */
@@ -473,7 +539,8 @@ void MapFeed::poll(int64_t now_ms, short revents)
         client_.poll(now_ms);
     if (remake_) {
         remake_ = false;
-        log_warn("render: the hosted layer refused: the map on %s instead, until the host changes", cfg_.target.c_str());
+        if (host_unusable_)
+            log_warn("render: the hosted layer refused: the map on %s instead, until the host changes", cfg_.target.c_str());
         remake_layer();
     }
     follow_seen(now_ms);
@@ -815,6 +882,8 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
     s.target = drawn_target();
     s.hosted = hosted();
     s.hud_width_pct = cfg_.hud_width_pct;
+    s.cluster_layout = cfg_.cluster_layout;
+    s.cluster_layout_limited = cluster_layout_limited_;
     s.hud_offset_x = placed_x_;
     s.hud_keep_shown = cfg_.hud_keep_shown;
     s.hud_offset_y = placed_y_;

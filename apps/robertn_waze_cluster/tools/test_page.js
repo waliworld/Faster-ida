@@ -148,6 +148,11 @@ class FakeComponent extends EventEmitter {
         return this.setValue(0, 'Value', value, 'SInt');
     }
     setProperty(name, value) {
+        if (name === 'Visible') {
+            this.visible = value === 1;
+            shownOrHidden.add(this.desc.name);
+            return Promise.resolve();
+        }
         assert.strictEqual(name, 'Enabled');
         this.enabled = value === 1;
         this.enabledSeen.add(this.enabled);
@@ -285,7 +290,8 @@ async function main() {
     const main = xmlIds('1').map(([id]) => [id, components[id].type, components[id].name, shipped(components[id])]);
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
-        'wocHeadGeneral General', 'wocShowOn Show on: Cluster', 'wocProfile Own settings for this driver', 'wocProfileStatus ', 'wocMap Cluster map: Off', "wocGuide Hide BMW's turn box", 'wocTurnCard Turn card: \u2014', 'wocTurnCardShow Show an example', 'wocTurnCardHint ', 'wocLogs Logs',
+        'wocHeadGeneral General', 'wocShowOn Show on: Cluster', 'wocProfile Own settings for this driver', 'wocProfileStatus ', 'wocMap Cluster map: Off',
+        'wocClusterLayout Cluster map layout: Standard', "wocGuide Hide BMW's turn box", 'wocTurnCard Turn card: \u2014', 'wocTurnCardShow Show an example', 'wocTurnCardHint ', 'wocLogs Logs',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
         'wocHeadCarPlay CarPlay', 'wocStatus Status: Connecting…', 'wocEnable Patch', 'wocDisable Remove patch', 'wocWifi ', 'wocWifiHint ',
@@ -318,8 +324,9 @@ async function main() {
     assert(main.filter(([, type, name]) => type === 'label' && !/^wocHead|^(wocProfileStatus|wocRestartStatus|wocWifi|wocWifiHint|wocTurnCardHint)$/.test(name))
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
-    assert.deepStrictEqual(hidden, ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint'],
-        'every row ships shown but CarPlay Wi-Fi, its line, the restart\'s two, the driver profile\'s line and the turn card\'s line');
+    assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
+        'wocClusterLayout', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
+        'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +
         '<property id="3" value="0"\\/>').test(XML), `application.xml: ${components[id].name}, hidden and unfocusable`));
@@ -482,6 +489,27 @@ async function main() {
             guide.text === "Hide BMW's turn box");
         console.log('ok   held off by the cluster renderer: greyed and unticked, its label kept, presses send nothing');
 
+        const layout = byName.wocClusterLayout;
+        const clusterLayoutRow = () => layout.cells.SelectedItem;
+        await until('the standalone layout is enabled', () => layout.visible === true && layout.enabled === true);
+        assert.strictEqual(byName.wocHeadHud.visible, false, 'HUD rows are hidden until selected');
+        layout.emit('action', { row: 2 });
+        await until('the layout changes live and is saved', () => render.clusterLayout === 2 &&
+            patch.map.cluster_layout === 2 && clusterLayoutRow() === 2);
+        assert.strictEqual(byName.wocRestart.visible, false, 'layout change needs no restart');
+        render.hosted = true;
+        render.announce(render.state, render.reason);
+        await until('the installed style owns hosted placement', () => layout.enabled === false);
+        render.hosted = false;
+        render.announce(render.state, render.reason);
+        await until('layout available again', () => layout.enabled === true);
+        await sleep(450);
+        layout.emit('action', { row: 0 });
+        await until('standard view restored', () => render.clusterLayout === 0 && patch.map.cluster_layout === 0);
+        delete patch.map.cluster_layout;   // The rest of the scenario uses older saved profiles.
+        console.log('ok   layout changes live, saves and yields to the host style');
+        render.received.length = 0;
+
         /* ---- where the map shows, and the HUD ---- */
         const showOn = byName.wocShowOn;
         const size = byName.wocHudSize;
@@ -535,13 +563,9 @@ async function main() {
             'the line says the profile cannot be read; a pick sends and saves nothing');
 
         await until('the cluster, the HUD off', () => showOn.shown() === 'Show on: Cluster' && showOn.enabled === true &&
-            byName.wocHud.text === 'HUD map: Off' && size.text === 'Size: Standard' && size.cells['0:Value'] === 5 &&
-            byName.wocHudPos.text === 'Position: Centre');
-        assert(hudRows().every((e) => e === false) && byName.wocHudCentre.enabled === false, 'the size and position greyed while off');
+            byName.wocHud.visible === false && size.visible === false && byName.wocHudPos.visible === false);
+        assert(hudRows().every((e) => e === false) && byName.wocHudCentre.enabled === false, 'off-screen HUD controls do not take input');
         render.received.length = 0;
-        size.turn(1);
-        await until('a greyed slider turned: back where it was', () => size.cells['0:Value'] === 5);
-        assert.deepStrictEqual(render.received, [], 'nothing sent');
         showOn.pick(1);
         await until('the HUD alone', () => render.hud === 1 && render.cluster === 0 && showOn.shown() === 'Show on: HUD (experimental)' &&
             byName.wocHud.text === 'HUD map: Showing' && byName.wocMap.text === 'Cluster map: Off' && byName.wocGuide.enabled === false);
@@ -598,12 +622,12 @@ async function main() {
         assert.deepStrictEqual(render.received, [], 'the choice it has: nothing sent');
         await sleep(450);
         showOn.pick(0);
-        await until('the cluster again', () => render.hud === 0 && showOn.shown() === 'Show on: Cluster' && byName.wocHud.text === 'HUD map: Off');
+        await until('the cluster again', () => render.hud === 0 && showOn.shown() === 'Show on: Cluster' && byName.wocHud.visible === false);
         render.received.length = 0;
         /* Off: the map on neither, both rows Off, the HUD's rows and the turn box greyed, saved; both again, Off from
          * both, Cluster again */
         const offShown = () => showOn.shown() === 'Show on: Off' && byName.wocMap.text === 'Cluster map: Off' &&
-            byName.wocHud.text === 'HUD map: Off' && byName.wocGuide.enabled === false && hudRows().every((e) => e === false) &&
+            byName.wocHud.visible === false && byName.wocGuide.enabled === false && hudRows().every((e) => e === false) &&
             byName.wocHudCentre.enabled === false && showOn.enabled === true;
         const saves = () => patch.received.filter((m) => /^(cluster|hud)$/.test(m.cmd)).length;
         let saved = saves();
@@ -807,13 +831,8 @@ async function main() {
         await until('unknown', () => wifi.visible === false && hint.visible === false);
         console.log('ok   CarPlay Wi-Fi: 5 GHz alone, 2.4 GHz with the line under it; neither while the band is unknown');
 
-        /* Through every state above, no row came or went but the driver
-         * profile's line, the turn card's line, CarPlay Wi-Fi, its line and
-         * the restart's, and each
-         * button was greyed and enabled in place. */
-        assert.deepStrictEqual([...shownOrHidden].sort(), ['wocProfileStatus', 'wocRestart', 'wocRestartStatus', 'wocTurnCardHint', 'wocWifi', 'wocWifiHint'],
-            'only the driver profile\'s line, the turn card\'s line, CarPlay Wi-Fi, its line and the restart\'s rows are shown and hidden');
-        Object.values(components).filter((d) => !/^(wocRestart|wocWifi|wocProfileStatus|wocTurnCardHint)/.test(d.name) && d.type !== 'title')
+        assert.deepStrictEqual([...shownOrHidden].sort(), hidden, 'only conditional rows change visibility');
+        Object.values(components).filter((d) => !hidden.includes(d.name) && d.type !== 'title')
             .forEach((d) => assert.strictEqual(byName[d.name].visible, true, `${d.name} stays on the page`));
         ['wocEnable', 'wocDisable', 'wocAaEnable', 'wocAaDisable', 'wocAaZoomOut', 'wocAaZoomIn', 'wocAaCard', 'wocGuide', 'wocShowOn', 'wocProfile', 'wocHudSize',
             'wocHudLeft', 'wocHudCentre', 'wocHudKeep']
