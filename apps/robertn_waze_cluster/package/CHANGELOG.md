@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.7
+
 Cluster layout presets work live both in a style’s map window and on the standalone map, with a separate setting for each.
 
 ## 1.7.6
