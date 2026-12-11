@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.12
+
 - Show a waiting layer as soon as another target finishes fetching the same shader. New shaders still follow the configured pacing.
 - Stage and commit only changed shader uniforms on effects and mesh parts. A failed flush keeps the pending values for retry.
 - Reuse canvas layer order across frames. Changes to class, depth or membership still update the drawing order.
