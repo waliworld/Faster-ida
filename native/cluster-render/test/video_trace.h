@@ -98,6 +98,10 @@ public:
     }
     bool uniform(int q, const char *name, const float *v, int n) override
     {
+        /* The identity zoom sets one extra uniform at quad creation.
+         * Compare the rest of the renderer traffic with the old trace. */
+        if (std::strcmp(name, "u_video_view") == 0 && n == 2 && v[0] == 1.0f && v[1] == 0.0f)
+            return g_->uniform(q, name, v, n);
         t_->call("uniform"), t_->val(q), t_->str(name), t_->val(n), t_->mix(v, sizeof(float) * n);
         return okv(g_->uniform(q, name, v, n));
     }

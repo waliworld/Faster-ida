@@ -403,12 +403,13 @@ Stage CompositeVideo::stage(int64_t now_ms)
 {
     placing_.clear();
     const Stage st = VideoLayer::stage(now_ms);
+    const bool zoomed = st != Stage::Failed && !has_held_tiles() && sync_zoom();
     /* A write carries the canvas; with none due, the display's buffer
      * holds it already. */
     placed_now_ = g_ && !hold_ && (st == Stage::Wrote || (st == Stage::Idle && !waiting())) && place_composed();
     if (st != Stage::Wrote)
         placing_.clear();
-    return st;
+    return st == Stage::Idle && zoomed ? Stage::Wrote : st;
 }
 
 void CompositeVideo::committed(bool ok, int64_t now_ms)
@@ -653,7 +654,9 @@ bool CompositeVideo::held_changes() const
 
 void CompositeVideo::end_hidden()
 {
-    if (!covered_) {
+    if (!covered_ || std::any_of(src_.begin(), src_.end(), [](const Source &s) {
+            return s.zoom != 100 || s.layer->video().zoom != 100;
+        })) {
         hide(nullptr);
         return;
     }
@@ -689,18 +692,27 @@ bool CompositeVideo::make_quad(Graph *g, Source &s, bool blocks, int bank)
     return true;
 }
 
-void CompositeVideo::update_zoom(uint32_t id)
+bool CompositeVideo::sync_zoom()
 {
-    Source *s = find(id);
-    if (s && g_)
-        view_uniforms(*s);
+    if (!g_ || !drawn_)
+        return false;
+    bool changed = false;
+    for (Source &s : src_) {
+        const unsigned zoom = s.layer->video().zoom;
+        if (s.zoom == zoom)
+            continue;
+        s.zoom = zoom;
+        view_uniforms(s);
+        changed = true;
+    }
+    return changed;
 }
 
 void CompositeVideo::view_uniforms(Source &s)
 {
     const PixelRect c = in_canvas(s.placed.w ? s.placed : clip_);
     const float view[4] = {(float)c.x, (float)c.y, (float)c.w, (float)c.h};
-    const auto sample = video_sample(s.layer->video().zoom);
+    const auto sample = video_sample(s.zoom);
     for (int q : {s.atlas_quad, s.block_quad}) {
         if (!q)
             continue;

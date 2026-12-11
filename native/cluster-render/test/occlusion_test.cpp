@@ -1984,6 +1984,38 @@ static void forced_skipped()
 
 /* ---- as before with nothing opaque over a video ----------------------------- */
 
+/* Zoom must sample the newest frame even where an overlay hid uploads at 100%. */
+static void zoom_uncover()
+{
+    Rig r(5500 * 1024);
+    std::string err;
+    VideoLayer *video = r.video(2, r.panel, R(416, 120, W, H), W, H, 0, 1.0f, exact());
+    ImageLayer *cover = r.image(3, r.panel, R(800, 200, 320, 240), 320, 240, 30);
+    const std::vector<uint8_t> rgba(320 * 240 * 4, 255);
+    cover->update({}, rgba.data(), rgba.size(), &err);
+    const auto first = counting(W, H, 7), second = counting(W, H, 8);
+    video->offer(first.data(), r.now);
+    r.show("panel");
+    r.run(1000);
+    video->offer(second.data(), r.now);
+    r.run(350);
+    ok("zoom test starts from deferred pixels under an opaque layer", video->has_held_tiles());
+    ok("zoom is accepted on the current map layer", r.comp->zoom_video(2, video->id(), 140));
+    r.run(350);
+    const auto *graph = r.g("panel");
+    bool zoomed = false, current = false;
+    for (const auto &kv : graph->shown.quads) {
+        const auto &q = kv.second;
+        const auto uv = q.uniforms.find("u_video_view");
+        if (uv == q.uniforms.end() || uv->second != std::vector<float>{100.0f / 140.0f, (1 - 100.0f / 140.0f) * 0.5f})
+            continue;
+        zoomed = true;
+        const auto &atlas = graph->shown.buffers.at(q.textures.at("u_image"));
+        current = atlas.px == second;
+    }
+    ok("the first zoomed view can sample the newly uncovered pixels", zoomed && current && !video->has_held_tiles());
+}
+
 /* Expected video_trace.h tuples: hash, calls, write bytes, flushes, failed
  * flushes, failed writes. */
 static const uint64_t kBaseTranslucent[6] = {0xa767afcb4702984full, 2881, 40754688, 379, 4, 30};
@@ -2170,6 +2202,7 @@ int main(int argc, char **argv)
         [] { fair_uncovers(Slide::JumpBusy); },
         [] { source_held(); },
         [] { forced_skipped(); },
+        [] { zoom_uncover(); },
         [] { full_slot_disconnect(false); },
         [] { full_slot_disconnect(true); },
         [] { transparent_pixels(); },

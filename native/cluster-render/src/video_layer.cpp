@@ -263,7 +263,8 @@ void VideoLayer::hide(const uint8_t *tiles)
 void VideoLayer::occluded(const Coverage &cov, const Shown &s)
 {
     shown_drawn_ = g_ && s.drawn;
-    if (!shown_drawn_ || cov.empty() || s.turned || no_hide_ || p_.always_packed) {
+    if (!shown_drawn_ || cov.empty() || s.turned || no_hide_ || p_.always_packed ||
+        p_.zoom != 100 || drawn_zoom_ != 100) {
         hiding_ = false;
         return;
     }
@@ -336,6 +337,7 @@ bool VideoLayer::ready(int64_t now_ms) const
 bool VideoLayer::attach(Graph *g, int64_t now_ms, std::string *err)
 {
     g_ = g;
+    drawn_zoom_ = p_.zoom;
     /* The scene starts from the newest frame: one not yet written, the
      * newest partly written (quiet or held tiles), or what the last scene's
      * buffer held. The first stage() writes it whole, checked like any other
@@ -416,7 +418,7 @@ bool VideoLayer::ensure_block_resources()
 bool VideoLayer::make_atlas_quads(Graph *g)
 {
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
-    const auto view = video_sample(p_.zoom);
+    const auto view = video_sample(drawn_zoom_);
     atlas_quad_ = g->quad(atlas_effect_, drawn_params().rect);
     return atlas_quad_ && g->turn(atlas_quad_, drawn_params().turn()) && g->texture(atlas_quad_, "u_image", atlas_buf_) &&
            g->uniform(atlas_quad_, "u_video_view", view.data(), 2) &&
@@ -427,7 +429,7 @@ bool VideoLayer::make_atlas_quads(Graph *g)
 bool VideoLayer::make_block_quads(Graph *g)
 {
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
-    const auto view = video_sample(p_.zoom);
+    const auto view = video_sample(drawn_zoom_);
     block_quad_ = g->quad(block_effect_, drawn_params().rect);
     return block_quad_ && g->turn(block_quad_, drawn_params().turn()) && g->texture(block_quad_, "u_image", block_buf_[0]) &&
            g->uniform(block_quad_, "u_video_view", view.data(), 2) &&
@@ -447,17 +449,25 @@ bool VideoLayer::set_zoom(unsigned zoom)
     if (p_.zoom == zoom)
         return false;
     p_.zoom = zoom;
-    if (g_) {
-        const auto view = video_sample(zoom);
-        if (atlas_quad_)
-            g_->uniform(atlas_quad_, "u_video_view", view.data(), 2);
-        if (block_quad_)
-            g_->uniform(block_quad_, "u_video_view", view.data(), 2);
-        for (auto &kind : edge_quad_)
-            for (int side = 0; side < 2; ++side)
-                if (kind[side])
-                    edge_view(kind[side], side);
-    }
+    return true;
+}
+
+bool VideoLayer::apply_zoom()
+{
+    /* A new crop may sample tiles previously skipped under an opaque layer.
+     * Upload them on the regular budget before showing the new crop. */
+    if (p_.zoom == drawn_zoom_ || (has_held_tiles() && !blocks_shown_))
+        return false;
+    drawn_zoom_ = p_.zoom;
+    const auto view = video_sample(drawn_zoom_);
+    if (atlas_quad_)
+        g_->uniform(atlas_quad_, "u_video_view", view.data(), 2);
+    if (block_quad_)
+        g_->uniform(block_quad_, "u_video_view", view.data(), 2);
+    for (auto &kind : edge_quad_)
+        for (int side = 0; side < 2; ++side)
+            if (kind[side])
+                edge_view(kind[side], side);
     return true;
 }
 
@@ -506,7 +516,7 @@ void VideoLayer::make_edge_quads()
 
 bool VideoLayer::edge_view(int quad, int side)
 {
-    const auto view = video_sample(p_.zoom);
+    const auto view = video_sample(drawn_zoom_);
     const uint32_t in = std::min(kEdgeInset, p_.h - 1);
     const float past = (float)(side ? edge_.bottom : edge_.top), fade = (float)edge_.fade;
     const float row = ((float)(side ? p_.h - 1 - in : in) + 0.5f) * view[0] + p_.h * view[1];
@@ -651,17 +661,18 @@ Stage VideoLayer::stage(int64_t now_ms)
     /* Quiet tiles due to settle are written from front_, still the newest
      * frame, when no newer one waits; the packed quad gives way to the exact
      * atlas when no newer frame needed it for kRefineMs. */
+    const bool zoomed = apply_zoom();
     const int64_t settle_ms = planner_.settle_due_ms();
     const bool settle = !front_pending_ && settle_ms >= 0 && now_ms >= settle_ms;
     const bool refine = !p_.always_packed && blocks_shown_ && !front_pending_ && now_ms >= refine_due_ms_;
     /* Held tiles no longer hidden go now, whatever the frame clock. */
     const bool uncover = uncovering();
     if (!(front_pending_ || settle || refine || uncover) || (!clock_.due(now_ms) && !parked_ && !uncover))
-        return Stage::Idle;
+        return zoomed ? Stage::Wrote : Stage::Idle;
     const bool paced = pacer_.ready(now_ms);
     if (!paced && !(force_ && uncover)) {
         held_budget_++;
-        return Stage::Idle;
+        return zoomed ? Stage::Wrote : Stage::Idle;
     }
     /* A forced write (compositor.h) hides nothing. With packed blocks it is
      * the newest frame packed, the atlas hidden until a write the budget
@@ -679,7 +690,8 @@ Stage VideoLayer::stage(int64_t now_ms)
         if (p_.pan_blocks && !first_ && !p_.always_packed)
             return stage_blocks(now_ms, front_pending_);
     }
-    return stage_exact(now_ms, front_pending_);
+    const Stage st = stage_exact(now_ms, front_pending_);
+    return st == Stage::Idle && zoomed ? Stage::Wrote : st;
 }
 
 /* always_packed: the blocks of the picture the plan's atlas rects touch (one
@@ -1074,7 +1086,7 @@ int64_t VideoLayer::wake_in_ms(int64_t now_ms) const
 {
     if (!g_ || !drawn_)
         return -1;
-    int64_t best = -1;
+    int64_t best = p_.zoom != drawn_zoom_ && (!has_held_tiles() || blocks_shown_) ? 1 : -1;
     auto at = [&](int64_t w) {
         if (w > 0 && (best < 0 || w < best))
             best = w;

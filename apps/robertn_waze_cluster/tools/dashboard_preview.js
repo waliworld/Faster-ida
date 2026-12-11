@@ -18,6 +18,7 @@ async function main() {
     await patch.listen();
     render.hosted = true;
     render.hostedLayout = 0;
+    render.mapZoom = 100;
     render.layoutMax = 95;
     render.announce('showing', '');
     patch.res = SIZE;

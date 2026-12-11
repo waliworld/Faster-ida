@@ -534,12 +534,8 @@ bool Compositor::zoom_video(uint64_t owner, uint32_t id, unsigned zoom)
     Layer *l = layer(owner, id);
     if (!l || l->layer_kind() != LayerKind::Video || zoom < 100 || zoom > 160)
         return false;
-    if (static_cast<VideoLayer *>(l)->set_zoom(zoom)) {
-        Target &t = targets_[l->target()];
-        if (t.composite)
-            t.composite->update_zoom(id);
-        t.dirty = true;
-    }
+    if (static_cast<VideoLayer *>(l)->set_zoom(zoom))
+        targets_[l->target()].dirty = true;
     return true;
 }
 

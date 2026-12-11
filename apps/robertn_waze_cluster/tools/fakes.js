@@ -144,6 +144,7 @@ class FakeRender extends LineServer {
         this.cluster = 1;
         this.clusterLayout = 0;
         this.hostedLayout = null;
+        this.mapZoom = null;
         this.clusterLayoutLimited = false;
         this.hosted = false;
         this.hudState = null;
@@ -182,6 +183,7 @@ class FakeRender extends LineServer {
         if (this.turnCardBlocked) s.turn_card_blocked = this.turnCardBlocked;
         if (this.clusterLayout !== null) s.cluster_layout = this.clusterLayout;
         if (this.hostedLayout !== null) s.hosted_layout = this.hostedLayout;
+        if (this.mapZoom !== null) s.map_zoom = this.mapZoom;
         if (this.layoutMax !== undefined) s.layout_max = this.layoutMax;
         if (this.clusterLayoutLimited) s.cluster_layout_limited = 1;
         if (this.hosted) s.hosted = 1;
@@ -227,6 +229,10 @@ class FakeRender extends LineServer {
         }
         if (msg.cmd === 'hosted-layout' && this.hostedLayout !== null) {
             this.hostedLayout = Number(msg.layout);
+            this._broadcast(this._status());
+        }
+        if (msg.cmd === 'map-zoom' && this.mapZoom !== null) {
+            this.mapZoom = Number(msg.zoom);
             this._broadcast(this._status());
         }
         if (msg.cmd === 'hud' || msg.cmd === 'cluster') {
@@ -398,7 +404,7 @@ class FakePatch extends LineServer {
             else if (!this.profileMute) this._profile(msg, socket);
             return;
         }
-        const MAP = { cluster: ['cluster'], 'cluster-layout': ['cluster_layout'], 'hosted-layout': ['hosted_layout'], hud: ['hud'],
+        const MAP = { cluster: ['cluster'], 'cluster-layout': ['cluster_layout'], 'hosted-layout': ['hosted_layout'], 'map-zoom': ['map_zoom'], hud: ['hud'],
             'hud-size': ['hud_width_pct'], 'hud-pos': ['hud_offset_x', 'hud_offset_y'],
             'hud-keep-shown': ['hud_keep_shown'] };
         if (MAP[msg.cmd]) {

@@ -115,7 +115,6 @@ public:
     /* A client video layer drawn through the composite from now (already a
      * source, video_layer.h), or no more. */
     void add(uint32_t id, VideoLayer *src);
-    void update_zoom(uint32_t id);
     void remove(uint32_t id);
     bool has(uint32_t id) const;
     size_t sources() const { return src_.size(); }
@@ -175,6 +174,7 @@ private:
         Rect rect;                 /* drawn on the target: its rect within clip_; w 0: nowhere */
         int32_t fx = 0, fy = 0;    /* its frame's top-left in the canvas */
         float opacity = 1.0f;
+        unsigned zoom = 100;       /* what its quads sample */
         float quad_opacity = 1.0f;   /* what its quads have */
         bool drawn = false;
         int32_t order = 0;
@@ -205,6 +205,7 @@ private:
      * display's buffer holds already) go to the quads; whether any did. */
     bool place_composed();
     void view_uniforms(Source &s);
+    bool sync_zoom();
     /* The canvas tiles s may show after the next flush that cov (null:
      * nothing) does not cover become visible. */
     void see(const Source &s, const Coverage *cov);

@@ -196,7 +196,8 @@ public:
      * positive allowance: the forced write's debt repaid) has gone. */
     void force(bool on) { force_ = on; }
     /* It hides tiles, or holds tiles a write left unwritten under cover. */
-    bool holds_tiles() const { return hiding_ || held_n_ > 0; }
+    bool holds_tiles() const { return hiding_ || has_held_tiles(); }
+    bool has_held_tiles() const { return held_n_ > 0; }
     /* The tiles hidden this tick; null: none. */
     const uint8_t *hidden_mask() const { return hiding_ ? hidden_.data() : nullptr; }
 
@@ -306,6 +307,8 @@ private:
     Rect edge_at_;                               /* the rect they were made for */
     void make_edge_quads();
     bool edge_view(int quad, int side);
+    bool apply_zoom();
+    unsigned drawn_zoom_ = 100;
     void drop_edge_quads();
     /* parked_: a failed exact write left the atlas unlike any frame; the
      * target holds its flushes until the next whole write. first_: the
