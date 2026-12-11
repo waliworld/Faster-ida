@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "233af3aa108277a47cb1e5319dfe435fb850b7eb",
+  "commit": "6d9e42994fc638487c6e52846c33be89c6cad2b7",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.8",
+      "version": "1.9.9",
       "artifact": {
-        "name": "cluster-render@1.9.8.tgz",
-        "size": 1157353,
-        "sha256": "c001853f97ae50743d7c573cfb9b3a13306e10ef783cc4414effdbd0515dcf86",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/8dc0a44c6c286997c8b124ef00638dac033c9d6d/store-assets/cluster-render@1.9.8.tgz"
+        "name": "cluster-render@1.9.9.tgz",
+        "size": 1159733,
+        "sha256": "07c00b0d9e55769bc7eafe2b270129107907cede66cf86679948dd696894813f",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/6d9e42994fc638487c6e52846c33be89c6cad2b7/store-assets/cluster-render@1.9.9.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,24 +151,24 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.8"
+      "highest": "1.9.9"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
       "description": "Shows your phone map on the cluster or HUD. Set the map size and position live, including inside a cluster style. First-time projection setup may require a restart.",
-      "version": "1.7.8",
+      "version": "1.7.9",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.8.tgz",
-        "size": 121087,
-        "sha256": "de1c2336c799dee18b0d13a802301786575bf7a9f22864295e54c8f1c31a8a3e",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/233af3aa108277a47cb1e5319dfe435fb850b7eb/store-assets/robertn_waze_cluster@1.7.8.tgz"
+        "name": "robertn_waze_cluster@1.7.9.tgz",
+        "size": 126147,
+        "sha256": "022aac9b930cb9f654a71d53c3a627a2fbc5c1699a6303bcb68092f091976911",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/6d9e42994fc638487c6e52846c33be89c6cad2b7/store-assets/robertn_waze_cluster@1.7.9.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.7",
-        "waze-on-cluster": "1.16.7"
+        "cluster-render": "1.9.9",
+        "waze-on-cluster": "1.16.8"
       },
       "mguHmi": [
         "ID7"
@@ -306,23 +306,23 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.8"
+      "highest": "1.7.9"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Maps on cluster",
       "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
-      "version": "1.16.7",
+      "version": "1.16.8",
       "artifact": {
-        "name": "waze-on-cluster@1.16.7.tgz",
-        "size": 4199108,
-        "sha256": "b965af72bb4088e784c665c93cd53ef31e5bc3191cccdfa8beeedb34c227ce2b",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/233af3aa108277a47cb1e5319dfe435fb850b7eb/store-assets/waze-on-cluster@1.16.7.tgz"
+        "name": "waze-on-cluster@1.16.8.tgz",
+        "size": 4200072,
+        "sha256": "48285b2c0b4aa7ac4c2f8e860c95ed674a2732a97d9fb0bd5a590127e8e23261",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/6d9e42994fc638487c6e52846c33be89c6cad2b7/store-assets/waze-on-cluster@1.16.8.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
-        "cluster-render": "0.9.2"
+        "cluster-render": "1.9.9"
       },
       "mguHmi": [
         "ID7"
@@ -458,7 +458,7 @@
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.7"
+      "highest": "1.16.8"
     }
   ]
 }
