@@ -329,6 +329,7 @@ class ClusterRender extends EventEmitter {
         if (ev.ev === 'hello') {
             this.backend = ev.backend;
             this.targets = ev.targets;
+            this.hostMask = ev.host_mask === 1;   /* supports a hosted video mask */
             this.hostEdge = ev.host_edge === 1;   /* takes a host's edge_* */
             this.preload = ev.preload === 1;      /* knows a layer's preload */
             this.othersFps = ev.others_fps === 1;   /* knows a layer's others_fps */
@@ -783,6 +784,10 @@ class ClusterRender extends EventEmitter {
             m.src_y = opts.src_y || 0;
             m.src_w = opts.src_w;
             m.src_h = opts.src_h;
+        }
+        if (m.into && (opts.mask_radius || opts.mask_feather)) {
+            m.mask_radius = opts.mask_radius || 0;
+            m.mask_feather = opts.mask_feather || 0;
         }
         if (opts.edge_top || opts.edge_bottom)
             ['edge_top', 'edge_bottom', 'edge_fade', 'edge_dim', 'edge_blur'].forEach((k) => { m[k] = opts[k] || 0; });

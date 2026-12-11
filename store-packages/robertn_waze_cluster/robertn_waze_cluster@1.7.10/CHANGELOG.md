@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.10
+
+Uses the renderer and map service with support for rounded, feathered style windows and a wider input profile.
+
 ## 1.7.9
 
 The app opens a GPU-drawn overview when a compatible mgu-render is available. Use Zoom in and Zoom out to adjust the cluster map from 100 to 160 percent. The Settings menu retains size, position, and zoom controls.
