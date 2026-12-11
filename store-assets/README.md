@@ -1,7 +1,7 @@
 # Faster-ida iDrive 7 test packages
 
 The main Store branch offers Cluster renderer 1.9.8, Waze on Cluster
-1.16.6 and the Maps on cluster app 1.7.7. Follow `waliworld/Faster-ida`
+1.16.7 and the Maps on cluster app 1.7.8. Follow `waliworld/Faster-ida`
 on branch `main` in MGU Store or use the HTTPS catalog for that branch.
 
 Open **Maps on cluster → Logs → Save logs** to export rendering and

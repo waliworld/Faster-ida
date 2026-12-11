@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "id": "robertn_waze_cluster",
-  "version": "1.7.7",
-  "tree": "robertn_waze_cluster@1.7.7",
+  "version": "1.7.8",
+  "tree": "robertn_waze_cluster@1.7.8",
   "modules": [
     "src/robertn_waze_cluster.js",
     "src/i18n.js",
