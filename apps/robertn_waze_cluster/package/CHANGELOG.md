@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.8
+
 Map size and position are independent. Choose 50–100% in 5% steps and move the map in nine directions inside its available area. The first screen keeps a stable map status while frame counters change.
 
 ## 1.7.7
