@@ -4,7 +4,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { HUD_SIZE_STEPS, SHOWN_ON } = require('../src/waze_cluster_control.js');
+const { HUD_SIZE_STEPS, SHOWN_ON } = require('./waze_cluster_control.js');
 
 const files = {
     '/': ['index.html', 'text/html; charset=utf-8'],
@@ -66,10 +66,12 @@ function apply(control, api, request) {
 /* The caller supplies a WazeClusterControl with its own lifecycle and driver
  * profile guard. Bind the live adapter on the head unit's loopback only. */
 function createDashboard(control, preview = false) {
+    const installed = path.join(__dirname, '..', 'dashboard');
+    const directory = fs.existsSync(installed) ? installed : path.join(__dirname, '..', 'package', 'dashboard');
     const assets = {};
     Object.keys(files).forEach((url) => {
         const [file, type] = files[url];
-        assets[url] = { body: fs.readFileSync(path.join(__dirname, file)), type };
+        assets[url] = { body: fs.readFileSync(path.join(directory, file)), type };
     });
     return http.createServer((req, res) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');

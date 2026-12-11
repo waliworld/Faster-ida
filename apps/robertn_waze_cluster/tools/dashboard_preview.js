@@ -6,7 +6,7 @@ const path = require('path');
 const os = require('os');
 const { FakeRender, FakePatch } = require('./fakes.js');
 const { WazeClusterControl, SIZE } = require('../src/waze_cluster_control.js');
-const { createDashboard } = require('../dashboard/server.js');
+const { createDashboard } = require('../src/dashboard_server.js');
 
 async function main() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'map-display-'));

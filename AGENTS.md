@@ -3,6 +3,15 @@
 Tools and apps for the iDrive 7 head unit (MGU) of a BMW, installed from the
 mgu Store. Versions and CHANGELOG rules: `CONTRIBUTING.md`.
 
+## Faster-ida Store releases
+
+Publish completed Faster-ida fixes through MGU Store on the `main` branch.
+Commit the fix and the version-stamped Store packages to `main`. Update the
+branch manifest and HTTPS catalog with the matching component versions and
+dependencies. Verify the branch packages and download the linked archives
+from GitHub to check their published SHA-256 values. Report the released
+versions and any outstanding in-car checks.
+
 ## Pull requests by AI agents
 
 A pull request opened, or mostly written, by an AI agent says in its
