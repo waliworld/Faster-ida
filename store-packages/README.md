@@ -1,18 +1,21 @@
 # Faster-ida packages for MGU Store
 
 Follow the **main** branch of **waliworld/Faster-ida** in MGU Store on
-iDrive 7. Update **Maps on cluster** to 1.7.6 to install Waze on Cluster
-1.16.5 as its background tool. Cluster renderer 1.9.8 is available
+iDrive 7. Update **Maps on cluster** to 1.7.7 to install Waze on Cluster
+1.16.6 as its background tool. Cluster renderer 1.9.8 is available
 from the same source.
 
 In Maps on cluster, use **Map display → Cluster map layout** to choose a
-standard or compact view. A theme that hosts the map sets placement
-in its own window. The HUD controls appear when the HUD map is enabled.
+standard or compact view. Hosted and standalone maps keep separate
+presets. The hosted presets stay within the style's window. The HUD
+controls appear when the HUD map is enabled.
 
 Layout changes apply live. Initial projection activation can still
-require the head unit's next start.
+require the head unit's next start. The app package includes the browser
+dashboard files and settings adapter. Opening the dashboard from the
+iDrive tile requires the custom-view launcher.
 
 Run `node store-packages/check.js` to verify the branch installer inputs.
 
-[Maps release source](https://github.com/waliworld/Faster-ida/tree/02fc4959ce4b0c2c6bbd110c4533233f1c5788d1)
+[Maps release source](https://github.com/waliworld/Faster-ida/tree/8db515fd1f92351b3540fba239e3c4c3c3f5e25d)
 · [Archive checksums](https://github.com/waliworld/Faster-ida/blob/main/catalog.json)

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maps on cluster</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Maps on cluster</h1>
+    <div class="health" role="status"><span class="lamp"></span><span id="connection">Connecting</span></div>
+  </header>
+  <main>
+    <section class="card view">
+      <div class="section-title"><h2>Map display</h2><span id="placement" class="secondary"></span></div>
+      <div class="choices destination" aria-label="Show map on">
+        <button data-action="display" data-value="cluster">Cluster</button>
+        <button data-action="display" data-value="hud">HUD</button>
+        <button data-action="display" data-value="both">Both</button>
+        <button data-action="display" data-value="off">Off</button>
+      </div>
+      <div class="instrument" aria-hidden="true">
+        <div class="dial dial-left"><span></span></div>
+        <div class="dial dial-right"><span></span></div>
+        <div class="window"><div id="map-preview" class="map-preview"><i></i><b>▲</b></div></div>
+      </div>
+      <div class="preview-label"><span>Layout preview</span><strong id="layout-name">Standard</strong></div>
+    </section>
+    <section class="card settings">
+      <h2>Cluster layout</h2>
+      <div class="layout-buttons" aria-label="Cluster layout">
+        <button data-action="layout" data-value="0"><span class="sample full" aria-hidden="true"></span>Standard</button>
+        <button data-action="layout" data-value="1"><span class="sample centre" aria-hidden="true"></span>Centred</button>
+        <button data-action="layout" data-value="2"><span class="sample left" aria-hidden="true"></span>Left</button>
+        <button data-action="layout" data-value="3"><span class="sample right" aria-hidden="true"></span>Right</button>
+        <button data-action="layout" data-value="4"><span class="sample high" aria-hidden="true"></span>Higher</button>
+        <button data-action="layout" data-value="5"><span class="sample low" aria-hidden="true"></span>Lower</button>
+      </div>
+      <p id="layout-status" class="secondary" role="status">Connecting to map service</p>
+      <div id="hud-settings" hidden>
+        <div class="section-title"><h2>HUD</h2><span class="secondary" id="hud-position"></span></div>
+        <div class="size-row"><label for="hud-size">Size</label><input type="range" id="hud-size" min="0" max="11" step="1"><output for="hud-size" id="hud-size-label"></output></div>
+        <div class="choices" aria-label="HUD position">
+          <button data-action="hud-move" data-value="left" aria-label="Move HUD map left">←</button>
+          <button data-action="hud-move" data-value="right" aria-label="Move HUD map right">→</button>
+          <button data-action="hud-move" data-value="up" aria-label="Move HUD map up">↑</button>
+          <button data-action="hud-move" data-value="down" aria-label="Move HUD map down">↓</button>
+          <button data-action="hud-centre">Centre</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

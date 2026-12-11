@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.7
+
+Cluster layout presets work live both in a style’s map window and on the standalone map, with a separate setting for each.
+
 ## 1.7.6
 
 Map display opens with the display choice, cluster layout and HUD controls. The layout row explains when a cluster style controls placement.
