@@ -20,7 +20,7 @@
       "kind": "app",
       "path": "store-packages/robertn_waze_cluster",
       "title": "Maps on cluster",
-      "description": "Shows your phone map on the cluster or HUD. Live controls for map layout, zoom, turns and ETA in supported style windows. First-time projection setup may require a restart.",
+      "description": "Open the native iDrive controls for map size, position, zoom, turns and ETA. Choose Layout preview to see the map window. First-time projection setup may require a restart.",
       "requires": {
         "cluster-render": "1.9.11",
         "waze-on-cluster": "1.16.10"
