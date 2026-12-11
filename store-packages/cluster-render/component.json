@@ -1,26 +1,26 @@
 {
   "id": "cluster-render",
   "kind": "tool",
-  "version": "1.9.13",
+  "version": "1.9.14",
   "title": "Cluster renderer",
   "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
   "files": [
     {
       "path": "cluster-render",
       "mode": "0755",
-      "sha256": "62cb6a408258de37aff18da4a88ce7271c2ec2d40b93f809ec13242714832899",
+      "sha256": "2181ca0faaa1b525690c32280f404829fe998a85920ff0215c2b02ba59d3897c",
       "from": "files/cluster-render"
     },
     {
       "path": "cluster-render-idrive7",
       "mode": "0755",
-      "sha256": "cf901d470f21b85649e6c714283db8ceb1f6e25f90adfa6a9c1fe78e49306490",
+      "sha256": "daa6c6e74a20775fc0385a2661badbec6b54978686a98ec69074fce2cb2e3402",
       "from": "files/cluster-render-idrive7"
     },
     {
       "path": "cluster-render-idrive8",
       "mode": "0755",
-      "sha256": "1931ce9918b444982cbe97f4ed4b29eb6fe5f0063b5987d70d6a1d0f730f4704",
+      "sha256": "fcfa48e6c5fb4ed1d37ca23329640a9cbe8a1c26b98f710b2d6b52097b5faf7f",
       "from": "files/cluster-render-idrive8"
     },
     {
