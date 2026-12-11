@@ -1755,6 +1755,7 @@ bool Compositor::host_layers(uint64_t owner, int into, int hosted, const Host &h
         l.seq = ++layer_host_seq_;
     if (l.into != into) {
         l.live = false;
+        l.last_live_hidden = false;
         l.anchor = 0;
         l.replacement_until = 0;
     }
@@ -1810,7 +1811,7 @@ void Compositor::host_eligibility(LayerHost &lh) const
     const std::string &into = slots_->targets()[lh.into].name;
     const Target &t = targets_[lh.into];
     const TargetState st = slots_->status(lh.into).state;
-    lh.eligible = lh.over = lh.missing_anchor = false;
+    lh.eligible = lh.over = lh.waiting_for_anchor = false;
     lh.wait.clear();
     if (!lh.host.shown && !lh.host.hide) {
         lh.wait = "it shows the target nowhere (shown 0)";
@@ -1836,11 +1837,13 @@ void Compositor::host_eligibility(LayerHost &lh) const
             if (e.owner == lh.owner && listed(a.drawn, a.order[p]) && seen(*e.layer)) {
                 lh.eligible = true;
                 lh.top_pos = p;
+                lh.anchor = a.order[p];   /* evidence that the hidden host is still on screen */
             }
         }
-        lh.anchor = 0;
-        if (!lh.eligible)
+        if (!lh.eligible) {
             lh.wait = "no layer of the client is drawn on " + into;
+            lh.waiting_for_anchor = lh.anchor && !layers_.count(lh.anchor);
+        }
         return;
     }
     /* The client's layers drawn and seen over the rect, from its topmost
@@ -1867,7 +1870,11 @@ void Compositor::host_eligibility(LayerHost &lh) const
     }
     if (!lh.eligible) {
         lh.wait = "no layer of the client is drawn over its rect on " + into;
-        lh.missing_anchor = lh.anchor && !layers_.count(lh.anchor);
+        auto previous = layers_.find(lh.anchor);
+        /* From no map to Waze the gauges can still be drawn outside the
+         * window. Let the style reveal the center first, on the same panel. */
+        lh.waiting_for_anchor = lh.anchor &&
+            (previous == layers_.end() || (lh.last_live_hidden && listed(a.drawn, lh.anchor) && seen(*previous->second.layer)));
     }
 }
 
@@ -1933,7 +1940,7 @@ void Compositor::host_decided(int target, LayerHost &lh, const LayerHost *winner
      * map slot would acquire it and upload a whole map, only to move back.
      * Tell it to hide in the interim. No slot or drawable is held by this. */
     const int64_t previous_until = lh.replacement_until;
-    if (winner || by_scene || !lh.missing_anchor || name != "map" || slots_->targets()[lh.into].name != "panel")
+    if (winner || by_scene || !lh.waiting_for_anchor || name != "map" || slots_->targets()[lh.into].name != "panel")
         lh.replacement_until = 0;
     else if (lh.live)
         lh.replacement_until = now_ms_ + kReplacementMs;
@@ -1944,6 +1951,8 @@ void Compositor::host_decided(int target, LayerHost &lh, const LayerHost *winner
         log_info("compositor: host of %s from client %llu's layers on %s: %s", name.c_str(),
                  (unsigned long long)lh.owner, slots_->targets()[lh.into].name.c_str(), live ? "live" : why.c_str());
     }
+    if (live || !lh.replacement_until)
+        lh.last_live_hidden = live && !lh.host.shown;
     lh.live = live;
     lh.why = why;
     lh.by = by;

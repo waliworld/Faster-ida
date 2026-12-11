@@ -964,7 +964,13 @@ target's name, so the service knows it.
 - **Replacing the center view.** When the owner of a live map window on
   the panel drops its anchor layer and keeps its host request, the producer
   receives a hidden placement for up to 1.5 seconds while the panel is on
-  screen. The replacement anchor or another eligible host takes effect
+  screen. A hidden map uses the last drawn foreground layer of its owner
+  for the same check. Dropping that layer during a switch between no map
+  and Waze keeps the map hidden until the replacement is drawn. The same
+  wait applies when the owner switches from hidden to shown and its foreground
+  layer is still drawn outside the incoming window. Simply
+  making existing layers invisible still follows normal host arbitration.
+  The replacement anchor or another eligible host takes effect
   immediately. An explicit unhost, a client disconnect, or losing the panel
   ends the wait. Once the deadline expires the producer returns to its own
   slot. Hiding an existing anchor still follows the usual eligibility rules.
@@ -972,7 +978,10 @@ target's name, so the service knows it.
   layers and their updates active across center selections. Stage the incoming
   center layers hidden, then switch their visibility and update the map host.
   Reuse the panel connection, the gauges' layer references and the style's
-  running clock throughout the switch.
+  running clock throughout the switch. If a center command is refused,
+  use its `op`, `ref` and `reason` to recover that operation. The other
+  live gauges keep their references. A failed center selection can keep the
+  previous center displayed and try the next BC selection independently.
 - **Hidden (`hide`).** A host with `hide` 1 and `shown` 0 is eligible
   while `into` is on screen, its layers do not wait for a scene file, and
   the client has a layer drawn and seen anywhere on `into` (as an app in

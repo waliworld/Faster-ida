@@ -2947,6 +2947,103 @@ static void center_replacement()
     ok("center switch: losing the physical panel ends a pending replacement", !producer.hosts.count("map"));
 }
 
+/* BC selections: a hidden map remains assigned to the panel while the
+ * style swaps its last drawn layer. BMW's map is an explicit unhost. */
+static void hidden_center_replacement()
+{
+    Rig r;
+    cr::Client style("center-style", r.path), producer("map-feed", r.path);
+    r.clients = {&style, &producer};
+    unsigned standalone = 0;
+    producer.on_host = [&](const cr::Host &h) {
+        if (h.target == "map" && h.into.empty()) ++standalone;
+    };
+    r.pump(50);
+    cr::LayerOptions center;
+    center.target = "panel";
+    center.w = 560; center.h = 400;
+    const cr::EffectOptions fx{"#version 100\nprecision mediump float;void main(){gl_FragColor=vec4(1.0);}", "", 0};
+    auto layer = style.effect(center, fx);
+    cr::Host map;
+    map.target = "map"; map.into = "panel"; map.w = center.w; map.h = center.h;
+    cr::Host none = map;
+    none.shown = false; none.hide = true;
+    none.w = 64; none.h = 32;
+    auto on_panel = [&](bool shown) {
+        auto it = producer.hosts.find("map");
+        return it != producer.hosts.end() && it->second.into == "panel" && it->second.shown == shown;
+    };
+    style.host(map);
+    r.pump(500);
+    ok("BC: BMW map to Waze uses the style window", on_panel(true));
+    style.host(none);
+    r.pump(10);
+    ok("BC: no map hides Waze", on_panel(false));
+    const int requests = r.port.requests;
+    style.drop(layer);
+    r.pump(450);
+    ok("BC: replacing the last panel layer with no map selected makes no standalone request",
+       on_panel(false) && standalone == 0 && r.port.requests == requests);
+    style.host(map);
+    r.pump(100);
+    ok("BC: Waze selected before its replacement layer is ready stays on the panel", on_panel(false));
+    layer = style.effect(center, fx);
+    r.pump(10);
+    ok("BC: Waze returns on the next service tick without a detour", on_panel(true) && standalone == 0);
+    style.host(none);
+    r.pump(10);
+    style.drop(layer);
+    r.pump(10);
+    style.unhost("map");
+    r.pump(10);
+    ok("BC: requesting BMW's own map ends the pending handoff immediately",
+       !producer.hosts.count("map") && standalone == 1);
+
+    Events states;
+    states.wire(style);
+    const auto gauge = style.effect(center, fx);
+    r.pump(20);
+    const auto panel = r.gpu.graph("panel");
+    const int shaders = r.gpu.next_effect;
+    bool all_switched = true;
+    for (unsigned i = 0; i < 64; i++) {
+        style.host(map);
+        r.pump(10);
+        all_switched &= on_panel(true);
+        style.host(none);
+        r.pump(10);
+        all_switched &= on_panel(false);
+        style.unhost("map");
+        r.pump(10);
+        all_switched &= !producer.hosts.count("map");
+    }
+    ok("BC: 64 BMW/Waze/no-map cycles with live gauges need no new panel request or shader",
+       all_switched && standalone == 65 && r.port.requests == requests && r.gpu.next_effect == shaders &&
+       panel && panel == r.gpu.graph("panel") && states.layer[gauge] == "shown");
+
+    /* The gauges can stay drawn outside the incoming map while the new
+     * center is still hidden. Selecting Waze must not visit BMW in between. */
+    map.x = 700;
+    center.x = map.x;
+    style.host(none);
+    r.pump(10);
+    style.host(map);
+    r.pump(350);
+    ok("BC: no map to Waze waits for the center while the outside gauge stays drawn",
+       on_panel(false) && states.layer[gauge] == "shown" && standalone == 65);
+    const auto center_layer = style.effect(center, fx);
+    r.pump(10);
+    ok("BC: a newly drawn center reveals Waze immediately", on_panel(true) && standalone == 65);
+    style.host(none);
+    r.pump(10);
+    style.drop(center_layer);
+    style.host(map);
+    r.pump(900);
+    style.host(map);
+    r.pump(650);
+    ok("BC: an unopened Waze window expires even if the selection repeats", !producer.hosts.count("map") && standalone == 66);
+}
+
 /* A host from layers (PROTOCOL.md "Hosting from layers"): a theme drawing
  * the panel with layers only hosts the map at a rect; the producer, told,
  * moves its video there marked as the hosted map (as waze-on-cluster does)
@@ -5601,6 +5698,7 @@ int main()
     layers_and_hosting();
     panel_program_replacement();
     center_replacement();
+    hidden_center_replacement();
     hosting_from_layers();
     hosting_from_layers_more();
     holding_into();

@@ -471,8 +471,9 @@ public:
         bool eligible = false, live = false;
         std::string wait;      /* not eligible: why */
         int64_t replacement_until = 0;   /* map hidden during a panel anchor replacement, zero otherwise */
-        bool missing_anchor = false;     /* on screen, but the previous anchor has been removed */
-        uint32_t anchor = 0;   /* eligible: owner's layer it is stacked by */
+        bool waiting_for_anchor = false; /* on screen while the style replaces or reveals the window */
+        bool last_live_hidden = false;   /* remember the last live selection through this bounded wait */
+        uint32_t anchor = 0;   /* last eligible owner's layer: stacking anchor, or foreground layer for a hidden map */
         size_t top_pos = 0;    /* in into's stack: owner's topmost layer over the rect */
         bool over = false;     /* the anchor is exclusive: just over it */
         std::string why;       /* not live: why (by: another client's host holds it) */

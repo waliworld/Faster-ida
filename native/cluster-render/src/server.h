@@ -22,6 +22,7 @@
 
 #include "cluster_render/protocol.h"
 #include "compositor.h"
+#include "log.h"
 #include "loss_guard.h"
 #include "recv_buffer.h"
 #include "slots.h"
@@ -112,6 +113,7 @@ private:
         uint64_t host_gen = 0;                          /* the Server's hosts_gen_ it was compared with */
         std::map<std::string, std::string> hosting_sent;   /* by target: its last hosting event (its host from layers) */
         std::map<uint32_t, std::string> frame_error;  /* by ref: the last frame error sent */
+        cld::LogEvery refusal_log;   /* keep repeated invalid requests out of the frame log */
         bool budget_sent_valid = false;
         uint64_t budget_cap_sent = 0;
         std::string budget_reason_sent;
@@ -152,6 +154,7 @@ private:
     void on_frame(Client &c, const char *body, size_t n, int64_t now_ms);
     void on_mesh(Client &c, const char *body, size_t n, int64_t now_ms);
     void send(Client &c, const std::string &json);
+    static void log_refusal(Client &c, const std::string &op, uint32_t ref, const std::string &why);
     void error(Client &c, const std::string &op, uint32_t ref, const std::string &why);
     /* With the edit line it is about. */
     void error(Client &c, const std::string &op, uint32_t ref, const std::string &why, const std::string &line);

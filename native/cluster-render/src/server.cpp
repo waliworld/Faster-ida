@@ -1065,8 +1065,27 @@ void Server::send(Client &c, const std::string &json)
     write_client(c);
 }
 
+/* A client may fall back on a single rejection. Save the first reason in
+ * its burst so the normal log export can identify it after the layer goes. */
+void Server::log_refusal(Client &c, const std::string &op, uint32_t ref, const std::string &why)
+{
+    uint64_t skipped = 0;
+    if (!c.refusal_log.due(cld::now_ms(), 1000, &skipped))
+        return;
+    auto field = [](const std::string &s, size_t limit) {
+        std::string out = s.substr(0, limit);
+        for (char &ch : out)
+            if ((unsigned char)ch < 32 || ch == 127) ch = ' ';
+        return out;
+    };
+    log_warn("client %llu (%s) refused %s ref %u: %s (%llu earlier messages suppressed)",
+             (unsigned long long)c.id, field(c.app, 64).c_str(), field(op, 24).c_str(), ref,
+             field(why, 160).c_str(), (unsigned long long)skipped);
+}
+
 void Server::error(Client &c, const std::string &op, uint32_t ref, const std::string &why)
 {
+    log_refusal(c, op, ref, why);
     send(c, cr::json_object({{"ev", cr::json_quote("error")},
                              {"op", cr::json_quote(op)},
                              {"ref", std::to_string(ref)},
@@ -1075,6 +1094,7 @@ void Server::error(Client &c, const std::string &op, uint32_t ref, const std::st
 
 void Server::error(Client &c, const std::string &op, uint32_t ref, const std::string &why, const std::string &line)
 {
+    log_refusal(c, op, ref, why);
     send(c, cr::json_object({{"ev", cr::json_quote("error")},
                              {"op", cr::json_quote(op)},
                              {"ref", std::to_string(ref)},
@@ -1938,6 +1958,7 @@ void Server::op_host(Client &c, uint32_t ref, const cr::Json &j)
      * this client's layers from any into, hosted of it: the client forgets
      * it too. */
     auto refuse = [&](const std::string &why) {
+        log_refusal(c, "host", ref, why);
         if (known && from_layers)
             comp_->unhost_layers(c.id, hosted);
         else if (known && scene)
@@ -2524,6 +2545,8 @@ void Server::report(int64_t now_ms)
             sent.valid = true;
             sent.state = s;
             sent.reason = reason;
+            if (s == LayerState::Error)
+                log_refusal(c, "layer-state", kv.first, reason);
             send(c, cr::json_object({{"ev", cr::json_quote("layer")},
                                      {"ref", std::to_string(kv.first)},
                                      {"state", cr::json_quote(layer_state_name(s))},
