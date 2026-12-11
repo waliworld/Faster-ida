@@ -6,6 +6,7 @@
     "es_MX"
   ],
   "words": {
+    "Position": "Posición",
     "Map display": "Visualización del mapa",
     "Set by cluster style": "Lo define el estilo del tablero",
     "Compact layout unavailable": "Diseño compacto no disponible",

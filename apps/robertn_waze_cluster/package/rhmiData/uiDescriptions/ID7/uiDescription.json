@@ -179,6 +179,128 @@
             }
           ]
         },
+        "97": {
+          "type": "slider",
+          "name": "wocClusterSize",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "TextDescription": {
+                "value": "Size: 100 %",
+                "type": "Text"
+              },
+              "TextDescriptionVisible": {
+                "value": true,
+                "type": "Bool"
+              },
+              "MiddleIndicatorVisible": {
+                "value": false,
+                "type": "Bool"
+              },
+              "MinValue": {
+                "value": 0,
+                "type": "SInt"
+              },
+              "MaxValue": {
+                "value": 10,
+                "type": "SInt"
+              },
+              "NumberOfSteps": {
+                "value": 10,
+                "type": "SInt"
+              }
+            }
+          ]
+        },
+        "98": {
+          "type": "dropDownMenu",
+          "name": "wocClusterPosition",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Position",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Centre",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Move left",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Move right",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Move up",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Move down",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Left, up",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Right, up",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Left, down",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Right, down",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "96": {
           "type": "label",
           "name": "wocClusterLayoutStatus",

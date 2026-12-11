@@ -116,7 +116,33 @@ const HUD_MIN_PCT = 30, HUD_MAX_PCT = 85, HUD_STEP_PCT = 5, HUD_STANDARD_PCT = 5
 const HUD_SIZE_STEPS = (HUD_MAX_PCT - HUD_MIN_PCT) / HUD_STEP_PCT;
 /* Where the map can show, the choices in their order on the page. */
 const SHOWN_ON = ['cluster', 'hud', 'both', 'off'];
-const validClusterLayout = (v) => Number.isInteger(v) && v >= 0 && v <= 5;
+const CLUSTER_MIN_SIZE = 50, CLUSTER_SIZE_STEPS = 10, CLUSTER_POSITION_COUNT = 9;
+const CLUSTER_LAYOUT_MAX = 5 + CLUSTER_POSITION_COUNT * CLUSTER_SIZE_STEPS;
+const validClusterLayout = (v) => Number.isInteger(v) && v >= 0 && v <= CLUSTER_LAYOUT_MAX;
+
+function layoutSupported(v, status) {
+    return validClusterLayout(v) && (!status || v <= (status.layout_max || 5));
+}
+
+/* Match cluster_layout.h and keep the installed 85% positions. */
+function clusterPlacement(v) {
+    if (!validClusterLayout(v) || v === 0) return { step: CLUSTER_SIZE_STEPS, position: 0 };
+    if (v <= 5) return { step: 7, position: v - 1 };
+    return { step: Math.floor((v - 6) / CLUSTER_POSITION_COUNT), position: (v - 6) % CLUSTER_POSITION_COUNT };
+}
+
+function layoutCode(step, position) {
+    if (step === CLUSTER_SIZE_STEPS) return 0;
+    if (step === 7 && position < 5) return 1 + position;
+    return 6 + step * CLUSTER_POSITION_COUNT + position;
+}
+
+/* Only status counters can change without affecting the control surface. */
+function renderCountersOnly(old, msg) {
+    if (!old) return false;
+    return Object.keys(msg).every((key) => key === 'page' || old[key] === msg[key]) &&
+        Object.keys(old).every((key) => key === 'page' || Object.prototype.hasOwnProperty.call(msg, key));
+}
 /* The HUD map moved from its centre, HUD_MOVE_PX a press, within +-HUD_MOVE_MAX; the render holds it inside the
  * HUD and reports the offset as far as it went. An asked size or place shows until the render's status has it,
  * HUD_ASKED_MS has passed, the render reconnects or patchd fails to save the size; then the render's own. */
@@ -355,7 +381,7 @@ function shownOnOf(rs) {
  * turned on first, so a switch from one display to the other never passes
  * through neither, then the HUD's size, place and whether it stays shown
  * over BMW's pop-ups (from a patchd that has it). */
-function renderCommands(s) {
+function renderCommands(s, status) {
     const on = (v) => (v ? '1' : '0');
     const shows = ['cluster', 'hud'].sort((a, b) => s[b] - s[a]);
     const hud = { cmd: 'hud', hud_width_pct: String(s.hud_width_pct), hud_x: String(s.hud_offset_x), hud_y: String(s.hud_offset_y) };
@@ -363,10 +389,10 @@ function renderCommands(s) {
         hud.hud_keep_shown = on(s.hud_keep_shown);
     }
     const commands = shows.map((d) => ({ cmd: d, on: on(s[d]) })).concat([hud]);
-    if (validClusterLayout(s.cluster_layout)) {
+    if (layoutSupported(s.cluster_layout, status)) {
         commands.push({ cmd: 'cluster-layout', layout: String(s.cluster_layout) });
     }
-    if (validClusterLayout(s.hosted_layout)) {
+    if ((!status || status.hosted_layout !== undefined) && layoutSupported(s.hosted_layout, status)) {
         commands.push({ cmd: 'hosted-layout', layout: String(s.hosted_layout) });
     }
     return commands;
@@ -376,8 +402,8 @@ function renderCommands(s) {
 function renderShows(rs, s) {
     return rs.cluster === s.cluster && rs.hud === s.hud && rs.hud_width_pct === s.hud_width_pct &&
         rs.hud_x === s.hud_offset_x && rs.hud_y === s.hud_offset_y &&
-        (!validClusterLayout(rs.cluster_layout) || !validClusterLayout(s.cluster_layout) || rs.cluster_layout === s.cluster_layout) &&
-        (!validClusterLayout(rs.hosted_layout) || !validClusterLayout(s.hosted_layout) || rs.hosted_layout === s.hosted_layout) &&
+        (!validClusterLayout(rs.cluster_layout) || !layoutSupported(s.cluster_layout, rs) || rs.cluster_layout === s.cluster_layout) &&
+        (!validClusterLayout(rs.hosted_layout) || !layoutSupported(s.hosted_layout, rs) || rs.hosted_layout === s.hosted_layout) &&
         (!(s.hud_keep_shown === 0 || s.hud_keep_shown === 1) || rs.hud_keep_shown === undefined || rs.hud_keep_shown === s.hud_keep_shown);
 }
 
@@ -533,7 +559,7 @@ class WazeClusterControl extends EventEmitter {
             return;
         }
         this._dropAsked();
-        renderCommands(s).forEach((m) => this.render.send(m));
+        renderCommands(s, rs).forEach((m) => this.render.send(m));
         this.emit('change');
     }
 
@@ -689,7 +715,7 @@ class WazeClusterControl extends EventEmitter {
     clusterLayout() {
         const key = this._clusterLayoutKey();
         const v = this.renderStatus && this.renderStatus[key];
-        if (this._loading() || !validClusterLayout(v)) {
+        if (this._loading() || !layoutSupported(v, this.renderStatus)) {
             return null;
         }
         const asked = this._askedClusterLayout;
@@ -700,8 +726,30 @@ class WazeClusterControl extends EventEmitter {
         return this.clusterLayout() !== null && this.canChooseShownOn() && this.clusterOn() === true;
     }
 
+    customClusterLayout() {
+        return !!(this.renderStatus && this.renderStatus.layout_max >= CLUSTER_LAYOUT_MAX);
+    }
+
+    clusterPlacement() {
+        return clusterPlacement(this.clusterLayout());
+    }
+
+    clusterSizeText() {
+        return t('Size: {0}', t('{0} %', CLUSTER_MIN_SIZE + this.clusterPlacement().step * 5));
+    }
+
+    setClusterSizeStep(step) {
+        if (!this.customClusterLayout() || !Number.isInteger(step) || step < 0 || step > CLUSTER_SIZE_STEPS) return;
+        this.setClusterLayout(layoutCode(step, this.clusterPlacement().position));
+    }
+
+    setClusterPosition(position) {
+        if (!this.customClusterLayout() || !Number.isInteger(position) || position < 0 || position >= CLUSTER_POSITION_COUNT) return;
+        this.setClusterLayout(layoutCode(this.clusterPlacement().step, position));
+    }
+
     setClusterLayout(layout) {
-        if (!validClusterLayout(layout) || !this.canSetClusterLayout() || layout === this.clusterLayout()) {
+        if (!layoutSupported(layout, this.renderStatus) || !this.canSetClusterLayout() || layout === this.clusterLayout()) {
             return;
         }
         this._clearAskedClusterLayout();
@@ -933,11 +981,11 @@ class WazeClusterControl extends EventEmitter {
      * is in effect (on disk with nothing pending) or the running aapd runs
      * Android Auto's, as the last status outside a change said (a running
      * or failed change keeps it). */
-    mapText() {
-        return t('Cluster map: {0}', this._mapState());
+    mapText(compact) {
+        return t('Cluster map: {0}', this._mapState(compact));
     }
 
-    _mapState() {
+    _mapState(compact) {
         if ((!this._inEffect.carplay && !this._inEffect.androidAuto) || this.clusterOn() === false) {
             return t('Off');
         }
@@ -949,7 +997,7 @@ class WazeClusterControl extends EventEmitter {
         case 'starting':
             return t('Starting…');
         case 'showing':
-            return t('Showing {0}', rs.page || t('map')) + (rs.reason ? ` — ${rs.reason}` : '');
+            return (compact ? t('Showing') : t('Showing {0}', rs.page || t('map'))) + (rs.reason ? ` — ${rs.reason}` : '');
         case 'error':
             return t('Error');
         case 'frozen':
@@ -1394,6 +1442,7 @@ class WazeClusterControl extends EventEmitter {
 
     _onRender(msg) {
         if (msg.ev === 'status') {
+            const countersOnly = renderCountersOnly(this.renderStatus, msg);
             this.renderStatus = msg;
             const layout = this._askedClusterLayout;
             if (layout && msg[layout.key] === layout.layout) {
@@ -1410,7 +1459,7 @@ class WazeClusterControl extends EventEmitter {
             }
             this._applyStored();
             this._storedShown();
-            this.emit('change');
+            this.emit('change', countersOnly ? 'counters' : undefined);
         }
     }
 
@@ -1465,5 +1514,5 @@ class WazeClusterControl extends EventEmitter {
 module.exports = {
     WazeClusterControl, LineSocket,
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
-    SIZE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, renderCommands
+    SIZE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, CLUSTER_SIZE_STEPS, CLUSTER_POSITION_COUNT, renderCommands
 };

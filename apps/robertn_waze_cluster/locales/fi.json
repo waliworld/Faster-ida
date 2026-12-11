@@ -6,6 +6,7 @@
     "fi_FI"
   ],
   "words": {
+    "Position": "Sijainti",
     "Map display": "Kartan näyttö",
     "Set by cluster style": "Mittariston tyyli määrää",
     "Compact layout unavailable": "Tiivis asettelu ei ole käytettävissä",

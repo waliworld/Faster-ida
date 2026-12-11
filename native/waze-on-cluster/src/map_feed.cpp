@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Robert Nisipeanu
 #include "map_feed.h"
 
+#include "cluster_layout.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -385,16 +387,17 @@ void MapFeed::place_cluster_map()
     if (!layer_ || cfg_.target != "map")
         return;
     crk::QuadRect q = cluster_area_;
-    const unsigned layout = cluster_layout_limited_ ? 0 : active_cluster_layout();
-    if (layout && q.w >= 8 && q.h >= 8) {
+    const ClusterPlacement placement = cluster_placement(cluster_layout_limited_ ? 0 : active_cluster_layout());
+    const bool compact = placement.size < 100;
+    if (compact && q.w >= 8 && q.h >= 8) {
         /* A compact view within the existing map area. Keep the source
          * atlas and upload budget: the GPU scales the same video layer. */
-        q.w = (q.w * 85 / 100) & ~3u;
-        q.h = (q.h * 85 / 100) & ~3u;
+        q.w = (q.w * placement.size / 100) & ~3u;
+        q.h = (q.h * placement.size / 100) & ~3u;
         const unsigned dx = cluster_area_.w - q.w, dy = cluster_area_.h - q.h;
-        q.x += (layout == 2 ? dx / 4 : layout == 3 ? dx * 3 / 4 : dx / 2) & ~1u;
-        q.y += (layout == 4 ? dy / 4 : layout == 5 ? dy * 3 / 4 : dy / 2) & ~1u;
-    } else if (layout)
+        q.x += (dx * placement.x_quarters / 4) & ~1u;
+        q.y += (dy * placement.y_quarters / 4) & ~1u;
+    } else if (compact)
         cluster_layout_limited_ = true;
     if (lo_.x == (int)q.x && lo_.y == (int)q.y && lo_.w == q.w && lo_.h == q.h)
         return;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Map size and position are independent. Choose 50–100% in 5% steps and move the map in nine directions inside its available area. The first screen keeps a stable map status while frame counters change.
+
 ## 1.7.7
 
 Cluster layout presets work live both in a style’s map window and on the standalone map, with a separate setting for each.

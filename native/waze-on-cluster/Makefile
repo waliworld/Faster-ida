@@ -303,7 +303,7 @@ $(BUILD)/host/arrival_test: test/arrival_test.cpp src/arrival.h
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ test/arrival_test.cpp
 
-$(BUILD)/host/map_state_test: test/map_state_test.cpp src/map_state.cpp src/map_state.h $(CR)/src/config.cpp $(CR)/src/log.cpp
+$(BUILD)/host/map_state_test: test/map_state_test.cpp src/map_state.cpp src/map_state.h src/cluster_layout.h $(CR)/src/config.cpp $(CR)/src/log.cpp
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -Isrc -I$(CR)/src -o $@ test/map_state_test.cpp src/map_state.cpp $(CR)/src/config.cpp $(CR)/src/log.cpp -lpthread
 

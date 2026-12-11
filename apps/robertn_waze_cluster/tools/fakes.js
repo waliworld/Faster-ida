@@ -182,6 +182,7 @@ class FakeRender extends LineServer {
         if (this.turnCardBlocked) s.turn_card_blocked = this.turnCardBlocked;
         if (this.clusterLayout !== null) s.cluster_layout = this.clusterLayout;
         if (this.hostedLayout !== null) s.hosted_layout = this.hostedLayout;
+        if (this.layoutMax !== undefined) s.layout_max = this.layoutMax;
         if (this.clusterLayoutLimited) s.cluster_layout_limited = 1;
         if (this.hosted) s.hosted = 1;
         if (this.hide !== null) {

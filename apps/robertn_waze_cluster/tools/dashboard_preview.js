@@ -18,6 +18,7 @@ async function main() {
     await patch.listen();
     render.hosted = true;
     render.hostedLayout = 0;
+    render.layoutMax = 95;
     render.announce('showing', '');
     patch.res = SIZE;
     patch.announce('patched', 'high', null);

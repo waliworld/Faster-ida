@@ -55,7 +55,7 @@ const EventEmitter = require('events');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
-const { FakeRender, FakePatch, FakeLogs, RENDER_PAGE, RENDER_FPS } = require('./fakes.js');
+const { FakeRender, FakePatch, FakeLogs, RENDER_FPS } = require('./fakes.js');
 const { RENDER_PATH, PATCH_PATH, PENDING_PATH, SIZE, HUD_SIZE_STEPS } = require('../src/waze_cluster_control.js');
 const { LOGS_PATH } = require('../src/logs_control.js');
 
@@ -287,6 +287,7 @@ async function main() {
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
         'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocClusterLayout Cluster map layout: Standard',
+        'wocClusterSize Size: 100 %', 'wocClusterPosition Position: Centre',
         'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
@@ -323,7 +324,7 @@ async function main() {
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
     assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
-        'wocClusterLayout', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
+        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
         'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +
@@ -360,7 +361,7 @@ async function main() {
         runSource();
         OnlineApp.instance._profiles._pollMs = 20;
         const status = byName.wocStatus;
-        await until('page shows the map', () => byName.wocMap.text === `Cluster map: Showing ${RENDER_PAGE} — ${RENDER_FPS}` && status.text === 'Status: Patched');
+        await until('page shows the map', () => byName.wocMap.text === `Cluster map: Showing — ${RENDER_FPS}` && status.text === 'Status: Patched');
         assert(!logs.some((l) => /^error/.test(l)), logs.filter((l) => /^error/.test(l)).join('\n'));
         const bound = logs.filter((l) => l.startsWith('info: BIND OK: ')).map((l) => l.split(' ')[3]).sort();
         assert.deepStrictEqual(bound, ['wocAaCard', 'wocAaDisable', 'wocAaEnable', 'wocAaZoomIn', 'wocAaZoomOut', 'wocCapture', 'wocDisable', 'wocEnable',
@@ -511,6 +512,21 @@ async function main() {
         await until('hosted preset changes live and saves separately', () => render.hostedLayout === 4 &&
             patch.map.hosted_layout === 4 && render.clusterLayout === 2 && patch.map.cluster_layout === 2);
         assert.strictEqual(byName.wocRestart.visible, false, 'hosted layout needs no restart');
+        const clusterSize = byName.wocClusterSize;
+        const clusterPosition = byName.wocClusterPosition;
+        render.layoutMax = 95;
+        render.announce(render.state, render.reason);
+        await until('size and position replace the old picker', () => clusterSize.visible && clusterPosition.visible &&
+            !layout.visible && clusterSize.cells['0:Value'] === 7 && clusterPosition.cells.SelectedItem === 3);
+        clusterSize.setStepValue(2);
+        await until('hosted size changes to 60% and keeps the old position', () => render.hostedLayout === 27 &&
+            patch.map.hosted_layout === 27 && clusterPosition.cells.SelectedItem === 3);
+        clusterPosition.emit('action', { row: 8 });
+        await until('bottom right preserves the chosen 60% and saves live', () => render.hostedLayout === 32 &&
+            patch.map.hosted_layout === 32 && clusterSize.cells['0:Value'] === 2 && render.clusterLayout === 2);
+        clusterSize.setStepValue(10);
+        await until('100% restores the original host window', () => render.hostedLayout === 0 && !clusterPosition.enabled);
+        render.layoutMax = undefined;
         render.hosted = false;
         render.announce(render.state, render.reason);
         await until('standalone layout returns', () => layout.visible && layout.enabled && !layoutStatus.visible && clusterLayoutRow() === 2);

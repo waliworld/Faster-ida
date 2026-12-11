@@ -6,6 +6,7 @@
     "sv_SE"
   ],
   "words": {
+    "Position": "Position",
     "Map display": "Kartvisning",
     "Set by cluster style": "Styrs av instrumentklustrets stil",
     "Compact layout unavailable": "Kompakt layout är inte tillgänglig",

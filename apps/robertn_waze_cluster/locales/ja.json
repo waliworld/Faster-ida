@@ -6,6 +6,7 @@
     "ja_JP"
   ],
   "words": {
+    "Position": "位置",
     "Map display": "マップ表示",
     "Set by cluster style": "メーターのスタイルで設定",
     "Compact layout unavailable": "コンパクトレイアウトは利用できません",

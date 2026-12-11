@@ -9,6 +9,7 @@
 #include <fstream>
 #include <iterator>
 
+#include "cluster_layout.h"
 #include "log.h"
 
 namespace woc {
@@ -33,7 +34,7 @@ bool valid(const std::string &key, const std::string &value)
     if (value.empty() || *end)
         return false;
     if (key == "cluster_layout" || key == "hosted_layout")
-        return v >= 0 && v <= 5;
+        return v >= 0 && v <= kClusterLayoutMax;
     if (key == "hud_width_pct")
         return v == 0 || (v >= 20 && v <= 100);
     if (key == "hud_offset_x" || key == "hud_offset_y")

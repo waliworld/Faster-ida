@@ -6,6 +6,7 @@
     "cs_CZ"
   ],
   "words": {
+    "Position": "Poloha",
     "Map display": "Zobrazení mapy",
     "Set by cluster style": "Určuje styl přístrojového štítu",
     "Compact layout unavailable": "Kompaktní rozložení není dostupné",

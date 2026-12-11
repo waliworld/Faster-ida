@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Apply cluster map sizes and positions to the existing video layer without making or uploading another frame for the layout change. Existing Standard and 85% settings keep their geometry.
+
 ## 1.16.6
 
 A cluster style’s hosted map can use its own compact preset. Layout changes adjust the existing video layer within the style’s window and keep the same frame upload.

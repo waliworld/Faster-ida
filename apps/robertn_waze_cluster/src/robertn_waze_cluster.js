@@ -113,6 +113,8 @@ const HUD_NAME = 'wocHud';
 const HUD_KEEP_NAME = 'wocHudKeep';
 const SHOW_ON_NAME = 'wocShowOn';
 const CLUSTER_LAYOUT_NAME = 'wocClusterLayout';
+const CLUSTER_SIZE_NAME = 'wocClusterSize';
+const CLUSTER_POSITION_NAME = 'wocClusterPosition';
 const CLUSTER_LAYOUT_STATUS_NAME = 'wocClusterLayoutStatus';
 const PROFILE_NAME = 'wocProfile';
 const PROFILE_STATUS_NAME = 'wocProfileStatus';
@@ -166,7 +168,9 @@ class WazeClusterApp extends OnlineApp {
         this._sawForeground = false;
         this._shutdownPromise = null;
         this._control = new WazeClusterControl({ log: logger });
-        this._control.on('change', () => this._render());
+        this._control.on('change', (cause) => {
+            if (cause !== 'counters') this._render();
+        });
         this._logs = new LogsControl({ log: logger });
         this._logs.on('change', () => this._renderLogs());
         /* the map settings per driver profile, page shown or not */
@@ -239,7 +243,7 @@ class WazeClusterApp extends OnlineApp {
         }
         const names = [STATUS_NAME, MAP_NAME, RESTART_STATUS_NAME, ENABLE_NAME, DISABLE_NAME, WIFI_NAME, WIFI_HINT_NAME, AA_STATUS_NAME,
             AA_ENABLE_NAME, AA_DISABLE_NAME, AA_ZOOM_NAME, AA_ZOOM_OUT_NAME, AA_ZOOM_IN_NAME, AA_CARD_NAME, RESTART_NAME, GUIDE_NAME, TURN_CARD_NAME, TURN_CARD_SHOW_NAME, TURN_CARD_HINT_NAME,
-            HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_LAYOUT_STATUS_NAME,
+            HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_SIZE_NAME, CLUSTER_POSITION_NAME, CLUSTER_LAYOUT_STATUS_NAME,
             PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
                 LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL], LOGS_ROW_NAMES);
@@ -294,6 +298,19 @@ class WazeClusterApp extends OnlineApp {
             this._control.setClusterLayout(ev && ev.row);
             this._render();
         }));
+        this._components[CLUSTER_POSITION_NAME].on('action', (ev) => this._press(CLUSTER_POSITION_NAME, () => {
+            delete this._written[`cell:${CLUSTER_POSITION_NAME}:SelectedItem`];
+            this._control.setClusterPosition(ev && ev.row);
+            this._render();
+        }));
+        this._components[CLUSTER_SIZE_NAME].on('changed', (step) => {
+            const key = `cell:${CLUSTER_SIZE_NAME}:0:Value`;
+            if (step !== this._written[key]) {
+                delete this._written[key];
+                this._control.setClusterSizeStep(step);
+                setImmediate(() => this._render());
+            }
+        });
         /* the SDK writes the slider's new step after telling it: the step it
          * shows is written again after that */
         this._components[HUD_SIZE_NAME].on('changed', (step) => {
@@ -586,7 +603,7 @@ class WazeClusterApp extends OnlineApp {
             [HEAD_GENERAL_NAME, t('General')], [LOGS_NAME, t('Logs')],
             [RESTART_NAME, t('Restart head unit')]].forEach(([name, text]) => this._write(name, text));
         this._write(STATUS_NAME, c.statusText());
-        this._write(MAP_NAME, c.mapText());
+        this._write(MAP_NAME, c.mapText(true));
         this._write(AA_STATUS_NAME, c.aaStatusText());
         this._write(AA_ZOOM_NAME, c.zoomText());
         this._write(AA_CARD_NAME, c.cardText());
@@ -620,8 +637,22 @@ class WazeClusterApp extends OnlineApp {
         const clusterLayout = c.clusterLayout();
         const { hosted, cluster_layout_limited: limited } = c.renderStatus || {};
         const showLayout = clusterOn === true && clusterLayout !== null;
+        const adjustable = showLayout && c.customClusterLayout();
+        const canLayout = c.canSetClusterLayout();
         let layoutMessage = '';
-        if (showLayout) {
+        if (adjustable) {
+            const { step, position } = c.clusterPlacement();
+            this._writeCell(CLUSTER_SIZE_NAME, 'TextDescription', c.clusterSizeText(), 'Text', 0);
+            this._writeCell(CLUSTER_SIZE_NAME, 'Value', step, 'SInt', 0);
+            this._writeCell(CLUSTER_POSITION_NAME, 'HeaderText', t('Position'), 'Text');
+            [t('Centre'), t('Move left'), t('Move right'), t('Move up'), t('Move down'),
+                t('{0}, {1}', t('Move left'), t('Move up')), t('{0}, {1}', t('Move right'), t('Move up')),
+                t('{0}, {1}', t('Move left'), t('Move down')), t('{0}, {1}', t('Move right'), t('Move down'))]
+                .forEach((word, row) => this._writeCell(CLUSTER_POSITION_NAME, 'ItemText', word, 'Text', row));
+            this._writeCell(CLUSTER_POSITION_NAME, 'SelectedItem', position, 'UInt');
+            this._setEnabled(CLUSTER_POSITION_NAME, canLayout && clusterLayout !== 0);
+            if (limited) layoutMessage = t('Compact layout unavailable');
+        } else if (showLayout) {
             this._writeCell(CLUSTER_LAYOUT_NAME, 'HeaderText', t('Cluster map layout'), 'Text');
             const pct = t('{0} %', 85);
             [t('Standard'), ...[t('Centre'), t('Move left'), t('Move right'), t('Move up'), t('Move down')].map((word) => `${pct} · ${word}`)]
@@ -635,9 +666,12 @@ class WazeClusterApp extends OnlineApp {
                 : clusterOn === null ? t('Connecting…') : t('Unavailable');
             layoutMessage = oneRow(`${t('Cluster map layout')}: ${reason}`);
         }
-        this._setEnabled(CLUSTER_LAYOUT_NAME, showLayout && c.canSetClusterLayout());
+        this._setEnabled(CLUSTER_LAYOUT_NAME, canLayout && !adjustable);
+        this._setEnabled(CLUSTER_SIZE_NAME, adjustable && canLayout);
         this._write(CLUSTER_LAYOUT_STATUS_NAME, layoutMessage);
-        this._setVisibleComp(CLUSTER_LAYOUT_NAME, showLayout);
+        this._setVisibleComp(CLUSTER_LAYOUT_NAME, showLayout && !adjustable);
+        this._setVisibleComp(CLUSTER_SIZE_NAME, adjustable);
+        this._setVisibleComp(CLUSTER_POSITION_NAME, adjustable);
         this._setVisibleComp(CLUSTER_LAYOUT_STATUS_NAME, layoutMessage !== '');
         const profiles = this._profiles;
         this._write(PROFILE_NAME, t('Own settings for this driver'));

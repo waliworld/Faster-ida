@@ -173,6 +173,17 @@ test('the map follows the stream; the app sends the render nothing for it', asyn
     await until('patched idle', () => c.statusText() === 'Status: Patched' && c.mapText() === 'Cluster map: Waiting for the phone');
     render.stream(true);
     await until('showing', () => c.mapText() === `Cluster map: Showing ${RENDER_PAGE} — ${RENDER_FPS}`);
+    let counterEvents = 0;
+    const countCounters = (cause) => { if (cause === 'counters') counterEvents += 1; };
+    c.on('change', countCounters);
+    render.page = 'map — 29 frames/s (8 MB, 2937 frames)';
+    render._broadcast(render._status());
+    await until('renderer counters update without a page redraw', () => counterEvents === 1);
+    assert.strictEqual(c.mapText(true), `Cluster map: Showing — ${RENDER_FPS}`);
+    assert(c.mapText().includes('2937 frames'));
+    c.removeListener('change', countCounters);
+    render.page = RENDER_PAGE;
+    render._broadcast(render._status());
     assert(seen.includes('Cluster map: Starting…'), `map lines rendered on change: ${JSON.stringify(seen)}`);
     render.stream(false);
     await until('stream stopped', () => c.statusText() === 'Status: Patched' && c.mapText() === 'Cluster map: Waiting for the phone');

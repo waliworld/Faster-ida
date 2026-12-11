@@ -29,16 +29,30 @@
       <div class="preview-label"><span>Layout preview</span><strong id="layout-name">Standard</strong></div>
     </section>
     <section class="card settings">
-      <h2>Cluster layout</h2>
-      <div class="layout-buttons" aria-label="Cluster layout">
-        <button data-action="layout" data-value="0"><span class="sample full" aria-hidden="true"></span>Standard</button>
-        <button data-action="layout" data-value="1"><span class="sample centre" aria-hidden="true"></span>Centred</button>
-        <button data-action="layout" data-value="2"><span class="sample left" aria-hidden="true"></span>Left</button>
-        <button data-action="layout" data-value="3"><span class="sample right" aria-hidden="true"></span>Right</button>
-        <button data-action="layout" data-value="4"><span class="sample high" aria-hidden="true"></span>Higher</button>
-        <button data-action="layout" data-value="5"><span class="sample low" aria-hidden="true"></span>Lower</button>
+      <div class="section-title"><h2>Cluster layout</h2><button class="reset" data-action="layout" data-value="0">Reset</button></div>
+      <div class="cluster-controls">
+        <div class="cluster-width">
+          <label for="cluster-size">Map size</label>
+          <output for="cluster-size" id="cluster-size-label">100%</output>
+          <input type="range" id="cluster-size" min="0" max="10" step="1" value="10">
+          <div class="range-endpoints"><span>50%</span><span>100%</span></div>
+          <p id="layout-status" class="secondary" role="status">Connecting to map service</p>
+        </div>
+        <fieldset>
+          <legend>Position</legend>
+          <div class="position-pad">
+            <button data-action="cluster-position" data-value="5" aria-label="Upper left"><span aria-hidden="true" class="diagonal up-left">→</span></button>
+            <button data-action="cluster-position" data-value="3" aria-label="Higher">↑</button>
+            <button data-action="cluster-position" data-value="6" aria-label="Upper right"><span aria-hidden="true" class="diagonal up-right">→</span></button>
+            <button data-action="cluster-position" data-value="1" aria-label="Left">←</button>
+            <button data-action="cluster-position" data-value="0" aria-label="Centred">●</button>
+            <button data-action="cluster-position" data-value="2" aria-label="Right">→</button>
+            <button data-action="cluster-position" data-value="7" aria-label="Lower left"><span aria-hidden="true" class="diagonal down-left">→</span></button>
+            <button data-action="cluster-position" data-value="4" aria-label="Lower">↓</button>
+            <button data-action="cluster-position" data-value="8" aria-label="Lower right"><span aria-hidden="true" class="diagonal down-right">→</span></button>
+          </div>
+        </fieldset>
       </div>
-      <p id="layout-status" class="secondary" role="status">Connecting to map service</p>
       <div id="hud-settings" hidden>
         <div class="section-title"><h2>HUD</h2><span class="secondary" id="hud-position"></span></div>
         <div class="size-row"><label for="hud-size">Size</label><input type="range" id="hud-size" min="0" max="11" step="1"><output for="hud-size" id="hud-size-label"></output></div>

@@ -500,17 +500,17 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
         await when(function () { return state().hud_keep_shown === 1; }), JSON.stringify(r));
     r = await ask({ cmd: 'cluster-layout', cluster_layout: 3, profile: A, own: 1 });
     ok('layout saved for A with no projection action', r.ok && state().cluster_layout === 3 && profiles().own[A].cluster_layout === 3);
-    r = await ask({ cmd: 'cluster-layout', cluster_layout: 6, profile: A, own: 1 });
+    r = await ask({ cmd: 'cluster-layout', cluster_layout: 96, profile: A, own: 1 });
     ok('invalid layout leaves A’s setting intact', !r.ok && state().cluster_layout === 3);
-    r = await ask({ cmd: 'hosted-layout', hosted_layout: 4, profile: A, own: 1 });
-    ok('hosted layout saves separately for A', r.ok && state().hosted_layout === 4 && state().cluster_layout === 3 &&
-        profiles().own[A].hosted_layout === 4);
+    r = await ask({ cmd: 'hosted-layout', hosted_layout: 79, profile: A, own: 1 });
+    ok('hosted layout saves separately for A', r.ok && state().hosted_layout === 79 && state().cluster_layout === 3 &&
+        profiles().own[A].hosted_layout === 79);
     r = await ask({ cmd: 'profile', id: B });
     ok('B’s shared layout defaults to standard', r.ok && r.settings.cluster_layout === 0 &&
         await when(function () { return state().cluster_layout === 0 && state().hosted_layout === 0; }));
     r = await ask({ cmd: 'profile', id: A });
     ok('switching back restores A’s compact layout', r.ok && r.settings.cluster_layout === 3 &&
-        await when(function () { return state().cluster_layout === 3 && state().hosted_layout === 4; }));
+        await when(function () { return state().cluster_layout === 3 && state().hosted_layout === 79; }));
 })().catch(function (e) {
     ok('no error: ' + e.message, false);
 }).then(function () {

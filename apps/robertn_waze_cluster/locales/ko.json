@@ -6,6 +6,7 @@
     "ko_KR"
   ],
   "words": {
+    "Position": "위치",
     "Map display": "지도 표시",
     "Set by cluster style": "계기판 스타일에서 설정",
     "Compact layout unavailable": "축소 레이아웃을 사용할 수 없음",

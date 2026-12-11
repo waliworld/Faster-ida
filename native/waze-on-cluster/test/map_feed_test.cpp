@@ -696,6 +696,12 @@ static void layers_hosting()
     r.pump(350);
     ok("host movement carries the compact layout without changing its crop",
        host_video() == compact && compact->params.rect.x == 762 && compact->params.rect.y == 190);
+    r.feed->set_cluster_layout(32, true);   /* 60%, lower right */
+    r.pump(350);
+    ok("independent size and diagonal position keep the hosted frame",
+       host_video() == compact && compact->params.rect.x == 868 && compact->params.rect.y == 280 &&
+           compact->params.rect.w == 336 && compact->params.rect.h == 240 &&
+           r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
     r.feed->set_cluster_layout(0, true);
     r.feed->set_cluster_layout(0);
     r.pump(350);

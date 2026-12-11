@@ -58,9 +58,10 @@ The app is in the head unit's display language.
 - **Show on:** where the map shows: **Cluster** (the default), **HUD
   (experimental)**, **Cluster and HUD (experimental)** or **Off**. The
   change is immediate. **Off** shows BMW's own content on both.
-- **Cluster map layout:** choose **Standard** or an 85% view centred
-  or moved left, right, up or down. The change applies live. A hosted
-  map has a separate preset that fits inside the cluster style's window.
+- **Size:** scale the cluster map from 50% to 100% in 5% steps.
+- **Position:** place smaller maps in the centre, on any side or in any
+  corner. Choose 100% to fill the available window. Both settings apply
+  live, and hosted maps keep their own settings inside the style's window.
 - **Cluster map:** shows the map's current status.
 
 **HUD** appears below Map display when the HUD map is on.

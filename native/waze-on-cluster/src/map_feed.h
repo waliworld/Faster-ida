@@ -109,8 +109,8 @@ struct FeedConfig {
     std::string target = "map";
     cr::VideoOptions video;   /* w and h are the decoded frame's */
     MapRect rect;             /* where in the target; unset: the map area */
-    unsigned cluster_layout = 0;   /* standard, compact centred/left/right/up/down */
-    unsigned hosted_layout = 0;    /* the same presets inside a style’s window */
+    unsigned cluster_layout = 0;   /* see cluster_layout.h */
+    unsigned hosted_layout = 0;    /* layout inside the style’s window */
     bool guide_hold = true;   /* the layer's guide_hold: BMW's turn box hidden while the map shows */
     /* On the HUD: the map's width in percent of the HUD's (its height follows
      * the picture's shape, at most the HUD's), centred. 0: the kit's fitted

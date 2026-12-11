@@ -4,7 +4,7 @@
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { HUD_SIZE_STEPS, SHOWN_ON } = require('./waze_cluster_control.js');
+const { HUD_SIZE_STEPS, SHOWN_ON, CLUSTER_SIZE_STEPS, CLUSTER_POSITION_COUNT } = require('./waze_cluster_control.js');
 
 const files = {
     '/': ['index.html', 'text/html; charset=utf-8'],
@@ -14,12 +14,16 @@ const files = {
 
 function status(control, preview) {
     const render = control.renderStatus || {};
+    const placement = control.clusterPlacement();
     return {
         preview,
         ready: control.connectedRender() && control.connectedPatch(),
         display: control.shownOn(),
         hosted: !!render.hosted,
         layout: render.cluster_layout_limited ? 0 : control.clusterLayout(),
+        clusterStep: placement.step,
+        clusterPosition: placement.position,
+        customLayout: control.customClusterLayout(),
         layoutLimited: !!render.cluster_layout_limited,
         canDisplay: control.canChooseShownOn(),
         canLayout: control.canSetClusterLayout(),
@@ -45,6 +49,15 @@ function apply(control, api, request) {
     case 'layout':
         if (!api.canLayout || !Number.isInteger(value) || value < 0 || value > 5) return false;
         control.setClusterLayout(value);
+        return true;
+    case 'cluster-size':
+        if (!api.canLayout || !api.customLayout || !Number.isInteger(value) || value < 0 || value > CLUSTER_SIZE_STEPS) return false;
+        control.setClusterSizeStep(value);
+        return true;
+    case 'cluster-position':
+        if (!api.canLayout || !api.customLayout || api.clusterStep === CLUSTER_SIZE_STEPS ||
+            !Number.isInteger(value) || value < 0 || value >= CLUSTER_POSITION_COUNT) return false;
+        control.setClusterPosition(value);
         return true;
     case 'hud-size':
         if (!api.canHud || !Number.isInteger(value) || value < 0 || value > HUD_SIZE_STEPS) return false;
