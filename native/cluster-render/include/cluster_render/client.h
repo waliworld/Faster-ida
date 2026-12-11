@@ -271,13 +271,15 @@ struct Host {
     /* the edge drawn on the hosted picture (sent, all five, with edge_top or
      * edge_bottom; the event never carries it) */
     unsigned edge_top = 0, edge_bottom = 0, edge_fade = 0, edge_dim = 0, edge_blur = 0;
+    unsigned mask_radius = 0, mask_feather = 0;
     bool operator==(const Host &o) const
     {
         return target == o.target && into == o.into && x == o.x && y == o.y && w == o.w && h == o.h &&
                src_x == o.src_x && src_y == o.src_y && src_w == o.src_w && src_h == o.src_h && shown == o.shown &&
                hide == o.hide &&
                edge_top == o.edge_top && edge_bottom == o.edge_bottom && edge_fade == o.edge_fade &&
-               edge_dim == o.edge_dim && edge_blur == o.edge_blur;
+               edge_dim == o.edge_dim && edge_blur == o.edge_blur &&
+               mask_radius == o.mask_radius && mask_feather == o.mask_feather;
     }
     bool operator!=(const Host &o) const { return !(*this == o); }
 };
@@ -502,6 +504,7 @@ public:
     /* The service's hello: its backend ("id7", "id8") and targets ("map:1088x480,..."). */
     std::string backend, targets;
     /* The service's hello takes a video layer's always_packed (VideoOptions). */
+    bool takes_host_mask() const { return host_mask_; }
     bool takes_video_zoom() const { return video_zoom_; }
     void video_zoom(uint32_t ref, unsigned zoom);
 
@@ -669,7 +672,7 @@ private:
     bool others_fps_ = false;       /* and others_fps */
     bool render_state_ = false;     /* and render state */
     bool samplers_ = false;         /* and samplers */
-    bool video_zoom_ = false;
+    bool video_zoom_ = false, host_mask_ = false;
     bool host_layers_ = false;      /* and hosts from layers */
     bool host_hide_ = false;        /* and a host's hide */
     bool fresh_ms_ = false;         /* and a video layer's fresh_ms */

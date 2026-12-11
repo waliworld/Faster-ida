@@ -16,6 +16,30 @@ namespace crs {
 using crk::PixelRect;
 using crk::UploadPlan;
 
+/* Keep the unmasked shader as a separate effect. The mask uses the
+ * destination UV, before zoom changes which source pixels we sample. */
+std::string masked_video_shader(const char *fragment)
+{
+    std::string shader(fragment);
+    shader.replace(shader.find("void main()"), sizeof("void main()") - 1, "vec4 video_colour;\nvoid video_main()");
+    shader.replace(shader.find("gl_FragColor"), sizeof("gl_FragColor") - 1, "video_colour");
+    return shader + R"(
+uniform vec2 u_video_view;
+uniform vec4 u_map_mask;
+void main() {
+    vec2 uv = (v_uv - u_video_view.y) / u_video_view.x;
+    vec2 half_size = u_map_mask.xy * 0.5;
+    float radius = min(u_map_mask.z, min(half_size.x, half_size.y));
+    vec2 q = abs((uv - 0.5) * u_map_mask.xy) - (half_size - radius);
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    if (d >= 0.0) discard;
+    video_main();
+    float alpha = smoothstep(0.0, max(1.0, u_map_mask.w), -d);
+    gl_FragColor = vec4(video_colour.rgb, video_colour.a * alpha);
+}
+)";
+}
+
 /* An edge quad (VideoEdge): rgb_at(x) is the picture's colour at x on row
  * u_edge.x (a pixel centre), as its own shader draws it; d, the distance
  * past the rect, runs from u_edge.y at the quad's top to u_edge.z at its
@@ -274,7 +298,7 @@ void VideoLayer::occluded(const Coverage &cov, const Shown &s)
 void VideoLayer::occlude(Coverage *cov, const Shown &s)
 {
     /* Drawn at u_opacity, 0 until its first frame is written. */
-    if (g_ && s.drawn && opaque_ && s.opacity * s.fade >= 1.0f && !s.turned)
+    if (g_ && s.drawn && opaque_ && !masked() && s.opacity * s.fade >= 1.0f && !s.turned)
         cov->add(box_of(s.rect));
 }
 
@@ -393,6 +417,7 @@ bool VideoLayer::ensure_block_resources()
     bool good = true;
     for (int k = 0; k < banks && good; k++)
         good = (block_buf_[k] = g_->buffer(TexFormat::RGBA8, bw, bh, Sampling::Nearest)) != 0;
+    block_bank_ = 0;
     good = good && make_block_quads(g_);
     if (!good) {
         if (block_quad_) {
@@ -406,7 +431,6 @@ bool VideoLayer::ensure_block_resources()
             }
         return false;
     }
-    block_bank_ = 0;
     if (edge_.on()) {
         drop_edge_quads();
         make_edge_quads();
@@ -419,22 +443,23 @@ bool VideoLayer::make_atlas_quads(Graph *g)
 {
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
     const auto view = video_sample(drawn_zoom_);
-    atlas_quad_ = g->quad(atlas_effect_, drawn_params().rect);
+    atlas_quad_ = g->quad(masked() ? mask_fx_[0] : atlas_effect_, drawn_params().rect);
     return atlas_quad_ && g->turn(atlas_quad_, drawn_params().turn()) && g->texture(atlas_quad_, "u_image", atlas_buf_) &&
            g->uniform(atlas_quad_, "u_video_view", view.data(), 2) &&
            g->uniform(atlas_quad_, "u_size", size, 2) && g->uniform(atlas_quad_, "u_opacity", &zero, 1) &&
-           g->show(atlas_quad_, false) && g->order(atlas_quad_, order_);
+           g->show(atlas_quad_, false) && g->order(atlas_quad_, order_) && (!masked() || mask_uniform(atlas_quad_));
 }
 
 bool VideoLayer::make_block_quads(Graph *g)
 {
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
     const auto view = video_sample(drawn_zoom_);
-    block_quad_ = g->quad(block_effect_, drawn_params().rect);
-    return block_quad_ && g->turn(block_quad_, drawn_params().turn()) && g->texture(block_quad_, "u_image", block_buf_[0]) &&
+    block_quad_ = g->quad(masked() ? mask_fx_[1] : block_effect_, drawn_params().rect);
+    return block_quad_ && g->turn(block_quad_, drawn_params().turn()) &&
+           g->texture(block_quad_, "u_image", block_buf_[block_bank_]) &&
            g->uniform(block_quad_, "u_video_view", view.data(), 2) &&
            g->uniform(block_quad_, "u_size", size, 2) && g->uniform(block_quad_, "u_opacity", &zero, 1) &&
-           g->show(block_quad_, false) && g->order(block_quad_, order_ + 1);
+           g->show(block_quad_, false) && g->order(block_quad_, order_ + 1) && (!masked() || mask_uniform(block_quad_));
 }
 
 void VideoLayer::drop_quads()
@@ -468,6 +493,51 @@ bool VideoLayer::apply_zoom()
         for (int side = 0; side < 2; ++side)
             if (kind[side])
                 edge_view(kind[side], side);
+    return true;
+}
+
+bool VideoLayer::mask_uniform(int quad)
+{
+    const Rect r = drawn_params().rect;
+    const float size = 0.5f * std::min(r.w, r.h);
+    const float mask[4] = {(float)r.w, (float)r.h, std::min((float)mask_.radius, size),
+                           std::min((float)mask_.feather, size)};
+    return g_->uniform(quad, "u_map_mask", mask, 4);
+}
+
+bool VideoLayer::set_mask(const VideoMask &mask, int atlas_effect, int block_effect)
+{
+    if (mask == mask_)
+        return false;
+    const VideoMask old = mask_;
+    mask_ = mask;
+    mask_fx_[0] = atlas_effect;
+    mask_fx_[1] = block_effect;
+    if (!g_)
+        return true;
+    if (old.on() && mask.on()) {
+        if (atlas_quad_)
+            mask_uniform(atlas_quad_);
+        if (block_quad_)
+            mask_uniform(block_quad_);
+        return true;
+    }
+    /* Switching the shader keeps the uploaded buffers and the visible
+     * picture. Keep the old quads until both replacements are ready. */
+    const int atlas = atlas_quad_, blocks = block_quad_;
+    atlas_quad_ = block_quad_ = 0;
+    if ((atlas && !make_atlas_quads(g_)) || (blocks && !make_block_quads(g_))) {
+        if (atlas_quad_) g_->drop_quad(atlas_quad_);
+        if (block_quad_) g_->drop_quad(block_quad_);
+        atlas_quad_ = atlas;
+        block_quad_ = blocks;
+        mask_ = old;
+        return false;
+    }
+    if (atlas) g_->drop_quad(atlas);
+    if (blocks) g_->drop_quad(blocks);
+    show_quads(blocks_shown_);
+    set_opacity();
     return true;
 }
 
@@ -632,10 +702,12 @@ void VideoLayer::place()
     if (atlas_quad_) {
         g_->place(atlas_quad_, drawn_params().rect);
         g_->turn(atlas_quad_, drawn_params().turn());
+        if (masked()) mask_uniform(atlas_quad_);
     }
     if (block_quad_) {
         g_->place(block_quad_, drawn_params().rect);
         g_->turn(block_quad_, drawn_params().turn());
+        if (masked()) mask_uniform(block_quad_);
     }
     if (edge_.on() && drawn_params().rect != edge_at_) {   /* the edge's quads and blur follow the rect */
         drop_edge_quads();

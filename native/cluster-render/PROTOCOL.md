@@ -1075,6 +1075,21 @@ In the client libraries: `host.hide = true` with `host.shown = false`
 (C++, `takes_host_hide()`), `cr.host('panel', { ..., shown: false, hide:
 true })` (JS, `cr.hostHide`).
 
+### Masks for hosts from layers
+
+A renderer with `host_mask: 1` in its hello accepts two optional integer fields
+on a `host` with `into`. Set `mask_radius` to 0–360 for rounded corners and
+`mask_feather` to 0–180 for an inward fade. Both are in display pixels and
+are clamped to half the map window’s shorter side. Zeroes give the
+standard rectangular picture. A mask takes the place of the legacy
+extended top and bottom edges.
+
+The mask tracks the drawn rectangle and applies independently of video
+zoom. The map keeps its texture when the mask changes. If the map shares
+a video texture or overlaps another video, the rectangular view is used.
+Effect layers, such as gauges and cards, still stack above the map.
+In the Node client the capability is `cr.hostMask`.
+
 ### Bandwidth for a layer
 
 While a layer with `others_fps` is `shown`, every video layer of the other

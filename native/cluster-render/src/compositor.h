@@ -235,6 +235,7 @@ struct Host {
      * from layers", hide). */
     bool hide = false;
     VideoEdge edge;
+    VideoMask mask;
 };
 
 class Compositor : public Scenes {
@@ -979,6 +980,9 @@ private:
     int edge_fx_[2] = {0, 0};   /* kEdgeAtlasFragmentShader, kEdgeBlockFragmentShader; 0: no edges */
     bool edge_tried_ = false;
     bool edge_effects();
+    int map_mask_fx_[2] = {0, 0};
+    bool map_mask_tried_ = false;
+    bool map_mask_effects();
     /* The edge of the host whose rect holds e's video on target ti, or none. */
     VideoEdge edge_for(int ti, const Entry &e) const;
     int cut_fx_ = 0;   /* the cut-outs' quads (cutout()), compiled at the first */

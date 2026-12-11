@@ -104,6 +104,15 @@ struct VideoEdge {
     }
     bool operator!=(const VideoEdge &o) const { return !(*this == o); }
 };
+/* Optional rounded rectangle in destination pixels, feathered inwards. */
+struct VideoMask {
+    unsigned radius = 0, feather = 0;
+    bool on() const { return radius || feather; }
+    bool operator==(const VideoMask &o) const { return radius == o.radius && feather == o.feather; }
+};
+
+std::string masked_video_shader(const char *fragment);
+
 /* The edge quads' effects: the atlas's colour and the packed blocks'. */
 extern const char *const kEdgeAtlasFragmentShader;
 extern const char *const kEdgeBlockFragmentShader;
@@ -170,6 +179,8 @@ public:
      * when it changed. A turned layer's edge is drawn unturned. */
     bool set_zoom(unsigned zoom);
     bool set_edge(const VideoEdge &e, int atlas_effect, int block_effect);
+    bool set_mask(const VideoMask &mask, int atlas_effect, int block_effect);
+    bool masked() const { return mask_.on(); }
     const VideoEdge &edge() const { return edge_; }
     static const uint32_t kEdgeInset = 2;
 
@@ -301,6 +312,9 @@ private:
     bool have_ = false;
 
     int atlas_quad_ = 0, block_quad_ = 0;
+    VideoMask mask_;
+    int mask_fx_[2] = {0, 0};
+    bool mask_uniform(int quad);
     VideoEdge edge_;
     int edge_fx_[2] = {0, 0};
     int edge_quad_[2][2] = {{0, 0}, {0, 0}};   /* [atlas, blocks][top, bottom] */

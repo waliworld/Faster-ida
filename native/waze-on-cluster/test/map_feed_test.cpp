@@ -116,6 +116,7 @@
 #include "test/fake_graph.h"
 #include "test/fake_port.h"
 #include "../src/map_feed.h"
+#include "yuv_atlas.h"
 #include "src/log.h"
 #include "../src/map_feeds.h"
 #include "../src/atlas_scale.h"
@@ -170,7 +171,8 @@ struct Rig {
     /* w: watched (above); hold: with the guide hold of the turn box's slot
      * following the map, as cluster-render.conf ships it; guide_hold: the
      * feed's setting; hud: the HUD target too. */
-    explicit Rig(bool w = false, unsigned stall_ms = 6000, bool hold = false, bool guide_hold = true, bool hud = false)
+    explicit Rig(bool w = false, unsigned stall_ms = 6000, bool hold = false, bool guide_hold = true, bool hud = false,
+                 uint32_t tex_w = 1088, uint32_t tex_h = 480)
         : watched(w)
     {
         crs::TargetSpec m, p, g, u;
@@ -194,6 +196,8 @@ struct Rig {
         fc.socket = path;
         fc.video.level_bits = 0;
         fc.video.stall_ms = stall_ms;
+        fc.video.w = tex_w;
+        fc.video.h = tex_h;
         fc.guide_hold = guide_hold;
         feed.reset(new MapFeed(fc));
         watch.live(true, now);
@@ -498,14 +502,16 @@ static void only_what_is_needed()
 }
 
 /* The w x h part at x, y of a 1088x480 atlas, as an atlas of its own. */
-static std::vector<uint8_t> crop_of(const std::vector<uint8_t> &f, uint32_t x, uint32_t y, uint32_t w, uint32_t h)
+static std::vector<uint8_t> crop_of(const std::vector<uint8_t> &f, uint32_t x, uint32_t y, uint32_t w, uint32_t h,
+                                    uint32_t fw = 1088, uint32_t fh = 480)
 {
-    std::vector<uint8_t> c((size_t)w * (h + h / 2));
-    for (uint32_t r = 0; r < h; r++)
-        std::copy_n(&f[(size_t)(y + r) * 1088 + x], w, &c[(size_t)r * w]);
-    for (uint32_t r = 0; r < h / 2; r++)
+    std::vector<uint8_t> c((size_t)w * crk::atlas_height(h));
+    for (uint32_t row = 0; row < h; row++)
+        std::copy_n(&f[(size_t)(y + row) * fw + x], w, &c[(size_t)row * w]);
+    for (uint32_t row = 0; row < h / 2; row++)
         for (uint32_t p = 0; p < 2; p++)
-            std::copy_n(&f[(size_t)(480 + y / 2 + r) * 1088 + p * 544 + x / 2], w / 2, &c[(size_t)(h + r) * w + p * w / 2]);
+            std::copy_n(&f[(size_t)(fh + y / 2 + row) * fw + p * fw / 2 + x / 2], w / 2,
+                        &c[(size_t)(h + row) * w + p * w / 2]);
     return c;
 }
 
@@ -770,6 +776,70 @@ static void layers_hosting()
 /* The cluster's map hosted (MapFeeds, as the service runs it): its worker
  * scales the host's part, so the service's loop is woken (wake_in_ms) to
  * take the scaled frame and draws it without waiting for another frame. */
+static void wide_hosting()
+{
+    constexpr uint32_t w = 1632, h = 720;
+    std::vector<uint8_t> frame((size_t)w * crk::atlas_height(h));
+    for (size_t i = 0; i < frame.size(); i++)
+        frame[i] = (uint8_t)(i * 13 + i / w * 17);
+    Rig r(false, 6000, false, true, false, w, h);
+    r.pump(2000, &frame);
+    const auto *native = static_cast<const crs::VideoLayer *>(r.map_layer());
+    ok("wide input on the stock slot uses a 1088x480 atlas", native && native->video().w == 1088 &&
+        native->video().h == 480 && r.st().target == "map" && r.st().state == "showing");
+
+    cr::Client theme("theme", r.path);
+    r.other = &theme;
+    cr::LayerOptions bg;
+    bg.target = "panel";
+    const cr::EffectOptions fx{"#version 100\nvoid main(){gl_FragColor=vec4(0.0);}", "", 0};
+    theme.effect(bg, fx);
+    cr::Host host;
+    host.into = "panel"; host.target = "map";
+    host.x = 144; host.y = 78; host.w = 1632; host.h = 540;
+    host.src_w = 1088; host.src_y = 52; host.src_h = 360;
+    host.mask_radius = 72; host.mask_feather = 36;
+    theme.host(host);
+    r.pump(2500, &frame);
+
+    const auto crop = crop_of(frame, 0, 78, 1632, 540, w, h);
+    bool pixels = false;
+    auto atlas_id = [&]() {
+        const auto *graph = r.gpu.graph("panel");
+        if (graph)
+            for (const auto &kv : graph->shown.buffers)
+                if (kv.second.f == crs::TexFormat::R8 && kv.second.px == crop)
+                    return kv.first;
+        return 0;
+    };
+    auto mask = [&]() -> std::vector<float> {
+        const auto *graph = r.gpu.graph("panel");
+        if (graph)
+            for (const auto &kv : graph->shown.quads) {
+                auto u = kv.second.uniforms.find("u_map_mask");
+                if (kv.second.visible && u != kv.second.uniforms.end())
+                    return u->second;
+            }
+        return {};
+    };
+    const int id = atlas_id();
+    ok("wide hosted crop drops 180 source rows and preserves the visible YUV bytes",
+       r.st().state == "showing" && r.st().hosted && id && r.drawing("panel", crop, &pixels) && pixels);
+    ok("theme capability and requested mask are active", theme.takes_host_mask() &&
+       mask() == std::vector<float>{1632, 540, 72, 36});
+
+    host.mask_feather = 60;
+    theme.host(host);
+    r.feed->set_map_zoom(130);
+    r.pump(350);
+    ok("a mask change and live zoom keep the wide atlas", atlas_id() == id &&
+       mask() == std::vector<float>{1632, 540, 72, 60} && r.st().map_zoom == 130);
+    host.mask_radius = host.mask_feather = 0;
+    theme.host(host);
+    r.pump(350);
+    ok("clearing the mask returns to the plain shader on the same atlas", atlas_id() == id && mask().empty());
+}
+
 static void hosted_wake()
 {
     char tmpl[] = "/tmp/woc-hosted-wake-XXXXXX";
@@ -1821,6 +1891,7 @@ int main()
     setvbuf(stdout, nullptr, _IONBF, 0);
     hosting();
     layers_hosting();
+    wide_hosting();
     hosted_wake();
     vpp_hosting();
     always_packed_map();

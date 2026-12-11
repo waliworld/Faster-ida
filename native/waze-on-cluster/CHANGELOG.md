@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Accepts an opt-in 1632×720 input for hosted maps. The host’s source crop is applied before scaling and upload. The stock map slot stays at 1088×480.
+
 ## 1.16.8
 
 Map zoom is applied live on the cluster renderer and saved per driver when driver-specific settings are enabled. Hosted and standalone maps use the same zoom.

@@ -146,6 +146,8 @@ Compositor::~Compositor()
     if (sdf_fx_) gpu_->drop_effect(sdf_fx_);
     for (int fx : edge_fx_)
         if (fx) gpu_->drop_effect(fx);
+    for (int fx : map_mask_fx_)
+        if (fx) gpu_->drop_effect(fx);
     if (cut_fx_) gpu_->drop_effect(cut_fx_);
 }
 
@@ -195,6 +197,20 @@ bool Compositor::edge_effects()
             log_warn("compositor: no edges for hosts' packed videos: %s", why.c_str());
     }
     return edge_fx_[0] != 0;
+}
+
+bool Compositor::map_mask_effects()
+{
+    if (!map_mask_tried_) {
+        map_mask_tried_ = true;
+        std::string why;
+        map_mask_fx_[0] = gpu_->effect(kVideoVertexShader, masked_video_shader(crk::kAtlasFragmentShader).c_str(), &why);
+        if (map_mask_fx_[0])
+            map_mask_fx_[1] = gpu_->effect(kVideoVertexShader, masked_video_shader(crk::kBlockFragmentShader).c_str(), &why);
+        if (!map_mask_fx_[1])
+            log_warn("compositor: hosted map mask unavailable: %s", why.c_str());
+    }
+    return map_mask_fx_[1] != 0;
 }
 
 uint32_t Compositor::admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err)
@@ -2435,10 +2451,26 @@ void Compositor::arrange(int64_t now_ms)
                 mark(e, t.arr.order[pos], t);
             }
             if (e.layer->layer_kind() == LayerKind::Video) {
-                VideoEdge ed = edge_for((int)ti, e);
+                auto *v = static_cast<VideoLayer *>(e.layer.get());
+                const LayerHost *host = layer_host_of((int)ti, e);
+                VideoMask mask = host && host->host.shown ? host->host.mask : VideoMask();
+                /* A hosted map can be feathered independently when it has
+                 * its own texture and no other video has skipped tiles under it. */
+                if (mask.on()) {
+                    const bool overlaps_video = std::any_of(t.arr.drawn.begin(), t.arr.drawn.end(), [&](uint32_t id) {
+                        const Layer &other = *layers_.at(id).layer;
+                        return &other != v && other.layer_kind() == LayerKind::Video &&
+                               overlaps(v->params.rect, other.params.rect);
+                    });
+                    if (overlaps_video || !map_mask_effects())
+                        mask = VideoMask();
+                }
+                const bool mask_changed = v->set_mask(mask, map_mask_fx_[0], map_mask_fx_[1]);
+                VideoEdge ed = v->masked() ? VideoEdge() : edge_for((int)ti, e);
                 if (ed.on() && !edge_effects())
                     ed = VideoEdge();
-                if (static_cast<VideoLayer *>(e.layer.get())->set_edge(ed, edge_fx_[0], edge_fx_[1])) {
+                const bool edge_changed = v->set_edge(ed, edge_fx_[0], edge_fx_[1]);
+                if (mask_changed || edge_changed) {
                     t.dirty = true;
                     mark(e, t.arr.order[pos], t);
                 }

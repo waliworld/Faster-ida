@@ -32,8 +32,8 @@ const char *texture_size_error(uint32_t tex_w, uint32_t tex_h)
         return "texture smaller than 64x32";
     if (tex_w % 2 || tex_h % 2)
         return "texture width and height must be even";
-    if (tex_w > kMapAreaWidth || tex_h > kMapAreaHeight)
-        return "texture larger than the 1088x480 map area";
+    if ((tex_w > kMapAreaWidth || tex_h > kMapAreaHeight) && !wide_map_size(tex_w, tex_h))
+        return "texture must fit 1088x480 or use the 1632x720 wide input";
     if (tex_w % 4)
         return "texture width must be a multiple of 4";
     return nullptr;

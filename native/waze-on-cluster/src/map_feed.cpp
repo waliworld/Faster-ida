@@ -209,7 +209,25 @@ void MapFeed::make_layer()
             part_ = OutputPart{crop.x, crop.y, crop.w, crop.h, dw, dh};
         log_info("render: hosted on %s: the map's %ux%u at %u,%u, as %ux%u%s", host_.into.c_str(), crop.w,
                  crop.h, crop.x, crop.y, dw, dh, part_.set() ? ", made by VPP (hosted_vpp_scale)" : "");
-    } else if (cfg_.target == "hud" && cfg_.scale_down && (sw < cfg_.video.w || sh < cfg_.video.h) && sw >= 64 &&
+    } else if (cfg_.target == "map" && crk::wide_map_size(cfg_.video.w, cfg_.video.h)) {
+        /* Keep the stock map slot sharp and its texture at most the size it
+         * shows. The full-width atlas is useful only in a hosted window. */
+        const uint32_t dw = std::min(sw, crk::kMapAreaWidth), dh = std::min(sh, crk::kMapAreaHeight);
+        if (dw >= 64 && dh >= 32) {
+            vo.w = dw;
+            vo.h = dh;
+            scaling_ = true;
+            shape_ = ScaleShape();
+            shape_.w = shape_.crop_w = cfg_.video.w;
+            shape_.h = shape_.crop_h = cfg_.video.h;
+            shape_.dw = dw;
+            shape_.dh = dh;
+            shape_.level_bits = cfg_.video.level_bits;
+            if (cfg_.vpp_scale)
+                part_ = OutputPart{0, 0, cfg_.video.w, cfg_.video.h, dw, dh};
+        }
+    } else if (cfg_.target == "hud" && (cfg_.scale_down || crk::wide_map_size(cfg_.video.w, cfg_.video.h)) &&
+               (sw < cfg_.video.w || sh < cfg_.video.h) && sw >= 64 &&
                sh >= 32 && sw <= cfg_.video.w && sh <= cfg_.video.h) {
         q.x += (q.w - sw) / 2;
         q.y += (q.h - sh) / 2;

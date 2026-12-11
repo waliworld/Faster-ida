@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+A style can feather a rounded map window through its existing host request. The map keeps its GPU texture and live zoom.
+
 ## 1.9.9
 
 Live map zoom changes video sampling on the GPU without reconfiguring the map feed. Repeated identical effect uniforms skip staging after successful application.

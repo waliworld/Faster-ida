@@ -279,6 +279,8 @@ int serve(Config cfg)
         log_error("tex_size %ux%u: %s", vc.tex_width, vc.tex_height, e);
         return 1;
     }
+    if (crk::wide_map_size(vc.tex_width, vc.tex_height))
+        log_info("map input: 1632x720 wide canvas; confirm the actual stream size in the decoder log");
     if (const char *why = parse_source_crop(cfg.str("src_crop"), &vc.src_crop))
         log_warn("src_crop = %s is ignored: %s; the whole picture is the map", cfg.str("src_crop").c_str(), why);
     struct Range { const char *key; long lo, hi; } ranges[] = {

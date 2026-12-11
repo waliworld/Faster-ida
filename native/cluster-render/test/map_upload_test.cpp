@@ -77,6 +77,8 @@ static void test_geometry()
     ok("square texture in the map slot: pillarboxed", quad_is(map_quad(1088, 480, 480, 480), 304, 0, 480, 480));
 
     ok("1088x480 is a valid texture", texture_size_error(1088, 480) == nullptr);
+    ok("1632x720 is a valid wide input", texture_size_error(1632, 720) == nullptr);
+    ok("1632x600 is an unsupported wide size", texture_size_error(1632, 600) != nullptr);
     ok("720x320 is a valid texture", texture_size_error(720, 320) == nullptr);
     ok("larger than the map area is refused", texture_size_error(1090, 480) != nullptr);
     ok("odd size is refused", texture_size_error(1087, 480) != nullptr);

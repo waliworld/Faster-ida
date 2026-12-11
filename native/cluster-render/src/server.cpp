@@ -1345,6 +1345,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"render_state", "1"},
                                  {"samplers", "1"},
                                  {"host_layers", "1"},
+                                 {"host_mask", "1"},
                                  {"host_hide", "1"},
                                  {"fresh_ms", "1"},
                                  {"canvas", "1"},
@@ -2000,6 +2001,16 @@ void Server::op_host(Client &c, uint32_t ref, const cr::Json &j)
     h.edge.fade = (uint32_t)ev[2];
     h.edge.dim = (uint32_t)ev[3];
     h.edge.blur = (uint32_t)ev[4];
+    if (from_layers) {
+        double radius = 0, feather = 0;
+        if (!num(j, "mask_radius", 0, 360, &radius, &err) ||
+            !num(j, "mask_feather", 0, 180, &feather, &err)) {
+            refuse(err);
+            return;
+        }
+        h.mask.radius = (unsigned)radius;
+        h.mask.feather = (unsigned)feather;
+    }
     if (from_layers ? !comp_->host_layers(c.id, into, hosted, h, &err) : !comp_->host(c.id, scene, hosted, h, &err)) {
         refuse(err);
         return;

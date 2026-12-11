@@ -24,6 +24,10 @@ namespace crk {
 
 constexpr uint32_t kMapAreaWidth = 1088;
 constexpr uint32_t kMapAreaHeight = 480;
+constexpr uint32_t kWideMapWidth = 1632;
+constexpr uint32_t kWideMapHeight = 720;
+
+inline bool wide_map_size(uint32_t w, uint32_t h) { return w == kWideMapWidth && h == kWideMapHeight; }
 
 /* Scene pixels. The quad is centred on both axes, so y is the same measured
  * from the top or (as the scene's camera does) from the bottom. */
@@ -35,8 +39,8 @@ QuadRect map_quad(uint32_t scene_w, uint32_t scene_h, uint32_t tex_w, uint32_t t
 
 /* Why a tex_w x tex_h frame cannot be the map texture (its 4:2:0 atlas,
  * yuv_atlas.h), or null. Both sides even (the H.264 4:2:0 picture the phone
- * sends), at least 64x32, and at most the map area: more pixels than the area
- * shows are only scaled away. The width is a multiple of 4, so every atlas
+ * sends), at least 64x32, and at most the map area or exactly 1632x720 for a wide input.
+ * The stock slot's size stays 1088x480. The width is a multiple of 4, so every atlas
  * row is a whole number of 4-byte words (GL's default unpack alignment). */
 const char *texture_size_error(uint32_t tex_w, uint32_t tex_h);
 
