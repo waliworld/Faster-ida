@@ -30,6 +30,10 @@
                 <property id="2" value="0"/>
                 <property id="3" value="3"/>
             </component>
+            <component id="99" type="dropDownMenu" widget="LT_DropDownMenu_1Row_2Col3070">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
+            </component>
             <component id="96" type="label" widget="LT_Label_1Row">
                 <property id="2" value="1"/>
                 <property id="3" value="0"/>
@@ -37,6 +41,10 @@
             <component id="21" type="label" widget="LT_Label_1Row">
                 <property id="2" value="1"/>
                 <property id="3" value="0"/>
+            </component>
+            <component id="101" type="button" widget="LT_Button_1Row">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
             </component>
             <component id="93" type="label" widget="LT_Label_Header_1Row">
                 <property id="2" value="0"/>
@@ -229,6 +237,26 @@
                 <property id="2" value="1"/>
                 <property id="3" value="3"/>
             </component>
+        </layoutGroup>
+    </container>
+    <container id="3" type="state" widget="LT_State_Laptimer">
+        <property id="9" value="1"/>
+        <layoutGroup id="500" name="Titlebar">
+            <component id="110" type="title"/>
+        </layoutGroup>
+        <layoutGroup id="600" name="List">
+            <property id="3" value="1"/>
+            <component id="111" type="label" widget="LT_Label_1Graphic_Scalable">
+                <property id="2" value="1"/>
+                <property id="3" value="0"/>
+            </component>
+        </layoutGroup>
+        <layoutGroup id="700" name="Bar">
+            <property id="3" value="1"/>
+            <component id="112" type="button" widget="LT_Button_1Row_Laptimer"><property id="3" value="3"/></component>
+            <component id="113" type="button" widget="LT_Button_1Row_Laptimer"><property id="3" value="3"/></component>
+            <component id="114" type="button" widget="LT_Button_1Row_Laptimer"><property id="3" value="3"/></component>
+            <component id="115" type="button" widget="LT_Button_1Row_Laptimer"><property id="3" value="3"/></component>
         </layoutGroup>
     </container>
 </application>

@@ -27,6 +27,8 @@ function status(control, preview) {
         layoutLimited: !!render.cluster_layout_limited,
         canDisplay: control.canChooseShownOn(),
         canLayout: control.canSetClusterLayout(),
+        canZoom: control.canSetMapZoom(),
+        zoom: control.mapZoom(),
         hud: control.hudOn() === true,
         hudStep: control.hudSizeStep(),
         hudSize: control.hudSizeText().replace(/^Size: /, ''),
@@ -53,6 +55,10 @@ function apply(control, api, request) {
     case 'cluster-size':
         if (!api.canLayout || !api.customLayout || !Number.isInteger(value) || value < 0 || value > CLUSTER_SIZE_STEPS) return false;
         control.setClusterSizeStep(value);
+        return true;
+    case 'map-zoom':
+        if (!api.canZoom || !Number.isInteger(value) || value < 100 || value > 160) return false;
+        control.setMapZoom(value);
         return true;
     case 'cluster-position':
         if (!api.canLayout || !api.customLayout || api.clusterStep === CLUSTER_SIZE_STEPS ||

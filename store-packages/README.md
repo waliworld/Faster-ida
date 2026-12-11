@@ -1,21 +1,20 @@
 # Faster-ida packages for MGU Store
 
-Follow the **main** branch of **waliworld/Faster-ida** in MGU Store on
-iDrive 7. Update **Maps on cluster** to 1.7.8 to install Waze on Cluster
-1.16.7 as its background tool. Cluster renderer 1.9.8 is available
-from the same source.
+Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
+Update **Maps on cluster** to 1.7.9. The app needs Waze on Cluster 1.16.8
+and Cluster renderer 1.9.9 from the same source.
 
-Under **Map display**, use **Size** for 50–100% in 5% steps and
-**Position** for the centre, sides or corners. Hosted and standalone maps
-keep separate settings. Hosted layouts stay inside the style's window.
-The HUD controls appear when the HUD map is enabled.
+On an iDrive with a compatible `mgu-render` service, the app tile opens a
+GPU-drawn overview with live zoom buttons and a layout preview. The car's
+controller and native buttons handle navigation. If the graphics service is
+unavailable, the tile opens the BMW settings menu.
 
-Layout changes apply live. Initial projection activation can still
-require the head unit's next start. The app package includes the browser
-dashboard files and settings adapter. Opening the dashboard from the
-iDrive tile requires the custom-view launcher.
+The settings menu has independent controls for map zoom, map size and map
+position. Map zoom ranges from 100% to 160% in 10% steps and works with
+standalone maps and maps hosted inside a cluster style. Size ranges from
+50% to 100% in 5% steps. Zoom changes apply live. Initial phone projection
+activation can still require the head unit's next start.
 
 Run `node store-packages/check.js` to verify the branch installer inputs.
 
-[Maps release source](https://github.com/waliworld/Faster-ida/tree/f4e59ae179e359b7b60bc9266a57a07e9da539ff)
-· [Archive checksums](https://github.com/waliworld/Faster-ida/blob/main/catalog.json)
+[Archive checksums](https://github.com/waliworld/Faster-ida/blob/main/catalog.json)

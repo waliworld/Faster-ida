@@ -3,6 +3,8 @@
 (function () {
     var controls = document.querySelectorAll('button[data-action]');
     var connection = document.getElementById('connection');
+    var mapZoom = document.getElementById('map-zoom');
+    var zoomLabel = document.getElementById('map-zoom-label');
     var hudSize = document.getElementById('hud-size');
     var mapPreview = document.getElementById('map-preview');
     var clusterSize = document.getElementById('cluster-size');
@@ -54,6 +56,9 @@
         connection.textContent = message || label;
         connection.parentNode.classList.toggle('ready', state.ready && !message);
         document.getElementById('placement').textContent = state.hosted ? 'Inside cluster style' : '';
+        mapZoom.disabled = !state.canZoom;
+        mapZoom.value = state.zoom === null ? 100 : state.zoom;
+        zoomLabel.textContent = state.zoom === null ? '—' : state.zoom + '%';
         activePosition = state.clusterPosition;
         var sizeEnabled = state.canLayout && state.customLayout;
         clusterSize.disabled = !sizeEnabled;
@@ -115,7 +120,10 @@
             connection.textContent = 'Disconnected';
             connection.parentNode.classList.remove('ready');
             Array.prototype.forEach.call(controls, function (button) { button.disabled = true; });
-            hudSize.disabled = true;
+            mapZoom.disabled = true;
+    mapZoom.addEventListener('input', function () { zoomLabel.textContent = mapZoom.value + '%'; });
+    mapZoom.addEventListener('change', function () { set('map-zoom', Number(mapZoom.value)); });
+    hudSize.disabled = true;
             clusterSize.disabled = true;
         });
     }
