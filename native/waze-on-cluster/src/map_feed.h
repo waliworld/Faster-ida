@@ -110,6 +110,7 @@ struct FeedConfig {
     cr::VideoOptions video;   /* w and h are the decoded frame's */
     MapRect rect;             /* where in the target; unset: the map area */
     unsigned cluster_layout = 0;   /* see cluster_layout.h */
+    unsigned map_zoom = 100;
     unsigned hosted_layout = 0;    /* layout inside the style’s window */
     bool guide_hold = true;   /* the layer's guide_hold: BMW's turn box hidden while the map shows */
     /* On the HUD: the map's width in percent of the HUD's (its height follows
@@ -160,6 +161,7 @@ struct FeedStatus {
     bool cluster = true;           /* the cluster setting (MapFeeds) */
     unsigned cluster_layout = 0;
     unsigned hosted_layout = 0;
+    unsigned map_zoom = 0;  /* zero when the renderer lacks video zoom */
     bool cluster_layout_limited = false;
     bool hud = false;              /* the HUD setting (MapFeeds) */
     std::string hud_state = "off";   /* off, disabled, or the HUD feed's state */
@@ -218,6 +220,7 @@ public:
     bool card_drawn() const { return card_layer_ != 0; }
     const std::string &target() const { return cfg_.target; }
     void set_cluster_layout(unsigned layout, bool for_host = false);
+    void set_map_zoom(unsigned zoom);
     /* The HUD map's size (FeedConfig::hud_width_pct), applied at once to a
      * map on the HUD. */
     void set_hud_width(unsigned pct);

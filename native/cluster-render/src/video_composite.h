@@ -115,6 +115,7 @@ public:
     /* A client video layer drawn through the composite from now (already a
      * source, video_layer.h), or no more. */
     void add(uint32_t id, VideoLayer *src);
+    void update_zoom(uint32_t id);
     void remove(uint32_t id);
     bool has(uint32_t id) const;
     size_t sources() const { return src_.size(); }

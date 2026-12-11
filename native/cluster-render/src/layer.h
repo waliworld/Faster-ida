@@ -118,6 +118,7 @@ private:
         UniformType type = UniformType::Float;
         uint32_t elements = 1;
         bool dirty = true;
+        bool accepted = false;
     };
     std::map<std::string, Value> values_;
     std::set<std::string> linked_;

@@ -86,6 +86,7 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"cluster\":" + (s.cluster ? "1" : "0") +
            ",\"cluster_layout\":" + std::to_string(s.cluster_layout) +
            ",\"hosted_layout\":" + std::to_string(s.hosted_layout) +
+           (s.map_zoom ? ",\"map_zoom\":" + std::to_string(s.map_zoom) : "") +
            ",\"layout_max\":" + std::to_string(kClusterLayoutMax) +
            (s.cluster_layout_limited ? ",\"cluster_layout_limited\":1" : "") +
            ",\"hud\":" + (s.hud ? "1" : "0") + ",\"hud_state\":" + json_escape(s.hud_state) +
@@ -140,6 +141,13 @@ public:
             }
         } else if (cmd == "cluster" && on != msg.end() && (on->second == "0" || on->second == "1")) {
             feeds_->set_cluster(on->second == "1");
+        } else if (cmd == "map-zoom" && msg.count("zoom")) {
+            const std::string &zoom = msg.at("zoom");
+            if (zoom.size() == 3 && std::all_of(zoom.begin(), zoom.end(), [](char c) { return c >= '0' && c <= '9'; })) {
+                const unsigned value = (unsigned)std::strtoul(zoom.c_str(), nullptr, 10);
+                if (value >= 100 && value <= 160)
+                    feeds_->set_map_zoom(value);
+            }
         } else if ((cmd == "cluster-layout" || cmd == "hosted-layout") && msg.count("layout")) {
             const std::string &layout = msg.at("layout");
             if (!layout.empty() && layout.size() <= 2 &&
@@ -277,7 +285,7 @@ int serve(Config cfg)
         {"dirty_threshold", 0, 64}, {"dirty_settle_ms", 0, 3600000}, {"tex_level_bits", 0, 3},
         {"target_fps", 0, 60},      {"picture_fps", 0, 60},          {"pan_blocks", 0, 1},
         {"stall_ms", 1000, 600000},
-        {"cluster", 0, 1},          {"cluster_layout", 0, kClusterLayoutMax}, {"hosted_layout", 0, kClusterLayoutMax},        {"hud", 0, 1}, {"hud_fps", 1, 30},
+        {"cluster", 0, 1},          {"cluster_layout", 0, kClusterLayoutMax}, {"hosted_layout", 0, kClusterLayoutMax}, {"map_zoom", 100, 160},        {"hud", 0, 1}, {"hud_fps", 1, 30},
         {"hud_width_pct", 0, 100},  {"hud_offset_x", -800, 800},     {"hud_offset_y", -800, 800},
         {"hud_scale_down", 0, 1},   {"hud_round_corners", 0, 1},     {"hud_black_background", 0, 1},
         {"hud_keep_shown", 0, 1},
@@ -325,6 +333,7 @@ int serve(Config cfg)
         log_warn("map_rect = %s is ignored: %s; the map area instead", cfg.str("map_rect").c_str(), why);
     fc.cluster_layout = (unsigned)cfg.num("cluster_layout");
     fc.hosted_layout = (unsigned)cfg.num("hosted_layout");
+    fc.map_zoom = (unsigned)cfg.num("map_zoom");
     fc.hud_width_pct = (unsigned)cfg.num("hud_width_pct");
     if (fc.hud_width_pct && fc.hud_width_pct < 20) {
         log_warn("hud_width_pct %u: 0 or 20-100; the default box instead", fc.hud_width_pct);

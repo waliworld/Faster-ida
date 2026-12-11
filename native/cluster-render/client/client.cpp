@@ -173,6 +173,7 @@ void Client::disconnect(int64_t now_ms)
     }
     for (auto &kv : layers_)
         kv.second.sent = false;
+    video_zoom_ = false;
     repeats_ = always_packed_ = preload_ = others_fps_ = render_state_ = samplers_ = host_layers_ = host_hide_ = fresh_ms_ = canvas_ = curves_ = nodes_ = draw_ = instances_ = cube_ = values_ = shm_frames_ = bin_slot_ = scene_anim_ = over_order_ = text_ = false;
     shm_.clear();
     shm_due_.clear();
@@ -268,6 +269,7 @@ void Client::read_events()
             render_state_ = j["render_state"] == "1";
             samplers_ = j["samplers"] == "1";
             host_layers_ = j["host_layers"] == "1";
+            video_zoom_ = j["video_zoom"] == "1";
             host_hide_ = j["host_hide"] == "1";
             fresh_ms_ = j["fresh_ms"] == "1";
             canvas_ = j["canvas"] == "1";
@@ -663,6 +665,8 @@ std::string Client::layer_json(uint32_t ref, const Layer &l) const
             kv.push_back({"always_packed", "1"});
         if (l.vo.fresh_ms)
             kv.push_back({"fresh_ms", num(l.vo.fresh_ms)});
+        if (video_zoom_ && l.vo.zoom != 100)
+            kv.push_back({"zoom", num(l.vo.zoom)});
     } else if (l.kind == "image") {
         kv.push_back({"iw", num(l.io.w)});
         kv.push_back({"ih", num(l.io.h)});
@@ -1068,6 +1072,18 @@ void Client::edit(uint32_t ref, const std::string &lines)
     }
     queue(json_object({{"op", json_quote("edit")}, {"ref", num(ref)}, {"lines", json_quote(lines)}}));
     send_now();
+}
+
+void Client::video_zoom(uint32_t ref, unsigned zoom)
+{
+    auto it = layers_.find(ref);
+    if (it == layers_.end() || it->second.kind != "video" || zoom < 100 || zoom > 160 || it->second.vo.zoom == zoom)
+        return;
+    it->second.vo.zoom = zoom;
+    if (video_zoom_) {
+        queue_for(ref, json_object({{"op", json_quote("video_zoom")}, {"ref", num(ref)}, {"zoom", num(zoom)}}));
+        send_now();
+    }
 }
 
 void Client::set(uint32_t ref, const LayerOptions &lo)

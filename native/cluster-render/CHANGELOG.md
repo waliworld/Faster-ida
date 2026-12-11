@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Live map zoom changes video sampling on the GPU without reconfiguring the map feed. Repeated identical effect uniforms skip staging after successful application.
+
 ## 1.9.8
 
 Effect layers that move across a stable map window reuse their stack order and still update coverage. A move that changes host overlap runs full arrangement. Repeated positions skip redundant placement and flush work.

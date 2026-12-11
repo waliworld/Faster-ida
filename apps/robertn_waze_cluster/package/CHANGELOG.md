@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The app opens a GPU-drawn overview when a compatible mgu-render is available. Use Zoom in and Zoom out to adjust the cluster map from 100 to 160 percent. The Settings menu retains size, position, and zoom controls.
+
 ## 1.7.8
 
 Map size and position are independent. Choose 50–100% in 5% steps and move the map in nine directions inside its available area. The first screen keeps a stable map status while frame counters change.

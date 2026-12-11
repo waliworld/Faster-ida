@@ -29,6 +29,7 @@ precision highp float;
 uniform sampler2D u_image;
 uniform vec2 u_size;
 uniform vec4 u_edge;
+uniform vec2 u_video_view;
 uniform vec2 u_look;
 uniform float u_opacity;
 varying vec2 v_uv;
@@ -42,7 +43,7 @@ vec3 rgb_at(float px, float inv_x, float ly_uv, float cy_uv, float xmax, float c
 }
 void main() {
     float d = mix(u_edge.y, u_edge.z, v_uv.y);
-    float x = v_uv.x * u_size.x;
+    float x = (v_uv.x * u_video_view.x + u_video_view.y) * u_size.x;
     float s = u_look.y;
     vec2 inv = 1.0 / vec2(u_size.x, u_size.y * 1.5);
     float ly_uv = u_edge.x * inv.y;
@@ -70,6 +71,7 @@ precision highp float;
 uniform sampler2D u_image;
 uniform vec2 u_size;
 uniform vec4 u_edge;
+uniform vec2 u_video_view;
 uniform vec2 u_look;
 uniform float u_opacity;
 varying vec2 v_uv;
@@ -99,7 +101,7 @@ vec3 rgb_at(float px, float inv_tx, float ty, float qy, float xmax) {
 }
 void main() {
     float d = mix(u_edge.y, u_edge.z, v_uv.y);
-    float x = v_uv.x * u_size.x;
+    float x = (v_uv.x * u_video_view.x + u_video_view.y) * u_size.x;
     float s = u_look.y;
     float py = clamp(floor(u_edge.x), 0.0, u_size.y - 1.0);
     float blky = floor(py * 0.25);
@@ -414,8 +416,10 @@ bool VideoLayer::ensure_block_resources()
 bool VideoLayer::make_atlas_quads(Graph *g)
 {
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
+    const auto view = video_sample(p_.zoom);
     atlas_quad_ = g->quad(atlas_effect_, drawn_params().rect);
     return atlas_quad_ && g->turn(atlas_quad_, drawn_params().turn()) && g->texture(atlas_quad_, "u_image", atlas_buf_) &&
+           g->uniform(atlas_quad_, "u_video_view", view.data(), 2) &&
            g->uniform(atlas_quad_, "u_size", size, 2) && g->uniform(atlas_quad_, "u_opacity", &zero, 1) &&
            g->show(atlas_quad_, false) && g->order(atlas_quad_, order_);
 }
@@ -423,8 +427,10 @@ bool VideoLayer::make_atlas_quads(Graph *g)
 bool VideoLayer::make_block_quads(Graph *g)
 {
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
+    const auto view = video_sample(p_.zoom);
     block_quad_ = g->quad(block_effect_, drawn_params().rect);
     return block_quad_ && g->turn(block_quad_, drawn_params().turn()) && g->texture(block_quad_, "u_image", block_buf_[0]) &&
+           g->uniform(block_quad_, "u_video_view", view.data(), 2) &&
            g->uniform(block_quad_, "u_size", size, 2) && g->uniform(block_quad_, "u_opacity", &zero, 1) &&
            g->show(block_quad_, false) && g->order(block_quad_, order_ + 1);
 }
@@ -434,6 +440,25 @@ void VideoLayer::drop_quads()
     if (atlas_quad_) g_->drop_quad(atlas_quad_);
     if (block_quad_) g_->drop_quad(block_quad_);
     drop_edge_quads();
+}
+
+bool VideoLayer::set_zoom(unsigned zoom)
+{
+    if (p_.zoom == zoom)
+        return false;
+    p_.zoom = zoom;
+    if (g_) {
+        const auto view = video_sample(zoom);
+        if (atlas_quad_)
+            g_->uniform(atlas_quad_, "u_video_view", view.data(), 2);
+        if (block_quad_)
+            g_->uniform(block_quad_, "u_video_view", view.data(), 2);
+        for (auto &kind : edge_quad_)
+            for (int side = 0; side < 2; ++side)
+                if (kind[side])
+                    edge_view(kind[side], side);
+    }
+    return true;
 }
 
 bool VideoLayer::set_edge(const VideoEdge &e, int atlas_effect, int block_effect)
@@ -459,8 +484,6 @@ void VideoLayer::make_edge_quads()
         return;
     const Rect r = edge_at_ = drawn_params().rect;
     const float size[2] = {(float)p_.w, (float)p_.h}, zero = 0.0f;
-    const float look[2] = {(float)edge_.dim, r.w ? (float)edge_.blur * p_.w / r.w : 0.0f};
-    const uint32_t in = std::min(kEdgeInset, p_.h - 1);
     for (int k = p_.always_packed ? 1 : 0; k < (p_.pan_blocks && block_buf_[0] ? 2 : 1); k++)
         for (int side = 0; side < 2; side++) {
             const uint32_t past = side ? edge_.bottom : edge_.top;
@@ -468,20 +491,29 @@ void VideoLayer::make_edge_quads()
                 continue;
             const Rect er = side ? Rect{r.x, r.y + (int32_t)(r.h - edge_.fade), r.w, edge_.fade + past}
                                  : Rect{r.x, r.y - (int32_t)past, r.w, past + edge_.fade};
-            const float e[4] = {(float)(side ? p_.h - 1 - in : in) + 0.5f, side ? -(float)edge_.fade : (float)past,
-                                side ? (float)past : -(float)edge_.fade, (float)edge_.fade};
             int &q = edge_quad_[k][side];
             q = g_->quad(edge_fx_[k], er);
             if (q && !(g_->texture(q, "u_image", k ? block_buf_[block_bank_] : atlas_buf_) &&
-                       g_->uniform(q, "u_size", size, 2) && g_->uniform(q, "u_edge", e, 4) &&
-                       g_->uniform(q, "u_look", look, 2) && g_->uniform(q, "u_opacity", &zero, 1) &&
-                       g_->order(q, order_ + 2))) {
+                       g_->uniform(q, "u_size", size, 2) && g_->uniform(q, "u_opacity", &zero, 1) &&
+                       edge_view(q, side) && g_->order(q, order_ + 2))) {
                 g_->drop_quad(q);
                 q = 0;
             }
         }
     show_quads(blocks_shown_);
     set_opacity();
+}
+
+bool VideoLayer::edge_view(int quad, int side)
+{
+    const auto view = video_sample(p_.zoom);
+    const uint32_t in = std::min(kEdgeInset, p_.h - 1);
+    const float past = (float)(side ? edge_.bottom : edge_.top), fade = (float)edge_.fade;
+    const float row = ((float)(side ? p_.h - 1 - in : in) + 0.5f) * view[0] + p_.h * view[1];
+    const float edge[4] = {row, side ? -fade : past, side ? past : -fade, fade};
+    const float look[2] = {(float)edge_.dim, edge_at_.w ? (float)edge_.blur * p_.w * view[0] / edge_at_.w : 0.0f};
+    return g_->uniform(quad, "u_video_view", view.data(), 2) &&
+           g_->uniform(quad, "u_edge", edge, 4) && g_->uniform(quad, "u_look", look, 2);
 }
 
 void VideoLayer::drop_edge_quads()

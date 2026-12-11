@@ -287,8 +287,8 @@ async function main() {
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
         'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocClusterLayout Cluster map layout: Standard',
-        'wocClusterSize Size: 100 %', 'wocClusterPosition Position: Centre',
-        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off',
+        'wocClusterSize Size: 100 %', 'wocClusterPosition Position: Centre', 'wocClusterZoom Map zoom: 100 %',
+        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocOverview Map display',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
         'wocHeadGeneral General', 'wocProfile Own settings for this driver', 'wocProfileStatus ',
@@ -324,7 +324,7 @@ async function main() {
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
     assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
-        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
+        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocOverview', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
         'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +

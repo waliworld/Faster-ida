@@ -32,6 +32,8 @@ bool Uniforms::set(const std::string &name, const float *v, int n)
     if ((it == values_.end() && values_.size() >= kMaxNames) || floats_ - old + (size_t)n > kMaxFloats)
         return false;
     Value &u = values_[name];
+    if (u.n == n && (u.dirty || u.accepted) && std::memcmp(u.v.data(), v, (size_t)n * sizeof(float)) == 0)
+        return true;
     floats_ = floats_ - old + (size_t)n;
     u.v.assign(v, v + n);
     u.n = n;
@@ -48,6 +50,9 @@ bool Uniforms::set(const std::string &name, UniformType t, const float *v, uint3
     if ((it == values_.end() && values_.size() >= kMaxNames) || floats_ - old + n > kMaxFloats)
         return false;
     Value &u = values_[name];
+    if (!u.n && u.type == t && u.elements == elements && old == n && old && (u.dirty || u.accepted) &&
+        std::memcmp(u.v.data(), v, n * sizeof(float)) == 0)
+        return true;
     floats_ = floats_ - old + n;
     u.v.assign(v, v + n);
     u.n = 0;
@@ -95,6 +100,7 @@ bool Uniforms::stage(Graph *g, int drawable)
             continue;
         const bool went = u.n ? g->uniform(drawable, kv.first.c_str(), u.v.data(), u.n)
                               : g->uniform_array(drawable, kv.first.c_str(), u.type, u.v.data(), u.elements);
+        u.accepted = went;
         if (!went)
             u.dirty = false;
         else

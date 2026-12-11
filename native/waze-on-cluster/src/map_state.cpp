@@ -14,7 +14,7 @@
 
 namespace woc {
 
-const char *const kMapStateKeys[8] = {"cluster", "cluster_layout", "hosted_layout", "hud", "hud_width_pct",
+const char *const kMapStateKeys[9] = {"cluster", "cluster_layout", "hosted_layout", "map_zoom", "hud", "hud_width_pct",
                                       "hud_offset_x", "hud_offset_y", "hud_keep_shown"};
 
 namespace {
@@ -35,6 +35,8 @@ bool valid(const std::string &key, const std::string &value)
         return false;
     if (key == "cluster_layout" || key == "hosted_layout")
         return v >= 0 && v <= kClusterLayoutMax;
+    if (key == "map_zoom")
+        return v >= 100 && v <= 160;
     if (key == "hud_width_pct")
         return v == 0 || (v >= 20 && v <= 100);
     if (key == "hud_offset_x" || key == "hud_offset_y")

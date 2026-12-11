@@ -171,6 +171,8 @@ void MapFeed::make_layer()
      * renderer and packed motion need), drawn 1:1 centred where the quad
      * was. On the cluster the KOMBI scales a map_rect itself. */
     cr::VideoOptions vo = cfg_.video;
+    if (cfg_.target == "map")
+        vo.zoom = cfg_.map_zoom;
     scaling_ = false;
     const uint32_t sw = q.w & ~3u, sh = q.h & ~3u;
     if (hosted()) {
@@ -368,6 +370,13 @@ void MapFeed::sync_card()
         card_lo_ = lo;
         client_.set(card_layer_, lo);
     }
+}
+
+void MapFeed::set_map_zoom(unsigned zoom)
+{
+    cfg_.map_zoom = zoom;
+    if (layer_ && cfg_.target == "map")
+        client_.video_zoom(layer_, zoom);
 }
 
 void MapFeed::set_cluster_layout(unsigned layout, bool for_host)
@@ -892,6 +901,8 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
     s.hud_width_pct = cfg_.hud_width_pct;
     s.cluster_layout = cfg_.cluster_layout;
     s.hosted_layout = cfg_.hosted_layout;
+    if (cfg_.target == "map" && client_.takes_video_zoom())
+        s.map_zoom = cfg_.map_zoom;
     s.cluster_layout_limited = cluster_layout_limited_;
     s.hud_offset_x = placed_x_;
     s.hud_keep_shown = cfg_.hud_keep_shown;

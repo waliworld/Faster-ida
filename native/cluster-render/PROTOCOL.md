@@ -27,6 +27,14 @@ client is `include/cluster_render/client.h`, the Node 8 client
 assets and layers again, with their pixels, uniforms, parts and geometry,
 binds and animations.
 
+## Video zoom
+
+The hello response advertises `video_zoom: 1` when supported. Set the integer
+`zoom` (100–160) when creating a video layer or send
+`{"op":"video_zoom","ref":"map","zoom":130}` to a live video layer. The
+renderer zooms into the centre of the sampled image without changing the
+layer’s output rectangle or requesting a fresh frame. The default is 100.
+
 ## Client to service
 
 Every JSON message has `op`. A client names its layers, scenes and assets

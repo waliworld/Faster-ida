@@ -377,6 +377,10 @@ function shownOnOf(rs) {
     return cluster && hud ? 'both' : cluster ? 'cluster' : hud ? 'hud' : 'off';
 }
 
+function validMapZoom(value) {
+    return Number.isInteger(value) && value >= 100 && value <= 160;
+}
+
 /* The render's commands for map settings as patchd keeps them: a display
  * turned on first, so a switch from one display to the other never passes
  * through neither, then the HUD's size, place and whether it stays shown
@@ -395,6 +399,9 @@ function renderCommands(s, status) {
     if ((!status || status.hosted_layout !== undefined) && layoutSupported(s.hosted_layout, status)) {
         commands.push({ cmd: 'hosted-layout', layout: String(s.hosted_layout) });
     }
+    if (validMapZoom(s.map_zoom) && (!status || validMapZoom(status.map_zoom))) {
+        commands.push({ cmd: 'map-zoom', zoom: String(s.map_zoom) });
+    }
     return commands;
 }
 
@@ -404,6 +411,7 @@ function renderShows(rs, s) {
         rs.hud_x === s.hud_offset_x && rs.hud_y === s.hud_offset_y &&
         (!validClusterLayout(rs.cluster_layout) || !layoutSupported(s.cluster_layout, rs) || rs.cluster_layout === s.cluster_layout) &&
         (!validClusterLayout(rs.hosted_layout) || !layoutSupported(s.hosted_layout, rs) || rs.hosted_layout === s.hosted_layout) &&
+        (!validMapZoom(rs.map_zoom) || !validMapZoom(s.map_zoom) || rs.map_zoom === s.map_zoom) &&
         (!(s.hud_keep_shown === 0 || s.hud_keep_shown === 1) || rs.hud_keep_shown === undefined || rs.hud_keep_shown === s.hud_keep_shown);
 }
 
@@ -459,6 +467,7 @@ class WazeClusterControl extends EventEmitter {
             this._askedShownOn = null;
             this._clearAskedHud();
             this._clearAskedClusterLayout();
+            this._clearAskedZoom();
             this.emit('change');
         };
         this.render.on('connect', reset);
@@ -504,6 +513,7 @@ class WazeClusterControl extends EventEmitter {
         this._askedShownOn = null;
         this._clearAskedHud();
         this._clearAskedClusterLayout();
+        this._clearAskedZoom();
         clearTimeout(this._askedPosTimer);
         this._askedPos = null;
     }
@@ -550,7 +560,8 @@ class WazeClusterControl extends EventEmitter {
         }
         this._stored = null;
         const s = st.settings;
-        const asked = !!this._askedShownOn || this._askedHud != null || !!this._askedPos || this._askedClusterLayout != null;
+        const asked = !!this._askedShownOn || this._askedHud != null || !!this._askedPos ||
+            this._askedClusterLayout != null || this._askedZoom != null;
         if (asked && !st.moved) {
             this._storedShown(null, true);
             return;
@@ -581,6 +592,7 @@ class WazeClusterControl extends EventEmitter {
         this._storedShown(null, true);
         this._clearAskedHud();
         this._clearAskedClusterLayout();
+        this._clearAskedZoom();
         this.render.close();
         this.patch.close();
         this.renderStatus = null;
@@ -768,6 +780,37 @@ class WazeClusterControl extends EventEmitter {
         clearTimeout(this._askedClusterTimer);
         this._askedClusterTimer = null;
         this._askedClusterLayout = null;
+    }
+
+    mapZoom() {
+        const zoom = this.renderStatus && this.renderStatus.map_zoom;
+        return !this._loading() && validMapZoom(zoom) ? this._askedZoom || zoom : null;
+    }
+
+    canSetMapZoom() {
+        return this.mapZoom() !== null && this.canChooseShownOn() && this.clusterOn() === true;
+    }
+
+    setMapZoom(zoom) {
+        if (!validMapZoom(zoom) || !this.canSetMapZoom() || zoom === this.mapZoom()) return;
+        this._clearAskedZoom();
+        this._askedZoom = zoom;
+        this._zoomTimer = setTimeout(() => {
+            this._clearAskedZoom();
+            this.emit('change');
+        }, HUD_ASKED_MS);
+        this._write([[{ cmd: 'map-zoom', zoom: String(zoom) }, { cmd: 'map-zoom', map_zoom: zoom }]]);
+        this.emit('change');
+    }
+
+    zoomMap(step) {
+        const zoom = this.mapZoom();
+        if (zoom !== null) this.setMapZoom(Math.max(100, Math.min(160, zoom + step)));
+    }
+
+    _clearAskedZoom() {
+        clearTimeout(this._zoomTimer);
+        this._askedZoom = null;
     }
 
     /* ---- the HUD map's size ---- */
@@ -1444,6 +1487,7 @@ class WazeClusterControl extends EventEmitter {
         if (msg.ev === 'status') {
             const countersOnly = renderCountersOnly(this.renderStatus, msg);
             this.renderStatus = msg;
+            if (msg.map_zoom === this._askedZoom) this._clearAskedZoom();
             const layout = this._askedClusterLayout;
             if (layout && msg[layout.key] === layout.layout) {
                 this._clearAskedClusterLayout();
@@ -1477,7 +1521,7 @@ class WazeClusterControl extends EventEmitter {
             this._noteCardAsked(msg);
             this._wake();
             this.emit('change');
-        } else if (/^(cluster|cluster-layout|hosted-layout|hud|hud-size|hud-pos|hud-keep-shown)-reply$/.test(msg.ev)) {
+        } else if (/^(cluster|cluster-layout|hosted-layout|map-zoom|hud|hud-size|hud-pos|hud-keep-shown)-reply$/.test(msg.ev)) {
             if (!msg.ok) {
                 this._log.info(`patchd did not save the setting: ${msg.reason || 'refused'}`);
             }

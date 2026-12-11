@@ -689,14 +689,24 @@ bool CompositeVideo::make_quad(Graph *g, Source &s, bool blocks, int bank)
     return true;
 }
 
+void CompositeVideo::update_zoom(uint32_t id)
+{
+    Source *s = find(id);
+    if (s && g_)
+        view_uniforms(*s);
+}
+
 void CompositeVideo::view_uniforms(Source &s)
 {
     const PixelRect c = in_canvas(s.placed.w ? s.placed : clip_);
     const float view[4] = {(float)c.x, (float)c.y, (float)c.w, (float)c.h};
-    if (s.atlas_quad)
-        g_->uniform(s.atlas_quad, "u_view", view, 4);
-    if (s.block_quad)
-        g_->uniform(s.block_quad, "u_view", view, 4);
+    const auto sample = video_sample(s.layer->video().zoom);
+    for (int q : {s.atlas_quad, s.block_quad}) {
+        if (!q)
+            continue;
+        g_->uniform(q, "u_view", view, 4);
+        g_->uniform(q, "u_video_view", sample.data(), 2);
+    }
 }
 
 bool CompositeVideo::make_atlas_quads(Graph *g)

@@ -29,6 +29,17 @@ void main() {
 })";
 
 namespace {
+/* In the vertex stage so zoom adds no per-pixel operations. */
+const char *const kVideoVertexShader = R"(#version 100
+attribute vec2 a_position;
+uniform mat4 u_mvp;
+uniform vec2 u_video_view;
+varying vec2 v_uv;
+void main() {
+    v_uv = vec2(a_position.x, 1.0 - a_position.y) * u_video_view.x + u_video_view.y;
+    gl_Position = u_mvp * vec4(a_position, 0.0, 1.0);
+})";
+
 /* A cut-out's quad: its colour is never written. */
 const char *const kCutFragmentShader = R"(#version 100
 precision mediump float;
@@ -141,9 +152,9 @@ Compositor::~Compositor()
 bool Compositor::init(std::string *err)
 {
     targets_.resize(slots_->targets().size());
-    atlas_fx_ = gpu_->effect(kQuadVertexShader, crk::kAtlasFragmentShader, err);
+    atlas_fx_ = gpu_->effect(kVideoVertexShader, crk::kAtlasFragmentShader, err);
     if (atlas_fx_)
-        block_fx_ = gpu_->effect(kQuadVertexShader, crk::kBlockFragmentShader, err);
+        block_fx_ = gpu_->effect(kVideoVertexShader, crk::kBlockFragmentShader, err);
     if (block_fx_)
         image_fx_ = gpu_->effect(kQuadVertexShader, kImageFragmentShader, err);
     return image_fx_ != 0;
@@ -516,6 +527,20 @@ void Compositor::attach(Entry &e, Target &t)
         e.error.clear();
     }
     t.dirty = true;
+}
+
+bool Compositor::zoom_video(uint64_t owner, uint32_t id, unsigned zoom)
+{
+    Layer *l = layer(owner, id);
+    if (!l || l->layer_kind() != LayerKind::Video || zoom < 100 || zoom > 160)
+        return false;
+    if (static_cast<VideoLayer *>(l)->set_zoom(zoom)) {
+        Target &t = targets_[l->target()];
+        if (t.composite)
+            t.composite->update_zoom(id);
+        t.dirty = true;
+    }
+    return true;
 }
 
 uint32_t Compositor::add_video(uint64_t owner, int target, const LayerParams &lp, const VideoParams &vp,
@@ -4002,9 +4027,9 @@ uint64_t Compositor::composites_cost(const std::vector<VideoPlan> &plans) const
 bool Compositor::view_effects(std::string *err)
 {
     if (!atlas_view_fx_)
-        atlas_view_fx_ = gpu_->effect(kQuadVertexShader, kAtlasViewFragmentShader, err);
+        atlas_view_fx_ = gpu_->effect(kVideoVertexShader, kAtlasViewFragmentShader, err);
     if (atlas_view_fx_ && !block_view_fx_)
-        block_view_fx_ = gpu_->effect(kQuadVertexShader, kBlockViewFragmentShader, err);
+        block_view_fx_ = gpu_->effect(kVideoVertexShader, kBlockViewFragmentShader, err);
     return block_view_fx_ != 0;
 }
 

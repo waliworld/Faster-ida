@@ -99,7 +99,7 @@ function askAll(list) {
 function ask(obj) { return askAll([obj]).then(function (r) { return r[0]; }); }
 /* The settings the render reads: map.state.conf as key -> number, and its keys in order. */
 function state() {
-    var s = { cluster_layout: 0, hosted_layout: 0 };
+    var s = { cluster_layout: 0, hosted_layout: 0, map_zoom: 100 };
     fs.readFileSync(STATE, 'utf8').split('\n').forEach(function (l) {
         var m = /^(\w+) = (-?\d+)$/.exec(l);
         if (m) s[m[1]] = Number(m[2]);
@@ -108,7 +108,7 @@ function state() {
 }
 function profiles() { var t = fs.readFileSync(PROFILES, 'utf8'); try { return JSON.parse(t); } catch (e) { throw new Error(e.message + ': ' + t); } }
 function settings(cluster, hud, pct, x, y, keep, layout) {
-    return { cluster: cluster, cluster_layout: layout || 0, hosted_layout: 0, hud: hud, hud_width_pct: pct, hud_offset_x: x,
+    return { cluster: cluster, cluster_layout: layout || 0, hosted_layout: 0, map_zoom: 100, hud: hud, hud_width_pct: pct, hud_offset_x: x,
              hud_offset_y: y, hud_keep_shown: keep || 0 };
 }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -229,7 +229,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     var lines = fs.readFileSync(STATE, 'utf8').split('\n').filter(Boolean);
     ok('map.state.conf: only "key = whole number" lines of map keys',
         lines.every(function (l) {
-            return /^(cluster|cluster_layout|hosted_layout|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l);
+            return /^(cluster|cluster_layout|hosted_layout|map_zoom|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l);
         }), lines.join('|'));
 
     /* Untick: the shared settings back, the copy gone. */
@@ -458,7 +458,7 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     lines = fs.readFileSync(STATE, 'utf8').split('\n').filter(Boolean);
     ok('started again: the shared Off kept, map.state.conf in the lines an earlier version reads', r.ok && !r.changed && same(r.settings, OFF) &&
         lines.indexOf('cluster = 0') >= 0 && lines.indexOf('hud = 0') >= 0 &&
-        lines.every(function (l) { return /^(cluster|cluster_layout|hosted_layout|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l); }),
+        lines.every(function (l) { return /^(cluster|cluster_layout|hosted_layout|map_zoom|hud|hud_width_pct|hud_offset_x|hud_offset_y|hud_keep_shown) = -?\d+$/.test(l); }),
         lines.join('|'));
     r = await ask({ cmd: 'cluster', on: 1 });
     ok('the cluster again from Off: saved', r.ok && await when(function () { return sameKeys(state(), ON); }), JSON.stringify(state()));
@@ -505,12 +505,17 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     r = await ask({ cmd: 'hosted-layout', hosted_layout: 79, profile: A, own: 1 });
     ok('hosted layout saves separately for A', r.ok && state().hosted_layout === 79 && state().cluster_layout === 3 &&
         profiles().own[A].hosted_layout === 79);
+    r = await ask({ cmd: 'map-zoom', map_zoom: 140, profile: A, own: 1 });
+    ok('A retains map zoom per driver', r.ok && state().map_zoom === 140 && profiles().own[A].map_zoom === 140);
+    r = await ask({ cmd: 'map-zoom', map_zoom: 161, profile: A, own: 1 });
+    ok('out-of-range zoom is rejected', !r.ok && state().map_zoom === 140);
     r = await ask({ cmd: 'profile', id: B });
+    ok('B uses default map zoom', r.ok && r.settings.map_zoom === 100 && state().map_zoom === 100);
     ok('B’s shared layout defaults to standard', r.ok && r.settings.cluster_layout === 0 &&
         await when(function () { return state().cluster_layout === 0 && state().hosted_layout === 0; }));
     r = await ask({ cmd: 'profile', id: A });
     ok('switching back restores A’s compact layout', r.ok && r.settings.cluster_layout === 3 &&
-        await when(function () { return state().cluster_layout === 3 && state().hosted_layout === 79; }));
+        await when(function () { return state().cluster_layout === 3 && state().hosted_layout === 79 && state().map_zoom === 140; }));
 })().catch(function (e) {
     ok('no error: ' + e.message, false);
 }).then(function () {

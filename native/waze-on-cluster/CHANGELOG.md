@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Map zoom is applied live on the cluster renderer and saved per driver when driver-specific settings are enabled. Hosted and standalone maps use the same zoom.
+
 ## 1.16.7
 
 Apply cluster map sizes and positions to the existing video layer without making or uploading another frame for the layout change. Existing Standard and 85% settings keep their geometry.

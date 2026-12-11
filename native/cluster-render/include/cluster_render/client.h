@@ -91,6 +91,7 @@ struct VideoOptions {
      * for a newer one (PROTOCOL.md "fresh_ms"); sent only when set, to a
      * service whose hello takes it (Client::takes_fresh_ms). */
     unsigned fresh_ms = 0;
+    unsigned zoom = 100;  /* percentage of the decoded video sampled from the centre */
 };
 
 /* RGBA, straight alpha, w x h (0: the layer's w and h, which must then be
@@ -501,6 +502,9 @@ public:
     /* The service's hello: its backend ("id7", "id8") and targets ("map:1088x480,..."). */
     std::string backend, targets;
     /* The service's hello takes a video layer's always_packed (VideoOptions). */
+    bool takes_video_zoom() const { return video_zoom_; }
+    void video_zoom(uint32_t ref, unsigned zoom);
+
     bool takes_always_packed() const { return always_packed_; }
     /* The service's hello knows a layer's preload (LayerOptions). */
     bool takes_preload() const { return preload_; }
@@ -665,6 +669,7 @@ private:
     bool others_fps_ = false;       /* and others_fps */
     bool render_state_ = false;     /* and render state */
     bool samplers_ = false;         /* and samplers */
+    bool video_zoom_ = false;
     bool host_layers_ = false;      /* and hosts from layers */
     bool host_hide_ = false;        /* and a host's hide */
     bool fresh_ms_ = false;         /* and a video layer's fresh_ms */

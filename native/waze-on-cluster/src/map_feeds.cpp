@@ -68,6 +68,13 @@ void MapFeeds::set_cluster(bool on)
     follow();
 }
 
+void MapFeeds::set_map_zoom(unsigned zoom)
+{
+    base_.map_zoom = zoom;
+    if (cluster_)
+        cluster_->set_map_zoom(zoom);
+}
+
 void MapFeeds::set_cluster_layout(unsigned layout, bool for_host)
 {
     (for_host ? base_.hosted_layout : base_.cluster_layout) = layout;

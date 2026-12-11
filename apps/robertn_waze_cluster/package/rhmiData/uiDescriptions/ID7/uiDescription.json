@@ -435,7 +435,7 @@
           "rows": [
             {
               "Text": {
-                "value": "Turn card: \u2014",
+                "value": "Turn card: —",
                 "type": "Text"
               }
             }
@@ -1106,6 +1106,96 @@
               }
             }
           ]
+        },
+        "99": {
+          "type": "dropDownMenu",
+          "name": "wocClusterZoom",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Map zoom",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "100 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "110 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "120 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "130 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "140 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "150 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "160 %",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "101": {
+          "type": "button",
+          "name": "wocOverview",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Map display",
+                "type": "Text"
+              }
+            }
+          ]
         }
       }
     },
@@ -1369,6 +1459,140 @@
             {
               "Text": {
                 "value": "",
+                "type": "Text"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "3": {
+      "type": "state",
+      "name": "ST_OnlineApps_WazeClusterOverview",
+      "properties": {
+        "ParentState": {
+          "value": 1,
+          "type": "UInt"
+        }
+      },
+      "components": {
+        "110": {
+          "type": "title",
+          "name": "wocOverviewTitle",
+          "rows": [
+            {
+              "Text": {
+                "value": "SID_WOC_TITLE",
+                "type": "StringId"
+              }
+            }
+          ]
+        },
+        "111": {
+          "type": "label",
+          "name": "wocOverviewCanvas",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Graphic": {
+                "value": "",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "112": {
+          "type": "button",
+          "name": "wocZoomDown",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Zoom out",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "113": {
+          "type": "button",
+          "name": "wocZoomUp",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Zoom in",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "114": {
+          "type": "button",
+          "name": "wocSettings",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "General",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "115": {
+          "type": "button",
+          "name": "wocOverviewLogs",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Logs",
                 "type": "Text"
               }
             }

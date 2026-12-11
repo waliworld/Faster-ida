@@ -692,6 +692,16 @@ static void layers_hosting()
            compact->params.rect.x == 782 && compact->params.rect.y == 200 &&
            r.st().hosted_layout == 3 && r.st().cluster_layout == 2 &&
            r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
+    r.feed->set_map_zoom(140);
+    r.pump(350);
+    const auto *zoomed = static_cast<const crs::VideoLayer *>(host_video());
+    ok("map zoom keeps the live hosted layer, frame data and window",
+       zoomed && zoomed == compact && zoomed->video().zoom == 140 && r.st().map_zoom == 140 &&
+           zoomed->params.rect.w == 476 && r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
+    r.feed->set_map_zoom(100);
+    r.pump(350);
+    ok("restoring default zoom keeps the hosted frame", zoomed && zoomed->video().zoom == 100 &&
+       r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
     theme->host(h);
     r.pump(350);
     ok("host movement carries the compact layout without changing its crop",

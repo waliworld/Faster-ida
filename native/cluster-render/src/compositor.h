@@ -274,6 +274,7 @@ public:
     bool init(std::string *err);
 
     /* New layers, owned by a client; 0 with *err when refused. */
+    bool zoom_video(uint64_t owner, uint32_t id, unsigned zoom);
     uint32_t add_video(uint64_t owner, int target, const LayerParams &lp, const VideoParams &vp, int64_t now_ms,
                        std::string *err);
     uint32_t add_image(uint64_t owner, int target, const LayerParams &lp, uint32_t w, uint32_t h, uint32_t fps,

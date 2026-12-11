@@ -1199,7 +1199,7 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
             {"dirty_threshold", 0, 64, (double)vp.dirty_threshold},
             {"settle_ms", 0, 3600000, (double)vp.dirty_settle_ms},
             {"pan_blocks", 0, 1, vp.pan_blocks ? 1.0 : 0.0}, {"stall_ms", 1000, 600000, (double)vp.stall_ms},
-            {"always_packed", 0, 1, vp.always_packed ? 1.0 : 0.0}, {"fresh_ms", 0, 1000, (double)vp.fresh_ms}};
+            {"always_packed", 0, 1, vp.always_packed ? 1.0 : 0.0}, {"fresh_ms", 0, 1000, (double)vp.fresh_ms}, {"zoom", 100, 160, 100}};
         for (auto &e : k)
             if (!num(j, e.key, e.lo, e.hi, &e.cur, &err)) {
                 error(c, "layer", ref, err);
@@ -1215,6 +1215,7 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
         vp.stall_ms = (int)k[7].cur;
         vp.always_packed = k[8].cur != 0;
         vp.fresh_ms = (int)k[9].cur;
+        vp.zoom = (unsigned)k[10].cur;
         id = comp_->add_video(c.id, target, lp, vp, now_ms, &err);
     } else if (kind == "image") {
         double iw = lp.rect.w, ih = lp.rect.h, fps = 30;
@@ -1337,7 +1338,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"backend", cr::json_quote(backend_)},
                                  {"targets", cr::json_quote(targets)},
                                  {"repeat", "1"},
-                                 {"always_packed", "1"},
+                                 {"always_packed", "1"}, {"video_zoom", "1"},
                                  {"host_edge", "1"},
                                  {"preload", "1"},
                                  {"others_fps", "1"},
@@ -1447,6 +1448,14 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                    !comp_->animate_value(c.id, va->second, (uint32_t)anim_d, a, &err)) {
             error(c, op, ref, err);
         }
+        return;
+    }
+    if (op == "video_zoom") {
+        double zoom = 100;
+        if (!j.count("zoom") || !num(j, "zoom", 100, 160, &zoom, &err) || zoom != (unsigned)zoom)
+            error(c, op, ref, err.empty() ? "zoom must be 100 to 160" : err);
+        else if (!l || !comp_->zoom_video(c.id, l->id(), (unsigned)zoom))
+            error(c, op, ref, "zoom needs a video layer");
         return;
     }
     if (op == "repeat") {

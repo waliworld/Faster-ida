@@ -57,6 +57,7 @@ public:
     /* The cluster and the HUD on or off, each at once. */
     void set_cluster(bool on);
     void set_cluster_layout(unsigned layout, bool for_host = false);
+    void set_map_zoom(unsigned zoom);
     void set_hud(bool on);
     /* A feed takes frames: the cluster's, or the HUD's with its layer made
      * and not disabled. */

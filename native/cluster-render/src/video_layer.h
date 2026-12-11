@@ -58,6 +58,8 @@
 #ifndef CRS_VIDEO_LAYER_H
 #define CRS_VIDEO_LAYER_H
 
+#include <array>
+
 #include "layer.h"
 #include "occlusion.h"
 
@@ -77,6 +79,7 @@ struct VideoParams {
     /* Its target on screen again (on_screen_again): a frame that came before
      * waits up to this long for a newer one before it is written (0: none). */
     int fresh_ms = 0;
+    unsigned zoom = 100;
     bool trim_exact_rows = false;    /* leave identical edge rows unwritten on a partial exact update */
 };
 
@@ -86,6 +89,12 @@ struct VideoParams {
  * none) and darkened with the distance d from the rect to max(1/4, 1 - d /
  * dim) (dim 0: not); the picture's own rows fade into them over fade px
  * inside the rect. top and bottom 0: none. */
+inline std::array<float, 2> video_sample(unsigned zoom)
+{
+    const float scale = 100.0f / zoom;
+    return {scale, (1.0f - scale) * 0.5f};
+}
+
 struct VideoEdge {
     uint32_t top = 0, bottom = 0, fade = 0, dim = 0, blur = 0;
     bool on() const { return top || bottom; }
@@ -159,6 +168,7 @@ public:
      * it), drawn by these effects of the edge shaders above: two quads a
      * kind, over the picture, shown with the atlas or the packed one. True
      * when it changed. A turned layer's edge is drawn unturned. */
+    bool set_zoom(unsigned zoom);
     bool set_edge(const VideoEdge &e, int atlas_effect, int block_effect);
     const VideoEdge &edge() const { return edge_; }
     static const uint32_t kEdgeInset = 2;
@@ -295,6 +305,7 @@ private:
     int edge_quad_[2][2] = {{0, 0}, {0, 0}};   /* [atlas, blocks][top, bottom] */
     Rect edge_at_;                               /* the rect they were made for */
     void make_edge_quads();
+    bool edge_view(int quad, int side);
     void drop_edge_quads();
     /* parked_: a failed exact write left the atlas unlike any frame; the
      * target holds its flushes until the next whole write. first_: the
