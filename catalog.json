@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "e2a912e255158415f34a69094245794f38f534b5",
+  "commit": "3a9e47dca9c088958fe2873b78cfe8f2d99cefba",
   "components": [
     {
       "id": "cluster-render",
@@ -158,12 +158,12 @@
       "kind": "app",
       "title": "Maps on cluster",
       "description": "Adjust map size, shape and placement in iDrive. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.16",
+      "version": "1.7.17",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.16.tgz",
-        "size": 220544,
-        "sha256": "625a5418251f1af8c1576262eee37c6c749b5f0fc9d002c2335f745e85eae0a2",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/e2a912e255158415f34a69094245794f38f534b5/store-assets/robertn_waze_cluster@1.7.16.tgz"
+        "name": "robertn_waze_cluster@1.7.17.tgz",
+        "size": 224793,
+        "sha256": "e843fc7968f54a77bca15c22195f0844fd74f3155c0125a9f2107b94e03b1ec6",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/3a9e47dca9c088958fe2873b78cfe8f2d99cefba/store-assets/robertn_waze_cluster@1.7.17.tgz"
       },
       "build": "unit",
       "requires": {
@@ -306,7 +306,7 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.16"
+      "highest": "1.7.17"
     },
     {
       "id": "waze-on-cluster",
@@ -459,6 +459,28 @@
         }
       },
       "highest": "1.16.13"
+    },
+    {
+      "id": "cluster-scene-lab",
+      "kind": "tool",
+      "title": "Cluster Scene Lab",
+      "description": "Optional sample for the renderer comparison in Maps on cluster → Logs. Draw eight separate layers or one batched mesh on the existing cluster renderer.",
+      "version": "0.1.0",
+      "artifact": {
+        "name": "cluster-scene-lab@0.1.0.tgz",
+        "size": 3951,
+        "sha256": "02f2a9cd106515e04a84cf203ff894a6be1a3f71f33e229fead38e3bde97ed05",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/3a9e47dca9c088958fe2873b78cfe8f2d99cefba/store-assets/cluster-scene-lab@0.1.0.tgz"
+      },
+      "requires": {
+        "cluster-render": "1.9.17",
+        "mgu-deploy": "0.8.35"
+      },
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "highest": "0.1.0"
     }
   ]
 }
