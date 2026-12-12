@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "a2920873be91fb880341c15f63aff532701cf0e9",
+  "commit": "c32601cdc719dfb8376b6713eaa41158e9d98ce2",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.15",
+      "version": "1.9.16",
       "artifact": {
-        "name": "cluster-render@1.9.15.tgz",
-        "size": 1177006,
-        "sha256": "0fd3b3eb12af21cf352e440c149b7e601f1194b597038df452b9fe82c7e32872",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a2920873be91fb880341c15f63aff532701cf0e9/store-assets/cluster-render@1.9.15.tgz"
+        "name": "cluster-render@1.9.16.tgz",
+        "size": 1183145,
+        "sha256": "0b39acc8f28161677dcf12f13404ff7733b0346ff1882bbadb1a4a4c9823dbc2",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c32601cdc719dfb8376b6713eaa41158e9d98ce2/store-assets/cluster-render@1.9.16.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,24 +151,24 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.15"
+      "highest": "1.9.16"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
-      "description": "Adjust map size, position and zoom in iDrive. Preview the layout or reset the active view. Includes turn and ETA controls. First-time projection setup may require a restart.",
-      "version": "1.7.13",
+      "description": "Adjust map size, position, zoom and soft edges. Preview the layout and choose the turn card size and placement. First-time projection setup may require a restart.",
+      "version": "1.7.14",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.13.tgz",
-        "size": 167557,
-        "sha256": "bcd894bf43b52d34e1d88424f743936d8aef127ee2623d038b4eeecdb778d065",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a2920873be91fb880341c15f63aff532701cf0e9/store-assets/robertn_waze_cluster@1.7.13.tgz"
+        "name": "robertn_waze_cluster@1.7.14.tgz",
+        "size": 202920,
+        "sha256": "f364148f9abbb90014065bcfe7f665606371c0cb310ffc5830882f9139cf734b",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c32601cdc719dfb8376b6713eaa41158e9d98ce2/store-assets/robertn_waze_cluster@1.7.14.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.11",
-        "waze-on-cluster": "1.16.10"
+        "cluster-render": "1.9.16",
+        "waze-on-cluster": "1.16.11"
       },
       "mguHmi": [
         "ID7"
@@ -306,19 +306,19 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.13"
+      "highest": "1.7.14"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Maps on cluster",
       "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
-      "version": "1.16.10",
+      "version": "1.16.11",
       "artifact": {
-        "name": "waze-on-cluster@1.16.10.tgz",
-        "size": 4201389,
-        "sha256": "b8d7afa0b2b3d9189d5d429786d50328dca71e76a83e13be3a0f95dc2b937f80",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/bab886736e5350c9120e132f06f6fb5c318fe0fd/store-assets/waze-on-cluster@1.16.10.tgz"
+        "name": "waze-on-cluster@1.16.11.tgz",
+        "size": 4206944,
+        "sha256": "49902446cf335d9892d28770bc54659bfad3c075704a8d1dc312cbbc07d840b1",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c32601cdc719dfb8376b6713eaa41158e9d98ce2/store-assets/waze-on-cluster@1.16.11.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
@@ -458,7 +458,7 @@
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.10"
+      "highest": "1.16.11"
     }
   ]
 }
