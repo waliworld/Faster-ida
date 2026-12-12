@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "210d31d016d6192e4039a1913e8ff770b859a75b",
+  "commit": "a2920873be91fb880341c15f63aff532701cf0e9",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.14",
+      "version": "1.9.15",
       "artifact": {
-        "name": "cluster-render@1.9.14.tgz",
-        "size": 1176161,
-        "sha256": "d2d89374b0b26048ca45785fff21d3a68f641f16e35a21c8e7e7f149f543d4e2",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/210d31d016d6192e4039a1913e8ff770b859a75b/store-assets/cluster-render@1.9.14.tgz"
+        "name": "cluster-render@1.9.15.tgz",
+        "size": 1177006,
+        "sha256": "0fd3b3eb12af21cf352e440c149b7e601f1194b597038df452b9fe82c7e32872",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a2920873be91fb880341c15f63aff532701cf0e9/store-assets/cluster-render@1.9.15.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,19 +151,19 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.14"
+      "highest": "1.9.15"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
-      "description": "Open the native iDrive controls for map size, position, zoom, turns and ETA. Choose Layout preview to see the map window. First-time projection setup may require a restart.",
-      "version": "1.7.12",
+      "description": "Adjust map size, position and zoom in iDrive. Preview the layout or reset the active view. Includes turn and ETA controls. First-time projection setup may require a restart.",
+      "version": "1.7.13",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.12.tgz",
-        "size": 127824,
-        "sha256": "663e791c2461e159705cc03af810d80a31122c6af4c7d80624b96a80f96d9e79",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/76076243f967d04796336bdac664835d6ec5a6c3/store-assets/robertn_waze_cluster@1.7.12.tgz"
+        "name": "robertn_waze_cluster@1.7.13.tgz",
+        "size": 167557,
+        "sha256": "bcd894bf43b52d34e1d88424f743936d8aef127ee2623d038b4eeecdb778d065",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a2920873be91fb880341c15f63aff532701cf0e9/store-assets/robertn_waze_cluster@1.7.13.tgz"
       },
       "build": "unit",
       "requires": {
@@ -306,7 +306,7 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.12"
+      "highest": "1.7.13"
     },
     {
       "id": "waze-on-cluster",
