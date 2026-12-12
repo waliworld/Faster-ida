@@ -1,0 +1,52 @@
+{
+  "id": "maps-runtime-update",
+  "kind": "tool",
+  "version": "1.0.0",
+  "title": "Maps runtime diagnostics",
+  "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
+  "files": [
+    {
+      "path": "receiver",
+      "mode": "0755",
+      "sha256": "2d605e1caa13692a93d91f9d86f807fdb05ea7a493f75b9aff49884e035fbdb9",
+      "from": "files/receiver"
+    },
+    {
+      "path": "receiver.sh",
+      "mode": "0755",
+      "sha256": "53f5ee29ca1a6129585fd1cdbce94cf2341b39da1b70dd1106408c85c7a53be0",
+      "from": "files/receiver.sh"
+    },
+    {
+      "path": "shutdown_mark.sh",
+      "mode": "0644",
+      "sha256": "c60c150360279884ab861957ff1e2ec6789c6db6501e51ab4e55502f376201f4",
+      "from": "files/shutdown_mark.sh"
+    },
+    {
+      "path": "shutdown-queries.sh",
+      "mode": "0755",
+      "sha256": "f834b204880442de4f39dc001ddbcd082bc24786121528219bf0a9eff45a6405",
+      "from": "files/shutdown-queries.sh"
+    }
+  ],
+  "units": [],
+  "enable": [],
+  "recmgr": [],
+  "restart": [],
+  "dropins": [
+    {
+      "unit": "waze-on-cluster.service",
+      "name": "60-faster-maps-receiver.conf",
+      "from": "dropins/waze-on-cluster.service.d/60-faster-maps-receiver.conf"
+    },
+    {
+      "unit": "var-opt-ro.service",
+      "name": "49-faster-maps-queries.conf",
+      "from": "dropins/var-opt-ro.service.d/49-faster-maps-queries.conf"
+    }
+  ],
+  "mguHmi": [
+    "ID7"
+  ]
+}

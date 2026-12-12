@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.7.18
+
+Save logs includes map and renderer performance counters. The Maps runtime companion reads both projection services in parallel at shutdown.
+
 ## 1.7.17
 
 - In Logs, compare the same eight colored bars using Faster-ida or the optional Cluster Scene Lab. Each selection reports its time to the renderer’s shown acknowledgement. Leaving Logs releases the sample.

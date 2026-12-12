@@ -20,7 +20,7 @@ alone leaves the usual renderer selected.
 1. While parked, install **Use Scene renderer 0.1.0**. At the next normal
    renderer service start, the preview takes over the existing service and socket.
 2. Use Maps and MGU Styles as usual. In the saved renderer log, look for
-   `active renderer: faster-apps-scene 0.1.0` to confirm which engine ran.
+   `active renderer: faster-apps-scene 0.1.1` to confirm which engine ran.
 3. To restore the usual renderer, uninstall **Use Scene renderer**. The change
    takes effect on the next renderer start. You can keep both engines installed.
 

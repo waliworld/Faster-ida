@@ -22,8 +22,9 @@
       "title": "Maps on cluster",
       "description": "Adjust map size, shape and placement in iDrive. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
       "requires": {
-        "cluster-render": "1.9.17",
-        "waze-on-cluster": "1.16.13"
+        "cluster-render": "1.9.18",
+        "waze-on-cluster": "1.16.13",
+        "maps-runtime-update": "1.0.0"
       },
       "mguHmi": [
         "ID7"
@@ -67,7 +68,7 @@
       "title": "Scene renderer preview",
       "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
       "requires": {
-        "cluster-render": "1.9.17",
+        "cluster-render": "1.9.18",
         "mgu-deploy": "0.8.35"
       },
       "mguHmi": [
@@ -91,6 +92,21 @@
       ],
       "uninstallable": true,
       "path": "store-packages/use-scene-renderer"
+    },
+    {
+      "id": "maps-runtime-update",
+      "kind": "tool",
+      "title": "Maps runtime diagnostics",
+      "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "path": "store-packages/maps-runtime-update",
+      "requires": {
+        "waze-on-cluster": "1.16.13",
+        "mgu-deploy": "0.8.35"
+      }
     }
   ]
 }

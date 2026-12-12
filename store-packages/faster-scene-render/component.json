@@ -1,26 +1,26 @@
 {
   "id": "faster-scene-render",
   "kind": "tool",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "title": "Scene renderer preview",
   "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
   "files": [
     {
       "path": "cluster-render",
       "mode": "0755",
-      "sha256": "047324082672141788caa397ae4a52051608157f3a0a8b3271e82bb2e76d2d9c",
+      "sha256": "a625d55bcd4cb5ea161ab6b1981605c5c14ea61d2b4d1533a8113aaa0cbf3278",
       "from": "files/cluster-render"
     },
     {
       "path": "cluster-render-idrive7",
       "mode": "0755",
-      "sha256": "498cd226bd55c63136614718c5b0bbcac0857a258ec62c3f34f5b0a98108de57",
+      "sha256": "7a219b851b40a79a4e1656cdc927f1aa649a31d39b6a1ebce4599a0a41133bde",
       "from": "files/cluster-render-idrive7"
     },
     {
       "path": "cluster-render-idrive8",
       "mode": "0755",
-      "sha256": "743b839b6fd37fbea75210048e19413aa75e2f43633d36b735d626e019bac25c",
+      "sha256": "f54956e2e5056130f85f72ef11995da7d0666af0e3d7d22e6f755371252f6349",
       "from": "files/cluster-render-idrive8"
     },
     {
