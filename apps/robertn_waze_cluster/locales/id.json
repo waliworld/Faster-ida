@@ -128,6 +128,8 @@
     "Map zoom": "Zoom peta",
     "Square": "Sudut siku-siku",
     "Rounded": "Sudut membulat",
-    "Capsule": "Kapsul"
+    "Capsule": "Kapsul",
+    "Standalone map": "Peta mandiri",
+    "Upper panel (covers gauges)": "Panel atas (menutupi instrumen)"
   }
 }

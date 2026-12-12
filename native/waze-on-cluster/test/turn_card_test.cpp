@@ -611,13 +611,13 @@ int main()
     {
         TurnCardSetting prefs("top", path);
         ok("independent appearance controls", prefs.adjust("scale", "125") && prefs.adjust("align", "2") &&
-            prefs.adjust("feather", "52") && prefs.adjust("shape", "3"));
+            prefs.adjust("feather", "52") && prefs.adjust("shape", "3") && prefs.adjust("upper_panel", "1"));
         ok("invalid controls rejected", !prefs.adjust("align", "3") && !prefs.adjust("scale", "-100") &&
-            !prefs.adjust("feather", "52.5") && !prefs.adjust("unknown", "0") && !prefs.adjust("shape", "4"));
+            !prefs.adjust("feather", "52.5") && !prefs.adjust("unknown", "0") && !prefs.adjust("shape", "4") && !prefs.adjust("upper_panel", "2"));
         TurnCardSetting saved("top", path);
         ok("turn size, position and edges survive a restart without changing mode",
            saved.style().scale == 125 && saved.style().align == 2 && saved.style().feather == 52 && saved.style().shape == 3 &&
-           saved.mode() == TurnCardSetting::Off);
+           saved.mode() == TurnCardSetting::Off && saved.style().upper_panel);
         unlink((path + ".view").c_str());
     }
     std::ofstream(path) << "turn_card = sideways\n";

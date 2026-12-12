@@ -99,6 +99,7 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
                 ? ",\"map_window\":{\"x\":" + std::to_string(s.window_x) + ",\"y\":" + std::to_string(s.window_y) +
                       ",\"w\":" + std::to_string(s.window_w) + ",\"h\":" + std::to_string(s.window_h) + "}"
                 : "") +
+           (s.upper_supported ? std::string(",\"upper_panel\":") + (s.style.upper_panel ? "1" : "0") : "") +
            ",\"card_scale\":" + std::to_string(s.style.scale) +
            ",\"card_align\":" + std::to_string(s.style.align) +
            ",\"host_allows_card\":" + (s.host_allows_card ? "1" : "0") +
@@ -291,12 +292,12 @@ int serve(Config cfg)
         log_error("tex_size must be WxH");
         return 1;
     }
-    if (const char *e = texture_size_error(vc.tex_width, vc.tex_height)) {
+    if (const char *e = upper_panel_source(vc.tex_width, vc.tex_height) ? nullptr : texture_size_error(vc.tex_width, vc.tex_height)) {
         log_error("tex_size %ux%u: %s", vc.tex_width, vc.tex_height, e);
         return 1;
     }
-    if (crk::wide_map_size(vc.tex_width, vc.tex_height))
-        log_info("map input: 1632x720 wide canvas; confirm the actual stream size in the decoder log");
+    if (crk::wide_map_size(vc.tex_width, vc.tex_height) || upper_panel_source(vc.tex_width, vc.tex_height))
+        log_info("map input: %ux%u canvas; confirm the actual stream size in the decoder log", vc.tex_width, vc.tex_height);
     if (const char *why = parse_source_crop(cfg.str("src_crop"), &vc.src_crop))
         log_warn("src_crop = %s is ignored: %s; the whole picture is the map", cfg.str("src_crop").c_str(), why);
     struct Range { const char *key; long lo, hi; } ranges[] = {

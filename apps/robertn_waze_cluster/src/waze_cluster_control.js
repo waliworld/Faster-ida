@@ -829,6 +829,14 @@ class WazeClusterControl extends EventEmitter {
     setMapStyle(key, value) {
         const s = this.renderStatus;
         if (!s || this.clusterOn() !== true || this.render.link !== 'up') return;
+        if (key === 'upper_panel') {
+            if (s.upper_panel == null || s.hosted || !this.canChooseShownOn() ||
+                (value !== 0 && value !== 1) || value === s.upper_panel) return;
+            // Start with the whole source in the largest available window.
+            if (value) this.resetMapView();
+            this.render.send({ cmd: 'map-style', key, value: String(value) });
+            return;
+        }
         const valid = (key === 'shape' && s.map_shape != null && [0, 1, 2, 3].includes(value)) ||
             (key === 'align' && s.card_align != null && [0, 1, 2].includes(value)) ||
             (key === 'scale' && s.card_scale != null && [80, 100, 110, 125].includes(value)) ||
@@ -844,6 +852,36 @@ class WazeClusterControl extends EventEmitter {
     // must invalidate its copy on hide, release, disconnect or ownership loss.
     mapWindow() {
         return this._window || null;
+    }
+
+    // Snapshot before acquiring a media hold. A parked media adapter may
+    // place the whole source inside this rectangle, in this target's coordinates.
+    mediaWindow(width, height) {
+        const box = this.mapWindow();
+        if (!box || !Number.isSafeInteger(width) || !Number.isSafeInteger(height) ||
+            width <= 0 || height <= 0 || width > 65535 || height > 65535) return null;
+        const s = this.renderStatus;
+        const panel = box.target === 'panel';
+        let x = box.x, y = box.y, xQuarter = 2, yQuarter = 2;
+        let areaW = Math.min(box.w, (panel ? 1920 : 1088) - x);
+        let areaH = Math.min(box.h, (panel ? 646 : 480) - y);
+        let pct = 100;
+        if (s && !s.hosted && s.upper_panel === 1 && panel) {
+            // Use the whole upper area for this source and the confirmed placement.
+            const p = clusterPlacement(s.cluster_layout_limited ? 0 : s.cluster_layout);
+            pct = 50 + 5 * p.step;
+            x = y = 0;
+            areaW = 1920;
+            areaH = 646;
+            xQuarter = [2, 1, 3, 2, 2, 1, 3, 1, 3][p.position];
+            yQuarter = [2, 2, 2, 1, 3, 1, 1, 3, 3][p.position];
+        }
+        if (areaW < 1 || areaH < 1) return null;
+        const w = Math.floor(areaW * pct / 100), h = Math.floor(areaH * pct / 100);
+        const fitW = Math.min(w, Math.max(1, Math.round(h * width / height)));
+        const fitH = Math.min(h, Math.max(1, Math.round(w * height / width)));
+        return Object.freeze({ target: box.target, x: x + Math.floor((areaW - fitW) * xQuarter / 4),
+            y: y + Math.floor((areaH - fitH) * yQuarter / 4), w: fitW, h: fitH });
     }
 
     _noticeWindow(status) {

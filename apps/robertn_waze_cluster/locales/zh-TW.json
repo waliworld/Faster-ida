@@ -130,6 +130,8 @@
     "Map zoom": "地圖縮放",
     "Square": "直角",
     "Rounded": "圓角",
-    "Capsule": "膠囊形"
+    "Capsule": "膠囊形",
+    "Standalone map": "獨立地圖",
+    "Upper panel (covers gauges)": "上方面板（遮住儀表）"
   }
 }

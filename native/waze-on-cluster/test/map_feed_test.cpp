@@ -303,11 +303,11 @@ struct Rig {
     }
 };
 
-static std::vector<uint8_t> atlas(int seed)
+static std::vector<uint8_t> atlas(int seed, unsigned w = 1088, unsigned h = 480)
 {
-    std::vector<uint8_t> f(1088 * 720);
+    std::vector<uint8_t> f(w * h * 3 / 2);
     for (size_t i = 0; i < f.size(); i++)
-        f[i] = (uint8_t)(i < 1088 * 480 ? (i / 5 + seed * 17) & 0xff : 128);
+        f[i] = (uint8_t)(i < w * h ? (i / 5 + seed * 17) & 0xff : 128);
     return f;
 }
 
@@ -779,6 +779,76 @@ static void layers_hosting()
     r.pump(2500, &f);
     ok("layer host: the theme gone: the map on its own target again",
        r.st().state == "showing" && r.st().target == "map" && !r.st().hosted && r.drawing("map", f, &with) && with);
+}
+
+static void standalone_upper()
+{
+    for (unsigned source_width : {1088u, 1632u, 1920u}) {
+        const bool panoramic = source_width == 1920;
+        const unsigned source_height = panoramic ? 646 : source_width == 1088 ? 480 : 720;
+        Rig r(false, 6000, false, true, false, source_width, source_height);
+        const auto f = atlas(5, source_width, source_height);
+        r.pump(2000, &f);
+        MapStyle style;
+        style.upper_panel = true;
+        r.feed->set_style(style);
+        r.pump(2500, &f);
+        auto s = r.st();
+        bool pixels = false;
+        ok("upper panel fits the entire atlas and leaves rows 646 through 719 untouched",
+           s.upper_supported && !s.hosted && s.target == "panel" && s.window_x == (panoramic ? 0 : 228) && s.window_y == 0 &&
+           s.window_w == (panoramic ? 1920u : 1464u) && s.window_h == 646 && r.drawing("panel", f, &pixels) && pixels);
+        const auto *original = r.map_layer();
+        bool inside = true;
+        for (unsigned layout = 1; layout <= 95; ++layout) {
+            r.feed->set_cluster_layout(layout, false);
+            r.pump(10);
+            const auto b = r.st();
+            inside = inside && b.window_w && b.window_h && b.window_x + b.window_w <= 1920 &&
+                     b.window_y + b.window_h <= 646 && (panoramic || r.map_layer() == original);
+        }
+        ok("all 95 live placements stay above the strip", inside);
+        r.feed->set_cluster_layout(0, false);
+        r.feed->set_map_zoom(150);
+        r.pump(100);
+        ok("zoom changes sampling inside the upper panel", (panoramic || r.map_layer() == original) &&
+           r.st().window_y + r.st().window_h == 646 && r.st().map_zoom == 150);
+        cr::Client theme("theme", r.path);
+        r.other = &theme;
+        cr::LayerOptions bg;
+        bg.target = "panel";
+        theme.effect(bg, cr::EffectOptions{"#version 100\nvoid main(){gl_FragColor=vec4(0.0);}", "", 0});
+        cr::Host host;
+        host.into = "panel"; host.target = "map"; host.x = 400; host.y = 150;
+        host.w = host.src_w = 800; host.h = host.src_h = 400;
+        theme.host(host);
+        r.pump(1500, &f);
+        ok("style takes over standalone placement", r.st().hosted && r.st().window_w == 800 && r.st().window_h <= 400);
+        host.shown = false; host.hide = true;
+        theme.host(host);
+        r.pump(100);
+        ok("hidden style suppresses standalone output", r.st().hosted && !r.st().window_w);
+        theme.unhost("map");
+        r.pump(1500, &f);
+        ok("host release restores upper placement", !r.st().hosted && r.st().window_h == 646);
+        style.upper_panel = false;
+        r.feed->set_style(style);
+        r.pump(1500, &f);
+        ok("standalone setting returns the feed to BMW's map slot", r.st().target == "map" && r.st().window_h > 0 && r.st().window_h <= 480);
+        r.other = nullptr;
+        if (panoramic) {
+            style.upper_panel = true;
+            r.feed->set_style(style);
+            r.pump(100, &f);
+            r.svc.reset();
+            r.pump(100);
+            r.sc.targets[1].height = 704;
+            r.start();
+            r.pump(3000, &f);
+            ok("a changed panel size on reconnect keeps the standalone feed in the stock slot",
+               !r.st().upper_supported && r.st().target == "map" && r.st().state == "showing");
+        }
+    }
 }
 
 /* The cluster's map hosted (MapFeeds, as the service runs it): its worker
@@ -1980,6 +2050,7 @@ int main()
     setvbuf(stdout, nullptr, _IONBF, 0);
     hosting();
     layers_hosting();
+    standalone_upper();
     wide_hosting();
     hosted_wake();
     vpp_hosting();

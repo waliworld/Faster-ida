@@ -128,6 +128,8 @@
     "Map zoom": "マップのズーム",
     "Square": "直角",
     "Rounded": "角丸",
-    "Capsule": "カプセル形"
+    "Capsule": "カプセル形",
+    "Standalone map": "単独マップ表示",
+    "Upper panel (covers gauges)": "上部パネル（メーターを覆います）"
   }
 }

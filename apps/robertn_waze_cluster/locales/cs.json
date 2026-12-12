@@ -128,6 +128,8 @@
     "Map zoom": "Přiblížení mapy",
     "Square": "Pravoúhlý",
     "Rounded": "Zaoblený",
-    "Capsule": "Kapsle"
+    "Capsule": "Kapsle",
+    "Standalone map": "Samostatná mapa",
+    "Upper panel (covers gauges)": "Horní panel (překryje přístroje)"
   }
 }

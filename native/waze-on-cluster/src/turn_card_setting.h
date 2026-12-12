@@ -23,6 +23,7 @@ struct MapStyle {
     unsigned align = 1;  // left, centre, right
     unsigned feather = 0;
     unsigned shape = 0;  // automatic, straight, rounded, capsule
+    bool upper_panel = false;  // standalone only, a style host always wins
     bool set(const std::string &key, const std::string &value);
 };
 

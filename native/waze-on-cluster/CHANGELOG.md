@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fit the full source into the upper 646 rows of a compatible 1920 × 720 panel on request. Existing style hosts retain placement priority. Standalone resizing reuses the video texture.
+
 ## 1.16.12
 
 - Apply shape and softness independently on the current map texture. Restore the shared shape preference after reconnect or service restart.

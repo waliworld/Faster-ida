@@ -35,6 +35,20 @@ bool target_size(const std::string &targets, const std::string &name, uint32_t *
     return false;
 }
 
+const std::string kPanel = "panel";
+
+// Fit the complete source into the selected share of the upper panel. The
+// leftover space also makes horizontal placement useful at the largest size.
+crk::QuadRect upper_rect(uint32_t sw, uint32_t sh, unsigned layout)
+{
+    const ClusterPlacement p = cluster_placement(layout);
+    const uint32_t max_w = kPanelWidth * p.size / 100, max_h = kStripTop * p.size / 100;
+    const bool use_height = uint64_t(sw) * max_h <= uint64_t(sh) * max_w;
+    const uint32_t w = use_height ? std::max(1u, uint32_t((uint64_t(sw) * max_h + sh / 2) / sh)) : max_w;
+    const uint32_t h = use_height ? max_h : std::max(1u, uint32_t((uint64_t(sh) * max_w + sw / 2) / sw));
+    return {(kPanelWidth - w) * p.x_quarters / 4, (kStripTop - h) * p.y_quarters / 4, w, h};
+}
+
 /* Why always_packed does not apply to a layer (MapFeed::unpacked_why_). */
 const char *const kOddSize = "its size is not a multiple of 4";
 const char *const kNotTaken = "the cluster renderer does not take it";
@@ -55,6 +69,10 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         /* the target's size in this hello other than the one the layer was
          * made for (cluster-render's HUD found to be the F Series one) */
         uint32_t tw = 0, th = 0;
+        uint32_t pw = 0, ph = 0;
+        upper_supported_ = cfg_.target == "map" && target_size(client_.targets, kPanel, &pw, &ph) &&
+                           pw == kPanelWidth && ph == kPanelHeight;
+        upper_refused_ = false;
         const bool resized = layer_ && target_size(client_.targets, cfg_.target, &tw, &th) &&
                              (tw != made_w_ || th != made_h_);
         if (layer_ && cfg_.target == "map" && (cfg_.style.feather || cfg_.style.shape))
@@ -64,7 +82,7 @@ MapFeed::MapFeed(const FeedConfig &cfg)
                      tw, th, made_w_, made_h_);
         if (!layer_) {
             make_layer();
-        } else if (resized ||
+        } else if (resized || upper_active_ != use_upper() ||
                    (cfg_.always_packed && unpacked_why_ != kOddSize &&
                     (unpacked_why_ == nullptr) != client_.takes_always_packed()) ||
                    layer_fresh_ != client_.takes_fresh_ms()) {
@@ -87,6 +105,10 @@ MapFeed::MapFeed(const FeedConfig &cfg)
     client_.on_target = [this](const std::string &t, const std::string &state, const std::string &holder,
                                const std::string &) {
         target_states_[t] = state;
+        if (upper_active_ && t == kPanel && client_.disabled[t]) {
+            upper_refused_ = true;
+            remake_ = true;
+        }
         if (t != drawn_target())
             return;
         target_state_ = state;
@@ -127,7 +149,10 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         if (op == "layer") {
             refused_ = reason;
             /* the hosted layer refused: on the feed's own target (poll) */
-            if (hosted() && ref == layer_) {
+            if (upper_active_ && ref == layer_) {
+                upper_refused_ = true;
+                remake_ = true;
+            } else if (hosted() && ref == layer_) {
                 host_unusable_ = true;
                 remake_ = true;
             }
@@ -139,8 +164,22 @@ MapFeed::MapFeed(const FeedConfig &cfg)
     };
 }
 
+bool MapFeed::use_upper() const
+{
+    // A hidden or refused style host still owns the decision about placement.
+    const auto panel = client_.disabled.find(kPanel);
+    return cfg_.style.upper_panel && upper_supported_ && !upper_refused_ && host_.into.empty() &&
+           (panel == client_.disabled.end() || !panel->second);
+}
+
+const std::string &MapFeed::drawn_target() const
+{
+    return hosted() ? host_.into : upper_active_ ? kPanel : cfg_.target;
+}
+
 void MapFeed::make_layer()
 {
+    upper_active_ = use_upper();
     hosted_position_updated_ = false;
     part_ = OutputPart();
     uint32_t tw = 0, th = 0;
@@ -178,6 +217,7 @@ void MapFeed::make_layer()
         vo.zoom = cfg_.map_zoom;
     scaling_ = false;
     const uint32_t sw = q.w & ~3u, sh = q.h & ~3u;
+    const bool large_input = crk::wide_map_size(vo.w, vo.h) || upper_panel_source(vo.w, vo.h);
     if (hosted()) {
         /* Hosted: the part of the picture the host's src covers where the
          * map would be (q), where that part lands in the host's rect,
@@ -212,7 +252,10 @@ void MapFeed::make_layer()
             part_ = OutputPart{crop.x, crop.y, crop.w, crop.h, dw, dh};
         log_info("render: hosted on %s: the map's %ux%u at %u,%u, as %ux%u%s", host_.into.c_str(), crop.w,
                  crop.h, crop.x, crop.y, dw, dh, part_.set() ? ", made by VPP (hosted_vpp_scale)" : "");
-    } else if (cfg_.target == "map" && crk::wide_map_size(cfg_.video.w, cfg_.video.h)) {
+    } else if (upper_active_) {
+        // Keep the source atlas. Only the destination quad grows on the GPU.
+        q = upper_rect(vo.w, vo.h, active_cluster_layout());
+    } else if (cfg_.target == "map" && large_input) {
         /* Keep the stock map slot sharp and its texture at most the size it
          * shows. The full-width atlas is useful only in a hosted window. */
         const uint32_t dw = std::min(sw, crk::kMapAreaWidth), dh = std::min(sh, crk::kMapAreaHeight);
@@ -229,7 +272,7 @@ void MapFeed::make_layer()
             if (cfg_.vpp_scale)
                 part_ = OutputPart{0, 0, cfg_.video.w, cfg_.video.h, dw, dh};
         }
-    } else if (cfg_.target == "hud" && (cfg_.scale_down || crk::wide_map_size(cfg_.video.w, cfg_.video.h)) &&
+    } else if (cfg_.target == "hud" && (cfg_.scale_down || large_input) &&
                (sw < cfg_.video.w || sh < cfg_.video.h) && sw >= 64 &&
                sh >= 32 && sw <= cfg_.video.w && sh <= cfg_.video.h) {
         q.x += (q.w - sw) / 2;
@@ -268,10 +311,12 @@ void MapFeed::make_layer()
     layer_fresh_ = vo.fresh_ms != 0;
     lo_ = cr::LayerOptions();
     lo_.target = drawn_target();
-    lo_.klass = "content";
+    lo_.klass = upper_active_ ? "ambient" : "content";
+    if (upper_active_)
+        lo_.z = -1000;
     /* the map takes the slot back from the stock map; in a host's scene
      * the scene's owner decides that */
-    lo_.contend = !hosted();
+    lo_.contend = !hosted() && !upper_active_;
     lo_.guide_hold = cfg_.guide_hold;
     lo_.yield = hosted() || cfg_.target != "hud" || !cfg_.hud_keep_shown;
     /* marked as the hosted map, so a theme hosting it from its layers draws
@@ -287,8 +332,8 @@ void MapFeed::make_layer()
     if (cfg_.target == "map" && (cfg_.style.feather || cfg_.style.shape))
         client_.video_feather(layer_, cfg_.style.feather, cfg_.style.shape);
     place_cluster_map();
-    if (hosted())
-        target_size(client_.targets, host_.into, &tw, &th);
+    if (upper_active_ || hosted())
+        target_size(client_.targets, drawn_target(), &tw, &th);
     log_info("render: map layer on %s (%ux%u), quad %ux%u at %u,%u%s%s", lo_.target.c_str(), tw, th, q.w, q.h, q.x, q.y,
              part_.set() ? ", the part made to it by VPP on the GPU"
              : scaling_  ? ", the frame scaled to it on the head unit"
@@ -346,8 +391,8 @@ void MapFeed::set_card(const std::vector<uint8_t> *rgba, unsigned w, unsigned h,
 void MapFeed::sync_card()
 {
     const bool live = lo_.visible && layer_state_ != "stalled" && layer_state_ != "error" && layer_state_ != "hidden";
-    const bool window = hosted();
-    const bool fits = window ? host_.into != "hud" && host_.turn_card && lo_.w >= 240 && lo_.h >= 96
+    const bool window = hosted() || upper_active_;
+    const bool fits = window ? (!hosted() || (host_.into != "hud" && host_.turn_card)) && lo_.w >= 240 && lo_.h >= 96
                              : (!scaling_ || (made_w_ == 1088 && made_h_ == 480));
     const bool want = !card_px_.empty() && !card_refused_ && layer_ && live && fits && cfg_.target == "map";
     if (!want || (card_layer_ && (card_lo_.target != lo_.target || card_lo_.hosted != lo_.hosted))) {
@@ -421,6 +466,13 @@ void MapFeed::set_style(const MapStyle &style)
 {
     const MapStyle old = cfg_.style;
     cfg_.style = style;
+    if (old.upper_panel != style.upper_panel) {
+        upper_refused_ = false;
+        if (upper_active_ != use_upper()) {
+            remake_layer();
+            return;
+        }
+    }
     if (layer_ && cfg_.target == "map" && (old.feather != style.feather || old.shape != style.shape))
         client_.video_feather(layer_, style.feather, style.shape);
     if (old.scale != style.scale || old.align != style.align)
@@ -451,9 +503,18 @@ void MapFeed::place_cluster_map()
     if (!layer_ || cfg_.target != "map")
         return;
     crk::QuadRect q = cluster_area_;
-    const ClusterPlacement placement = cluster_placement(cluster_layout_limited_ ? 0 : active_cluster_layout());
+    const unsigned layout = cluster_layout_limited_ ? 0 : active_cluster_layout();
+    const ClusterPlacement placement = cluster_placement(layout);
     const bool compact = placement.size < 100;
-    if (compact && q.w >= 8 && q.h >= 8) {
+    if (upper_active_) {
+        q = upper_rect(cfg_.video.w, cfg_.video.h, layout);
+        // A shared 1:1 layer can briefly keep its native extent on a set.
+        // Recreate it directly at the final rect if that would cross the strip.
+        if (lo_.w == cfg_.video.w && lo_.h == cfg_.video.h && q.y + cfg_.video.h > kStripTop) {
+            remake_layer();
+            return;
+        }
+    } else if (compact && q.w >= 8 && q.h >= 8) {
         /* A compact view within the existing map area. Keep the source
          * atlas and upload budget: the GPU scales the same video layer. */
         q.w = (q.w * placement.size / 100) & ~3u;
@@ -629,6 +690,13 @@ void MapFeed::poll(int64_t now_ms, short revents)
         log_warn("render: the cluster renderer went away; reconnecting");
         /* Its hosts went with it: the layer comes back on the feed's own
          * target, and in the host's scene again once it says so. */
+        // Forget a standalone panel layer before the client replays layers
+        // on reconnect. Only the next hello can confirm the panel dimensions.
+        if (upper_active_) {
+            upper_supported_ = false;
+            remake_layer();
+            upper_active_ = false;
+        }
         set_host(cr::Host());
     }
     if (client_.connected()) {
@@ -964,6 +1032,7 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
     if (cfg_.target == "map" && client_.takes_video_zoom())
         s.map_zoom = cfg_.map_zoom;
     s.style = cfg_.style;
+    s.upper_supported = upper_supported_ && client_.connected();
     s.host_allows_card = !hosted() || host_.turn_card;
     if (layer_ && client_.connected() && !disabled() && cfg_.target == "map" &&
         (!hosted() || host_.shown) && !remake_ && refused_.empty()) {

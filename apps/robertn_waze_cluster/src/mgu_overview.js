@@ -132,9 +132,11 @@ function drawFrame(model, boxes) {
     // space on each axis. Zoom samples a centered crop of that same view.
     const width = 672, height = 292;
     const scale = model.size / 100;
-    const w = width * scale, h = height * scale;
-    const x = 675 + (width - w) * (2 + model.dx) / 4;
-    const y = 149 + (height - h) * (2 + model.dy) / 4;
+    const box = model.panelWindow;
+    const w = box ? width * box.w / 1920 : width * scale;
+    const h = box ? height * box.h / 720 : height * scale;
+    const x = 675 + (box ? width * box.x / 1920 : (width - w) * (2 + model.dx) / 4);
+    const y = 149 + (box ? height * box.y / 720 : (height - h) * (2 + model.dy) / 4);
     rect(670, 144, width + 10, height + 10, 8, LINE);
     rect(672, 146, width + 6, height + 6, 6, INK);
     const shape = model.shape || 0;

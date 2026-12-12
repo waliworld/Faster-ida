@@ -287,7 +287,7 @@ async function main() {
     const main = xmlIds('1').map(([id]) => [id, components[id].type, components[id].name, shipped(components[id])]);
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
-        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocOverview Layout preview', 'wocMapOptions Map controls: All options', 'wocClusterLayout Cluster map layout: Standard',
+        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocOverview Layout preview', 'wocStandalone Standalone map: Standard', 'wocMapOptions Map controls: All options', 'wocClusterLayout Cluster map layout: Standard',
         'wocClusterSize Size: 100 %', 'wocMapSizeList Window size: 100 %', 'wocClusterPosition Position: Centre', 'wocClusterZoom Map zoom: 100 %',
         'wocMapOut Zoom out', 'wocMapIn Zoom in', 'wocShape Map shape: Standard', 'wocFeather Soft edges: Standard',
         'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocResetView Reset map view',
@@ -326,7 +326,7 @@ async function main() {
     assert(main.filter(([, type, name]) => type === 'label' && !/^wocHead|^(wocProfileStatus|wocRestartStatus|wocWifi|wocWifiHint|wocTurnCardHint)$/.test(name))
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
-    assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
+    assert.deepStrictEqual(hidden.sort(), ['wocStandalone', 'wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
         'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocMapOut', 'wocMapIn', 'wocMapOptions', 'wocMapSizeList', 'wocShape', 'wocFeather', 'wocCardSize', 'wocCardAlign', 'wocResetView', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
         'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
@@ -537,7 +537,18 @@ async function main() {
         await until('zoom available at full size', () => zoom.enabled && !reset.enabled);
         assert(!byName.wocFeather.visible && !byName.wocCardSize.visible);
         assert(byName.wocMapOut.visible && !byName.wocMapOut.enabled && byName.wocMapIn.enabled);
-        render.style = { card_scale: 100, card_align: 1, map_shape: 0, map_feather: 0, host_allows_card: 1 };
+        render.style = { card_scale: 100, card_align: 1, map_shape: 0, map_feather: 0, host_allows_card: 1, upper_panel: 0 };
+        render.hosted = false;
+        render.announce(render.state, render.reason);
+        await until('standalone selector offered on compatible cluster', () => byName.wocStandalone.visible && byName.wocStandalone.enabled);
+        byName.wocStandalone.emit('action', { row: 1 });
+        await until('upper panel opens at full size', () => render.style.upper_panel === 1 &&
+            render.clusterLayout === 0 && patch.map.cluster_layout === 0);
+        layout.emit('action', { row: 2 });
+        await until('upper layout remains adjustable', () => render.clusterLayout === 2 && patch.map.cluster_layout === 2);
+        render.hosted = true;
+        render.announce(render.state, render.reason);
+        await until('style keeps control of placement', () => !byName.wocStandalone.enabled);
         render.announce(render.state, render.reason);
         await until('appearance controls loaded', () => byName.wocFeather.visible && byName.wocCardAlign.visible);
         byName.wocMapOptions.emit('action', { row: 1 });

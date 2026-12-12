@@ -8,6 +8,12 @@ namespace woc {
  * original 85% presets. 6–95 encode the 50–95% sizes in 5% steps with
  * nine positions at each size. Keep old settings valid across upgrades. */
 constexpr unsigned kClusterLayoutMax = 95;
+constexpr unsigned kPanelWidth = 1920, kPanelHeight = 720, kStripTop = 646;
+
+inline bool upper_panel_source(unsigned w, unsigned h)
+{
+    return w == kPanelWidth && h == kStripTop;
+}
 
 struct ClusterPlacement {
     unsigned size;

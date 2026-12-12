@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Select Standalone map → Upper panel on a compatible iDrive 7 cluster. It covers the stock gauges, preserves the bottom strip, and opens with the complete source at 100% zoom.
+
 ## 1.7.15
 
 - Choose map shape, soft edges, size, position and zoom in the iDrive Map controls menu. The layout preview follows the selected shape. The companion dashboard applies zoom on first connection.

@@ -128,6 +128,8 @@
     "Map zoom": "Zoom del mapa",
     "Square": "Esquinas rectas",
     "Rounded": "Esquinas redondeadas",
-    "Capsule": "Cápsula"
+    "Capsule": "Cápsula",
+    "Standalone map": "Mapa independiente",
+    "Upper panel (covers gauges)": "Panel superior (cubre los indicadores)"
   }
 }

@@ -128,6 +128,8 @@
     "Map zoom": "Zoom mappa",
     "Square": "Angoli retti",
     "Rounded": "Angoli arrotondati",
-    "Capsule": "Capsula"
+    "Capsule": "Capsula",
+    "Standalone map": "Mappa autonoma",
+    "Upper panel (covers gauges)": "Pannello superiore (copre gli strumenti)"
   }
 }

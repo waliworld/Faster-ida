@@ -5,6 +5,7 @@
     var connection = document.getElementById('connection');
     var mapZoom = document.getElementById('map-zoom');
     var zoomLabel = document.getElementById('map-zoom-label');
+    var standalone = document.getElementById('standalone');
     var shapeSelect = document.getElementById('map-shape');
     var edgeSelect = document.getElementById('map-feather');
     var hudSize = document.getElementById('hud-size');
@@ -61,6 +62,8 @@
         mapZoom.disabled = !state.canZoom;
         mapZoom.value = state.zoom === null ? 100 : state.zoom;
         zoomLabel.textContent = state.zoom === null ? '—' : state.zoom + '%';
+        standalone.disabled = !state.canStyle || !state.canDisplay || state.hosted || state.standalone == null;
+        standalone.value = state.standalone || 0;
         shapeSelect.disabled = !state.canStyle || state.shape == null;
         edgeSelect.disabled = !state.canStyle || state.feather == null;
         shapeSelect.value = state.shape || 0;
@@ -72,6 +75,13 @@
             clusterSize.value = state.clusterStep;
         }
         preview(state.layoutLimited ? 10 : state.clusterStep, activePosition);
+        if (state.panelWindow) {
+            var box = state.panelWindow;
+            mapPreview.style.left = (100 * box.x / 1920) + '%';
+            mapPreview.style.top = (100 * box.y / 720) + '%';
+            mapPreview.style.width = (100 * box.w / 1920) + '%';
+            mapPreview.style.height = (100 * box.h / 720) + '%';
+        }
         if (state.layoutLimited) clusterOutput.textContent = (50 + state.clusterStep * 5) + '%';
         document.getElementById('layout-status').textContent = state.layoutLimited ? 'Standard shown. Try another size.'
             : sizeEnabled ? 'Changes apply live'
@@ -132,7 +142,9 @@
             connection.parentNode.classList.remove('ready');
             Array.prototype.forEach.call(controls, function (button) { button.disabled = true; });
             mapZoom.disabled = true;
-            shapeSelect.disabled = true;
+            standalone.disabled = !state.canStyle || !state.canDisplay || state.hosted || state.standalone == null;
+        standalone.value = state.standalone || 0;
+        shapeSelect.disabled = true;
             edgeSelect.disabled = true;
             hudSize.disabled = true;
             clusterSize.disabled = true;
@@ -172,6 +184,7 @@
     clusterSize.disabled = true;
     mapZoom.addEventListener('input', function () { zoomLabel.textContent = mapZoom.value + '%'; });
     mapZoom.addEventListener('change', function () { set('map-zoom', Number(mapZoom.value)); });
+    standalone.addEventListener('change', function () { set('standalone', Number(standalone.value)); });
     shapeSelect.addEventListener('change', function () { set('map-shape', Number(shapeSelect.value)); });
     edgeSelect.addEventListener('change', function () { set('map-feather', Number(edgeSelect.value)); });
     clusterSize.addEventListener('input', function () { preview(Number(clusterSize.value), activePosition); });

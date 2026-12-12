@@ -128,6 +128,8 @@
     "Map zoom": "Zoom de la carte",
     "Square": "Angles droits",
     "Rounded": "Angles arrondis",
-    "Capsule": "Capsule"
+    "Capsule": "Capsule",
+    "Standalone map": "Carte autonome",
+    "Upper panel (covers gauges)": "Panneau supérieur (masque les compteurs)"
   }
 }

@@ -128,6 +128,8 @@
     "Map zoom": "Kartzoom",
     "Square": "Rette hjørner",
     "Rounded": "Avrundede hjørner",
-    "Capsule": "Kapselform"
+    "Capsule": "Kapselform",
+    "Standalone map": "Frittstående kart",
+    "Upper panel (covers gauges)": "Øvre panel (dekker instrumentene)"
   }
 }

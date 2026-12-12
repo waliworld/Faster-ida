@@ -128,6 +128,8 @@
     "Map zoom": "Povečava zemljevida",
     "Square": "Pravokotni robovi",
     "Rounded": "Zaobljeni robovi",
-    "Capsule": "Kapsula"
+    "Capsule": "Kapsula",
+    "Standalone map": "Samostojni zemljevid",
+    "Upper panel (covers gauges)": "Zgornja plošča (prekrije merilnike)"
   }
 }

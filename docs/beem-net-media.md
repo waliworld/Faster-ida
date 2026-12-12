@@ -43,3 +43,12 @@ a hold. The controller clears it on hold, hide or disconnect. Treat the
 null notification as invalidation. Check the hold acknowledgement and
 vehicle eligibility separately. The menu's Video preview means the map
 outputs are held. It cannot confirm playback. The interface is local to the app process.
+
+On iDrive 7, use `controller.mediaWindow(sourceWidth, sourceHeight)` before
+the hold when the video's aspect ratio is known. It returns a fitted rectangle
+and target. In standalone upper-panel mode it uses the applied size and anchor
+and reserves rows 646–719 even for a wider or taller video source. In a style
+window it fits within the requested window above the strip. Cache the result
+while transferring ownership and discard it when the vehicle loses parked
+eligibility or the adapter disconnects. Playback still belongs to the media
+producer.

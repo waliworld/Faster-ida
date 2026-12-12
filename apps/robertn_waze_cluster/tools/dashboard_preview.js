@@ -19,7 +19,7 @@ async function main() {
     render.hosted = true;
     render.hostedLayout = 0;
     render.mapZoom = 100;
-    render.style = { map_shape: 0, map_feather: 0 };
+    render.style = { map_shape: 0, map_feather: 0, upper_panel: 0 };
     render.layoutMax = 95;
     render.announce('showing', '');
     patch.res = SIZE;

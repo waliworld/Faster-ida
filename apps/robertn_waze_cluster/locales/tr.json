@@ -128,6 +128,8 @@
     "Map zoom": "Harita yakınlaştırma",
     "Square": "Dik köşeler",
     "Rounded": "Yuvarlatılmış köşeler",
-    "Capsule": "Kapsül"
+    "Capsule": "Kapsül",
+    "Standalone map": "Bağımsız harita",
+    "Upper panel (covers gauges)": "Üst panel (göstergeleri kapatır)"
   }
 }

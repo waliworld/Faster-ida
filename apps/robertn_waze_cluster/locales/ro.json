@@ -128,6 +128,8 @@
     "Map zoom": "Zoom hartă",
     "Square": "Colțuri drepte",
     "Rounded": "Colțuri rotunjite",
-    "Capsule": "Capsulă"
+    "Capsule": "Capsulă",
+    "Standalone map": "Hartă independentă",
+    "Upper panel (covers gauges)": "Panou superior (acoperă instrumentele)"
   }
 }

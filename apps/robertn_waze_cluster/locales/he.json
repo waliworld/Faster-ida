@@ -128,6 +128,8 @@
     "Map zoom": "הגדלת המפה",
     "Square": "פינות ישרות",
     "Rounded": "פינות מעוגלות",
-    "Capsule": "קפסולה"
+    "Capsule": "קפסולה",
+    "Standalone map": "מפה עצמאית",
+    "Upper panel (covers gauges)": "לוח עליון (מסתיר את המחוונים)"
   }
 }

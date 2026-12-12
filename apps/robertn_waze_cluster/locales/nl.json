@@ -130,6 +130,8 @@
     "Map zoom": "Kaartzoom",
     "Square": "Rechte hoeken",
     "Rounded": "Afgeronde hoeken",
-    "Capsule": "Capsulevorm"
+    "Capsule": "Capsulevorm",
+    "Standalone map": "Zelfstandige kaart",
+    "Upper panel (covers gauges)": "Bovenste paneel (bedekt de meters)"
   }
 }

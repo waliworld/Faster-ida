@@ -128,6 +128,8 @@
     "Map zoom": "지도 확대/축소",
     "Square": "직각 모서리",
     "Rounded": "둥근 모서리",
-    "Capsule": "캡슐형"
+    "Capsule": "캡슐형",
+    "Standalone map": "독립 지도",
+    "Upper panel (covers gauges)": "상단 패널 (계기판을 가림)"
   }
 }

@@ -166,6 +166,7 @@ struct FeedStatus {
     unsigned hosted_layout = 0;
     MapStyle style;
     bool feather_supported = false;
+    bool upper_supported = false;
     bool shape_supported = false;
     bool host_allows_card = true;
     int window_x = 0, window_y = 0;
@@ -323,7 +324,9 @@ private:
      * target until the host changes: the map is never nowhere). */
     bool hosted() const { return !host_.into.empty() && !host_unusable_; }
     /* The target the layer is on: the host's, or the feed's own. */
-    const std::string &drawn_target() const { return hosted() ? host_.into : cfg_.target; }
+    const std::string &drawn_target() const;
+    bool use_upper() const;
+    bool upper_supported_ = false, upper_refused_ = false, upper_active_ = false;
     /* A layer that scales: the scaled frame to the renderer, and the newest
      * frame to the worker once the frame rate allows (offer and poll). */
     void send_pending(int64_t now_ms);

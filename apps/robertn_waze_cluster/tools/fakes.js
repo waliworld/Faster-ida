@@ -233,7 +233,7 @@ class FakeRender extends LineServer {
             this._broadcast(this._status());
         }
         if (msg.cmd === 'map-style' && this.style) {
-            this.style[(msg.key === 'feather' || msg.key === 'shape' ? 'map_' : 'card_') + msg.key] = Number(msg.value);
+            this.style[msg.key === 'upper_panel' ? msg.key : (msg.key === 'feather' || msg.key === 'shape' ? 'map_' : 'card_') + msg.key] = Number(msg.value);
             this._broadcast(this._status());
         }
         if (msg.cmd === 'map-zoom' && this.mapZoom !== null) {

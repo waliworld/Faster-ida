@@ -273,3 +273,18 @@ repository root. It serves the browser-rendered control panel on
 panel and the BMW menu use the same settings controller. The in-car
 launcher needs to pass that controller to `createDashboard` and manage
 its lifetime with the app's foreground state.
+
+### Standalone upper-panel map on iDrive 7
+
+Under **Map controls → Size and position → Standalone map**, choose **Upper panel
+(covers gauges)**. This takes the area above the bottom 74 rows on a 1920 × 720
+cluster. BMW's stock speedometer can be covered. Check the layout while parked.
+Choose **Standard** to return to BMW's central map slot. An MGU Styles host
+takes precedence, including when it hides the map.
+
+Selecting Upper panel resets map size and zoom to 100%. The map uses the entire
+incoming picture at its original aspect ratio. With a 1088 × 480 phone feed
+the result is 1464 × 646. Size, position, zoom and edges still work live.
+A wider source can fill more of the panel. Waze sets the geographic view on
+the phone. Enlarging the destination does not request new streets or increase
+source detail.

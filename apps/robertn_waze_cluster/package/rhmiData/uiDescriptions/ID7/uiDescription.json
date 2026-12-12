@@ -1413,6 +1413,44 @@
             }
           ]
         },
+        "118": {
+          "type": "dropDownMenu",
+          "name": "wocStandalone",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Standalone map",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Standard",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Upper panel (covers gauges)",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "108": {
           "type": "dropDownMenu",
           "name": "wocMapOptions",

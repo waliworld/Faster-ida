@@ -128,6 +128,8 @@
     "Map zoom": "Kartan zoomaus",
     "Square": "Suorat kulmat",
     "Rounded": "Pyöristetyt kulmat",
-    "Capsule": "Kapseli"
+    "Capsule": "Kapseli",
+    "Standalone map": "Itsenäinen kartta",
+    "Upper panel (covers gauges)": "Yläosa (peittää mittarit)"
   }
 }
