@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.13
+
 - Fit the full source into the upper 646 rows of a compatible 1920 × 720 panel on request. Existing style hosts retain placement priority. Standalone resizing reuses the video texture.
 
 ## 1.16.12
