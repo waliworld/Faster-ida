@@ -39,6 +39,7 @@ Arrangement arrange(std::vector<StackItem> items)
         return a.under > b.under;
     });
     Arrangement r;
+    r.order.reserve(items.size());
     /* The topmost drawable exclusive layer whose pixels are on the display;
      * everything below it waits. */
     size_t floor = 0;
@@ -47,6 +48,8 @@ Arrangement arrange(std::vector<StackItem> items)
             floor = i;
             break;
         }
+    r.drawn.reserve(items.size() - floor);
+    r.suspended.reserve(floor);
     for (size_t i = 0; i < items.size(); i++) {
         const StackItem &it = items[i];
         r.order.push_back(it.id);

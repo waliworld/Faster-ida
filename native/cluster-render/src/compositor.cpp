@@ -1376,7 +1376,13 @@ void Compositor::rebind(uint32_t id)
 
 void Compositor::enable_canvases(int ti, Target &t)
 {
-    if (canvases_.empty())
+    // Draw-once canvases are always enabled. Only a continuous canvas
+    // needs a scan of the panel and its dependencies to decide visibility.
+    const bool continuous = std::any_of(canvases_.begin(), canvases_.end(), [ti](const auto &kv) {
+        const Canvas &cv = *kv.second.canvas;
+        return cv.target() == ti && cv.attached() && !cv.spec().once;
+    });
+    if (!continuous)
         return;
     /* Sampled by a drawn layer on screen, or by a drawn layer in a canvas
      * that is; a layer in a canvas samples only canvases made before its
@@ -2571,13 +2577,19 @@ void Compositor::arrange(int64_t now_ms)
         t.videos = 0;
         t.lowest = INT32_MAX;
         t.top = INT32_MIN;
+        // arrange() emits drawn in stack order. A fade can carry a previous
+        // stack across a reorder, so it still looks up membership by id.
+        auto next_drawn = t.arr.drawn.begin();
         for (size_t pos = 0; pos < t.arr.order.size(); pos++) {
-            Entry &e = layers_[t.arr.order[pos]];
+            const uint32_t id = t.arr.order[pos];
+            const bool in_stack = t.fading_out ? listed(t.arr.drawn, id)
+                : next_drawn != t.arr.drawn.end() && *next_drawn == id;
+            if (in_stack && !t.fading_out)
+                ++next_drawn;
+            Entry &e = layers_[id];
             if (!e.composited && !e.layer->attached())
                 continue;
-            const bool drawn =
-                std::find(t.arr.drawn.begin(), t.arr.drawn.end(), t.arr.order[pos]) != t.arr.drawn.end() &&
-                assets_clean(e);
+            const bool drawn = in_stack && assets_clean(e);
             const int32_t order = draw_order(t.over, *e.layer, pos);
             /* A composite not attached draws none of its sources. */
             if (e.composited ? cv : e.layer->layer_kind() == LayerKind::Video) {

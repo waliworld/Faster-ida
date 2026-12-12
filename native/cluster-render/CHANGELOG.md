@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Skip the canvas visibility scan on panels that use only draw-once canvases. Build the layer stack with fewer allocations and check drawn layers in a single pass, retaining the previous order during fades.
+
 ## 1.9.14
 
 - Styles can prepare up to 16 hidden replacement panel effects alongside their regular layers during a center change. Showing them uses the existing limit of 64 regular layers per client. All staged effects count toward the service limit of 96.
