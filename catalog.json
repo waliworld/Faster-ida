@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "5e6080919932dfecd6ca8b65c9a9561a6cd2639e",
+  "commit": "e2a912e255158415f34a69094245794f38f534b5",
   "components": [
     {
       "id": "cluster-render",
@@ -157,18 +157,18 @@
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
-      "description": "Choose map shape, soft edges, size, placement and zoom in iDrive. Preview the layout and adjust the turn card. First-time projection setup may require a restart.",
-      "version": "1.7.15",
+      "description": "Adjust map size, shape and placement in iDrive. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
+      "version": "1.7.16",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.15.tgz",
-        "size": 218308,
-        "sha256": "217d18aa8aff9e18cf21ee55ab0eb890bbbaaf7bdd87e2bbebdc36b1c7e5fa5a",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/5e6080919932dfecd6ca8b65c9a9561a6cd2639e/store-assets/robertn_waze_cluster@1.7.15.tgz"
+        "name": "robertn_waze_cluster@1.7.16.tgz",
+        "size": 220544,
+        "sha256": "625a5418251f1af8c1576262eee37c6c749b5f0fc9d002c2335f745e85eae0a2",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/e2a912e255158415f34a69094245794f38f534b5/store-assets/robertn_waze_cluster@1.7.16.tgz"
       },
       "build": "unit",
       "requires": {
         "cluster-render": "1.9.17",
-        "waze-on-cluster": "1.16.12"
+        "waze-on-cluster": "1.16.13"
       },
       "mguHmi": [
         "ID7"
@@ -306,19 +306,19 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.15"
+      "highest": "1.7.16"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Maps on cluster",
       "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
-      "version": "1.16.12",
+      "version": "1.16.13",
       "artifact": {
-        "name": "waze-on-cluster@1.16.12.tgz",
-        "size": 4208396,
-        "sha256": "7c48ee15d558eb3438128b5a9a5afd239b2c89c645efecaad939e8bba5b34b1a",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/5e6080919932dfecd6ca8b65c9a9561a6cd2639e/store-assets/waze-on-cluster@1.16.12.tgz"
+        "name": "waze-on-cluster@1.16.13.tgz",
+        "size": 4210172,
+        "sha256": "5c3eeeb2364e0e257b0135edf1c97ec372b847c2f7e77351560101c049aedee4",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/e2a912e255158415f34a69094245794f38f534b5/store-assets/waze-on-cluster@1.16.13.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
@@ -458,7 +458,7 @@
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.12"
+      "highest": "1.16.13"
     }
   ]
 }
