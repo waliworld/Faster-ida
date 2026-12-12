@@ -261,11 +261,7 @@ void Service::sample(int64_t now_ms)
     WriteStats w;
     bool shown = false;
     for (size_t i = 0; i < slots_.targets().size(); i++) {
-        const WriteStats t = comp_->write_stats((int)i);
-        w.frames += t.frames;
-        w.bytes += t.bytes;
-        w.holds += t.holds;
-        w.age_ms += t.age_ms;
+        w += comp_->write_stats((int)i);
         const TargetSpec &spec = slots_.targets()[i];
         shown = shown || (slots_.status((int)i).state == TargetState::Shown && spec.follows.empty() && !spec.share);
     }
@@ -286,15 +282,15 @@ void Service::sample(int64_t now_ms)
             }
         }
     trace_.add(s);
-    const bool more = since(w.bytes, written_.bytes) || since(w.frames, written_.frames) || since(w.holds, written_.holds);
-    uploaded_.bytes += since(w.bytes, written_.bytes);
-    uploaded_.frames += since(w.frames, written_.frames);
-    uploaded_.holds += since(w.holds, written_.holds);
     written_ = w;
-    if (more)
-        counters_written_ = false;
-    if (!cfg_.status_path.empty() && !counters_written_)
-        write_counters();
+    if (!cfg_.status_path.empty()) {
+        w += comp_->retired_writes();
+        if (w.bytes != uploaded_.bytes || w.frames != uploaded_.frames || w.holds != uploaded_.holds)
+            counters_written_ = false;
+        uploaded_ = w;
+        if (!counters_written_)
+            write_counters();
+    }
     memory_->update(shown ? now_ms - second_ms_ : 0, comp_->governor().removal_level() / 1024);
     second_ms_ = now_ms;
 }
@@ -305,9 +301,11 @@ void Service::sample(int64_t now_ms)
 void Service::write_counters()
 {
     const size_t slash = cfg_.status_path.rfind('/');
-    if (slash == std::string::npos)
-        return;
-    const std::string path = cfg_.status_path.substr(0, slash + 1) + "counters.txt", tmp = path + ".tmp";
+    const std::string dir = slash == std::string::npos ? "" : cfg_.status_path.substr(0, slash + 1);
+    const std::string name = cfg_.status_path.substr(dir.size());
+    const bool conflicts = name == "counters.txt" || name == "counters.txt.tmp";
+    const std::string path = dir + (conflicts ? "upload-counters.txt" : "counters.txt");
+    const std::string tmp = path + ".tmp";
     char text[160];
     const int n = std::snprintf(text, sizeof text, "upload: bytes=%llu frames=%llu holds=%llu\n",
                                 (unsigned long long)uploaded_.bytes, (unsigned long long)uploaded_.frames,

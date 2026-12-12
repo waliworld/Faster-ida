@@ -1,9 +1,9 @@
 # Faster-ida packages for MGU Store
 
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
-Refresh the source and update **Cluster renderer** to 1.9.18 and **Maps on cluster** to 1.7.18.
+Refresh the source and update **Cluster renderer** to 1.9.19 and **Maps on cluster** to 1.7.18.
 The app uses the installed **Waze on Cluster** service 1.16.13 and pulls in
-**Maps runtime diagnostics** 1.0.1. The receiver picks up the extra counters
+**Maps runtime diagnostics** 1.0.2. The receiver picks up the extra counters
 at its next normal start. Open **Maps on cluster → Save logs** to export them.
 
 For the optional renderer comparison, install **Cluster Scene Lab 0.1.0**.
@@ -14,23 +14,22 @@ Cluster renderer. Scene Lab can be uninstalled separately.
 ### Test the preview with Maps and MGU Styles
 
 From this same Faster-ida Store source, install **Scene renderer preview
-0.1.1** alongside **Cluster renderer 1.9.18** or later. Installing the preview
+0.1.2** alongside **Cluster renderer 1.9.19** or later. Installing the preview
 alone leaves the usual renderer selected.
 
 1. While parked, install **Use Scene renderer 0.1.0**. At the next normal
    renderer service start, the preview takes over the existing service and socket.
 2. Use Maps and MGU Styles as usual. In the saved renderer log, look for
-   `active renderer: faster-apps-scene 0.1.1` to confirm which engine ran.
+   `active renderer: faster-apps-scene 0.1.2` to confirm which engine ran.
 3. To restore the usual renderer, uninstall **Use Scene renderer**. The change
    takes effect on the next renderer start. You can keep both engines installed.
 
 The Maps **Logs → Renderer comparison** control selects how the sample is drawn
 on the active renderer. Engine selection happens through the Store.
 
-The preview packages come from development revision `4fca11f`. Their
-[source patch](../store-assets/source/faster-scene-render-0.1.0.patch)
-applies to Faster-ida revision `6d8f98c` in a separate checkout. This reproduces
-the renderer and selector source used by the two Store packages.
+The [preview source patch](../store-assets/source/faster-scene-render-0.1.2.patch)
+applies to the stable renderer source in this release. It includes the preview’s
+negotiated rectangle protocol and the Store selector.
 
 ### Future MGU Styles bundle
 

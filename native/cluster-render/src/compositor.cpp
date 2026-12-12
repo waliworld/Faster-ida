@@ -2293,6 +2293,7 @@ void Compositor::remove(uint64_t owner, uint32_t id, int64_t dropped_at)
     const int ti = it->second.layer->target();
     Target &t = targets_[ti];
     const bool video = it->second.layer->layer_kind() == LayerKind::Video;
+    retired_writes_ += it->second.layer->write_stats();
     if (it->second.composited && t.composite)
         t.composite->remove(id);
     if (it->second.held)
@@ -3854,24 +3855,11 @@ std::string Compositor::flush_report() const
 WriteStats Compositor::write_stats(int target) const
 {
     WriteStats sum;
-    for (const auto &kv : layers_) {
-        if (kv.second.layer->target() != target)
-            continue;
-        const WriteStats w = kv.second.layer->write_stats();
-        sum.frames += w.frames;
-        sum.age_ms += w.age_ms;
-        sum.bytes += w.bytes;
-        sum.failed += w.failed;
-        sum.holds += w.holds;
-    }
-    if (target >= 0 && target < (int)targets_.size() && targets_[target].composite) {
-        const WriteStats w = targets_[target].composite->write_stats();
-        sum.frames += w.frames;
-        sum.age_ms += w.age_ms;
-        sum.bytes += w.bytes;
-        sum.failed += w.failed;
-        sum.holds += w.holds;
-    }
+    for (const auto &kv : layers_)
+        if (kv.second.layer->target() == target)
+            sum += kv.second.layer->write_stats();
+    if (target >= 0 && target < (int)targets_.size() && targets_[target].composite)
+        sum += targets_[target].composite->write_stats();
     return sum;
 }
 
@@ -4433,6 +4421,7 @@ void Compositor::reconcile_drop(int ti, VideoPlan &pl)
     Target &t = targets_[ti];
     CompositeVideo *c = t.composite.get();
     if (c && !keep_composite(ti, &pl)) {
+        retired_writes_ += c->write_stats();
         if (c->attached()) {
             c->detach(true);
             t.dirty = true;

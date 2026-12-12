@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.0.2
+
+Check the installed receiver without starting Node or an external checksum utility. Use the base receiver if the diagnostics executable cannot start.
+
 ## 1.0.1
 
 Use the installed Maps JavaScript runtime to identify the base build on head units that lack the shell checksum utility.

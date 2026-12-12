@@ -5228,8 +5228,15 @@ static void idle_cadence_and_status_file()
     unsigned long long bytes = 0, frames = 0, holds = 0;
     const std::string after = counters();
     const bool parsed = std::sscanf(after.c_str(), "upload: bytes=%llu frames=%llu holds=%llu", &bytes, &frames, &holds) == 3;
-    sent = frames;
     ok("counters.txt: the video's frames and bytes counted", parsed && frames >= 1 && bytes > 0);
+    /* Drop immediately after the next upload and before the one-second
+     * status sample. Compare the file with the layer's actual final totals. */
+    const auto last_frame = atlas(2);
+    c.frame(video, last_frame.data(), last_frame.size(), 101);
+    r.pump(100);
+    const WriteStats final_upload = r.svc->compositor().write_stats(0);
+    sent = final_upload.frames;
+    ok("map uploaded again before removal", sent > frames && final_upload.bytes > bytes);
     c.drop(video);
     r.pump(1100);
     struct stat sc0, sc1;
@@ -5239,7 +5246,7 @@ static void idle_cadence_and_status_file()
     unsigned long long bytes2 = 0, frames2 = 0, holds2 = 0;
     std::sscanf(counters().c_str(), "upload: bytes=%llu frames=%llu holds=%llu", &bytes2, &frames2, &holds2);
     ok("counters.txt: a dropped layer's writes kept, not rewritten while nothing is written",
-       c0 && c1 && sc0.st_ino == sc1.st_ino && frames2 == sent && bytes2 == bytes);
+       c0 && c1 && sc0.st_ino == sc1.st_ino && frames2 == sent && bytes2 == final_upload.bytes && holds2 == final_upload.holds);
 
     r.svc.reset();
     unlink(status_path.c_str());

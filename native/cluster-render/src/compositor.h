@@ -610,6 +610,7 @@ public:
     std::vector<const Layer *> layers() const;
     /* The sum of the target's layers' write_stats(). */
     WriteStats write_stats(int target) const;
+    const WriteStats &retired_writes() const { return retired_writes_; }
     std::string flush_report() const;  /* per target, since renderer start */
     int64_t render_flush_us() const { return render_flush_us_; }
     unsigned render_flushes() const { return render_flushes_; }
@@ -1065,6 +1066,7 @@ private:
     bool arrangement_needed(int64_t now_ms) const;
     const crk::UploadPacer &pacer_for(int target) const;
     std::vector<Target> targets_;
+    WriteStats retired_writes_;  /* totals from removed layers and composites */
     uint32_t next_id_ = 1;
     uint64_t seq_ = 0;
     uint64_t host_serial_ = 0;

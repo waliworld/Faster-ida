@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.19
+
+Keep upload totals when a style replaces a map layer or a composite buffer between samples.
+
 ## 1.9.18
 
 Save logs includes renderer upload bytes, frame writes and budget holds in counters.txt. The renderer updates this small RAM file once per active second.
