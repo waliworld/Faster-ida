@@ -371,7 +371,9 @@ void MapFeeds::request_report()
 
 std::string MapFeeds::report() const
 {
-    return (cluster_ ? "--- cluster\n" + cluster_->report() : std::string()) + (hud_ ? "--- hud\n" + hud_->report() : std::string());
+    return "pictures: cluster=" + std::to_string(cluster_ ? cluster_->offered() : 0) +
+           " hud=" + std::to_string(hud_ ? hud_->offered() : 0) + "\n" +
+           (cluster_ ? "--- cluster\n" + cluster_->report() : std::string()) + (hud_ ? "--- hud\n" + hud_->report() : std::string());
 }
 
 }  // namespace woc

@@ -1,0 +1,24 @@
+{
+  "id": "maps-runtime-update",
+  "kind": "tool",
+  "version": "1.0.0",
+  "title": "Maps runtime diagnostics",
+  "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
+  "mguHmi": ["ID7"],
+  "requires": {"waze-on-cluster": "1.16.13", "mgu-deploy": "0.8.35"},
+  "uninstallable": true,
+  "build": ["sh", "build.sh"],
+  "files": [
+    {"path": "receiver", "from": "build/target/waze-on-cluster", "mode": "0755"},
+    {"path": "receiver.sh", "mode": "0755"},
+    {"path": "shutdown_mark.sh", "from": "build/shutdown_mark.sh", "mode": "0644"},
+    {"path": "shutdown-queries.sh", "mode": "0755"}
+  ],
+  "units": [],
+  "enable": [],
+  "restart": [],
+  "dropins": [
+    {"unit": "waze-on-cluster.service", "name": "60-faster-maps-receiver.conf"},
+    {"unit": "var-opt-ro.service", "name": "49-faster-maps-queries.conf"}
+  ]
+}

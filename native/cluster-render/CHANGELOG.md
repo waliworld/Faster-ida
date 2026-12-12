@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.18
+
+Save logs includes renderer upload bytes, frame writes and budget holds in counters.txt. The renderer updates this small RAM file once per active second.
+
 ## 1.9.17
 
 - Add square, rounded and capsule map outlines to the existing video mask. A shape change keeps the uploaded map texture and honors the style’s outer boundary.

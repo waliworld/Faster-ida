@@ -1,9 +1,10 @@
 # Faster-ida packages for MGU Store
 
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
-Refresh the source and update **Cluster renderer** to 1.9.17, the background
-**Waze on Cluster** service to 1.16.13 and **Maps on cluster** to 1.7.17.
-The app declares both required versions.
+Refresh the source and update **Cluster renderer** to 1.9.18 and **Maps on cluster** to 1.7.18.
+The app uses the installed **Waze on Cluster** service 1.16.13 and pulls in
+**Maps runtime diagnostics** 1.0.0. The receiver picks up the extra counters
+at its next normal start. Open **Maps on cluster → Save logs** to export them.
 
 For the optional renderer comparison, install **Cluster Scene Lab 0.1.0**.
 Show a standard standalone cluster map, then open **Maps on cluster → Logs →
@@ -13,7 +14,7 @@ Cluster renderer. Scene Lab can be uninstalled separately.
 ### Test the preview with Maps and MGU Styles
 
 From this same Faster-ida Store source, install **Scene renderer preview
-0.1.0** alongside **Cluster renderer 1.9.17** or later. Installing the preview
+0.1.1** alongside **Cluster renderer 1.9.18** or later. Installing the preview
 alone leaves the usual renderer selected.
 
 1. While parked, install **Use Scene renderer 0.1.0**. At the next normal
