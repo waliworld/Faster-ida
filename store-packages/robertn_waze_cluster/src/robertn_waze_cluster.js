@@ -136,6 +136,7 @@ const ROW_CHARS = 90;
 const PRESS_DEDUPE_MS = 400;
 const ZOOM_DEDUPE_MS = 100;
 const OUT = 'wocMapOut', IN = 'wocMapIn';
+const STANDALONE = 'wocStandalone';
 const MAP_OPTIONS = 'wocMapOptions', SIZE_LIST = 'wocMapSizeList';
 const MAP_SECTIONS = ['all', 'appearance', 'placement', 'zoom'];
 const STYLE_CHOICES = [
@@ -270,7 +271,7 @@ class WazeClusterApp extends OnlineApp {
             HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_SIZE_NAME, CLUSTER_POSITION_NAME, CLUSTER_LAYOUT_STATUS_NAME,
             PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
-                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN, MAP_OPTIONS, SIZE_LIST], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
+                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN, MAP_OPTIONS, SIZE_LIST, STANDALONE], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
@@ -286,6 +287,12 @@ class WazeClusterApp extends OnlineApp {
             if (!ev || !Number.isInteger(ev.row) || !MAP_SECTIONS[ev.row]) return;
             this._mapSection = MAP_SECTIONS[ev.row];
             this._render();
+        }, ev && ev.row));
+        this._components[STANDALONE].on('action', (ev) => this._press(STANDALONE, () => {
+            if (ev && (ev.row === 0 || ev.row === 1)) {
+                delete this._written['cell:' + STANDALONE + ':SelectedItem'];
+                this._control.setMapStyle('upper_panel', ev.row);
+            }
         }, ev && ev.row));
         this._bind(OUT, () => this._control.zoomMap(-10));
         this._bind(IN, () => this._control.zoomMap(10));
@@ -709,6 +716,7 @@ class WazeClusterApp extends OnlineApp {
             : status.state === 'showing' ? 'Map active' : status.state === 'frozen' ? 'Map frozen'
             : status.state === 'error' || status.state === 'unsupported' ? 'Unavailable' : 'Waiting for map';
         this._overview.update({ zoom, state, hosted: !!status.hosted,
+            panelWindow: !status.hosted && status.target === 'panel' ? c.mapWindow() : null,
             card: status.host_allows_card === 0 ? 'off' : c.turnCard(),
             align: status.card_align == null ? 1 : status.card_align, cardScale: status.card_scale || 100,
             shape: status.map_shape || 0, feather: status.map_feather || 0,
@@ -784,6 +792,16 @@ class WazeClusterApp extends OnlineApp {
             this._write(IN, t('Zoom in') + '  +');
             this._setEnabled(OUT, c.canSetMapZoom() && zoom > 100);
             this._setEnabled(IN, c.canSetMapZoom() && zoom < 160);
+        }
+        const standalone = clusterOn === true && Number.isInteger(rs.upper_panel) &&
+            (section === 'all' || section === 'placement');
+        this._setVisibleComp(STANDALONE, standalone);
+        if (standalone) {
+            this._writeCell(STANDALONE, 'HeaderText', t('Standalone map'), 'Text');
+            this._writeCell(STANDALONE, 'ItemText', t('Standard'), 'Text', 0);
+            this._writeCell(STANDALONE, 'ItemText', t('Upper panel (covers gauges)'), 'Text', 1);
+            this._writeCell(STANDALONE, 'SelectedItem', rs.upper_panel, 'UInt');
+            this._setEnabled(STANDALONE, !rs.hosted && c.canChooseShownOn());
         }
         STYLE_CHOICES.forEach(([name, key, field, options]) => {
             const row = options.indexOf(rs[field]);

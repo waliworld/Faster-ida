@@ -20,6 +20,8 @@ function status(control, preview) {
         ready: control.connectedRender() && control.connectedPatch(),
         display: control.shownOn(),
         hosted: !!render.hosted,
+        standalone: Number.isInteger(render.upper_panel) ? render.upper_panel : null,
+        panelWindow: !render.hosted && render.target === 'panel' ? control.mapWindow() : null,
         layout: render.cluster_layout_limited ? 0 : control.clusterLayout(),
         clusterStep: placement.step,
         clusterPosition: placement.position,
@@ -62,6 +64,10 @@ function apply(control, api, request) {
     case 'map-zoom':
         if (!api.canZoom || !Number.isInteger(value) || value < 100 || value > 160) return false;
         control.setMapZoom(value);
+        return true;
+    case 'standalone':
+        if (!api.canStyle || !api.canDisplay || api.hosted || api.standalone == null || (value !== 0 && value !== 1)) return false;
+        control.setMapStyle('upper_panel', value);
         return true;
     case 'map-shape':
     case 'map-feather': {
