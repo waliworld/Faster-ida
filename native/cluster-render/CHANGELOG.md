@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.16
+
 - Complete a visibility swap in the same client read when the replacement is shown before the outgoing layer is hidden at capacity. Skip unchanged visibility messages.
 - Support live video edge fades. Add a JavaScript mapWindow helper for wide, custom, hidden and BMW views.
 
