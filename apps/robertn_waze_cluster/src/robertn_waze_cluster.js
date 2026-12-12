@@ -113,6 +113,7 @@ const HUD_NAME = 'wocHud';
 const HUD_KEEP_NAME = 'wocHudKeep';
 const SHOW_ON_NAME = 'wocShowOn';
 const CLUSTER_LAYOUT_NAME = 'wocClusterLayout';
+const RESET_VIEW = 'wocResetView';
 const CLUSTER_SIZE_NAME = 'wocClusterSize';
 const CLUSTER_POSITION_NAME = 'wocClusterPosition';
 const CLUSTER_LAYOUT_STATUS_NAME = 'wocClusterLayoutStatus';
@@ -133,6 +134,7 @@ const LOGS_URL = 'wocLogsUrl';
 const LOGS_ROW_NAMES = Array.from({ length: LOGS_ROWS }, (_, i) => `wocLogsRow${i + 1}`);
 const ROW_CHARS = 90;
 const PRESS_DEDUPE_MS = 400;
+const ZOOM_DEDUPE_MS = 100;
 const HIDE_SETTLE_MS = 800;
 const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
@@ -258,12 +260,13 @@ class WazeClusterApp extends OnlineApp {
             HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_SIZE_NAME, CLUSTER_POSITION_NAME, CLUSTER_LAYOUT_STATUS_NAME,
             PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
-                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM], LOGS_ROW_NAMES);
+                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW], LOGS_ROW_NAMES);
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
             return Promise.reject(new Error(`uiDescription lacks ${missing.join(', ')}`));
         }
+        this._bind(RESET_VIEW, () => this._control.resetMapView());
         this._bind(OVERVIEW, () => this._openPreview());
         this._bind(OV_SETTINGS, () => this._openPage(STATE_NAME));
         this._bind(OV_LOGS, () => this._openPage(LOGS_STATE));
@@ -273,7 +276,7 @@ class WazeClusterApp extends OnlineApp {
             delete this._written[`cell:${MAP_ZOOM}:SelectedItem`];
             if (ev && Number.isInteger(ev.row) && ev.row >= 0 && ev.row <= 6) this._control.setMapZoom(100 + 10 * ev.row);
             this._render();
-        }));
+        }, ev && ev.row));
         this._bind(ENABLE_NAME, () => this._control.enableMap());
         this._bind(DISABLE_NAME, () => this._control.disableMap());
         this._bind(AA_ENABLE_NAME, () => this._control.enableAa());
@@ -314,17 +317,17 @@ class WazeClusterApp extends OnlineApp {
             delete this._written[`cell:${SHOW_ON_NAME}:SelectedItem`];
             this._control.showOn(SHOWN_ON[ev && ev.row]);
             this._render();
-        }));
+        }, ev && ev.row));
         this._components[CLUSTER_LAYOUT_NAME].on('action', (ev) => this._press(CLUSTER_LAYOUT_NAME, () => {
             delete this._written[`cell:${CLUSTER_LAYOUT_NAME}:SelectedItem`];
             this._control.setClusterLayout(ev && ev.row);
             this._render();
-        }));
+        }, ev && ev.row));
         this._components[CLUSTER_POSITION_NAME].on('action', (ev) => this._press(CLUSTER_POSITION_NAME, () => {
             delete this._written[`cell:${CLUSTER_POSITION_NAME}:SelectedItem`];
             this._control.setClusterPosition(ev && ev.row);
             this._render();
-        }));
+        }, ev && ev.row));
         this._components[CLUSTER_SIZE_NAME].on('changed', (step) => {
             const key = `cell:${CLUSTER_SIZE_NAME}:0:Value`;
             if (step !== this._written[key]) {
@@ -437,12 +440,15 @@ class WazeClusterApp extends OnlineApp {
         comp.on('action', () => this._press(name, handler));
     }
 
-    _press(name, handler) {
+    _press(name, handler, row) {
         const now = Date.now();
-        if (now - (this._lastPress[name] || 0) < PRESS_DEDUPE_MS) {
+        const last = this._lastPress[name];
+        // A different menu choice is a new action, even in the duplicate delivery window.
+        const interval = name === OV_DOWN || name === OV_UP ? ZOOM_DEDUPE_MS : PRESS_DEDUPE_MS;
+        if (last && last.row === row && now >= last.at && now - last.at < interval) {
             return;
         }
-        this._lastPress[name] = now;
+        this._lastPress[name] = { at: now, row };
         logger.info(`BUTTON ACTION ${name}`);
         try {
             handler();
@@ -663,8 +669,11 @@ class WazeClusterApp extends OnlineApp {
         const status = c.renderStatus || {};
         const [dx, dy] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1],
             [-1, -1], [1, -1], [-1, 1], [1, 1]][status.cluster_layout_limited ? 0 : position.position];
-        const state = c.clusterOn() === false ? 'CLUSTER MAP OFF' : status.map_held ? 'PAUSED FOR MEDIA' : status.state === 'showing' ? 'MAP ACTIVE'
-            : c.connectedRender() ? 'WAITING FOR MAP' : 'CONNECTING';
+        const state = c.clusterOn() === null ? 'Connecting' : c.clusterOn() === false ? 'Map off'
+            : status.map_held ? 'Paused for media'
+            : c.hiddenByStyle() ? 'Hidden by style'
+            : status.state === 'showing' ? 'Map active' : status.state === 'frozen' ? 'Map frozen'
+            : status.state === 'error' || status.state === 'unsupported' ? 'Unavailable' : 'Waiting for map';
         this._overview.update({ zoom, state, hosted: !!status.hosted,
             size: status.cluster_layout_limited ? 100 : 50 + 5 * position.step, dx, dy });
     }
@@ -682,7 +691,7 @@ class WazeClusterApp extends OnlineApp {
             this._renderOverview();
         }
         [[ENABLE_NAME, t('Patch')], [DISABLE_NAME, t('Remove patch')], [AA_ENABLE_NAME, t('Patch')], [AA_DISABLE_NAME, t('Remove patch')],
-            [AA_ZOOM_OUT_NAME, t('Zoom out')], [AA_ZOOM_IN_NAME, t('Zoom in')], [HEAD_DISPLAY_NAME, t('Map display')],
+            [AA_ZOOM_OUT_NAME, t('Zoom out')], [AA_ZOOM_IN_NAME, t('Zoom in')],
             [HEAD_GENERAL_NAME, t('General')], [LOGS_NAME, t('Logs')],
             [RESTART_NAME, t('Restart head unit')]].forEach(([name, text]) => this._write(name, text));
         this._write(STATUS_NAME, c.statusText());
@@ -728,6 +737,10 @@ class WazeClusterApp extends OnlineApp {
         }
         const clusterLayout = c.clusterLayout();
         const { hosted, cluster_layout_limited: limited } = c.renderStatus || {};
+        this._write(HEAD_DISPLAY_NAME, hosted && clusterOn ? t('Map display') + ' · ' + t('Style window') : t('Map display'));
+        this._write(RESET_VIEW, t('Reset map view'));
+        this._setVisibleComp(RESET_VIEW, clusterOn === true && (clusterLayout !== null || showZoom));
+        this._setEnabled(RESET_VIEW, c.canResetMapView());
         const showLayout = clusterOn === true && clusterLayout !== null;
         const adjustable = showLayout && c.customClusterLayout();
         const canLayout = c.canSetClusterLayout();
@@ -737,7 +750,7 @@ class WazeClusterApp extends OnlineApp {
             this._writeCell(CLUSTER_SIZE_NAME, 'TextDescription', c.clusterSizeText(), 'Text', 0);
             this._writeCell(CLUSTER_SIZE_NAME, 'Value', step, 'SInt', 0);
             this._writeCell(CLUSTER_POSITION_NAME, 'HeaderText', t('Position'), 'Text');
-            [t('Centre'), t('Move left'), t('Move right'), t('Move up'), t('Move down'),
+            [clusterLayout === 0 ? t('Reduce size to move') : t('Centre'), t('Move left'), t('Move right'), t('Move up'), t('Move down'),
                 t('{0}, {1}', t('Move left'), t('Move up')), t('{0}, {1}', t('Move right'), t('Move up')),
                 t('{0}, {1}', t('Move left'), t('Move down')), t('{0}, {1}', t('Move right'), t('Move down'))]
                 .forEach((word, row) => this._writeCell(CLUSTER_POSITION_NAME, 'ItemText', word, 'Text', row));

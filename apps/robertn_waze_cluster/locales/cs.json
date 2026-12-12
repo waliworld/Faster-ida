@@ -115,6 +115,10 @@
     "Own settings for this driver": "Vlastní nastavení pro tohoto řidiče",
     "Driver profile can't be read": "Profil řidiče nelze načíst",
     "Keep HUD map over BMW's pop-ups": "Ponechat mapu na HUD přes vyskakovací okna BMW",
-    "Instrument cluster › Central display area: Map view or Route preview": "Přístrojová deska › Střední část displeje: Režim mapy nebo Prohlídka trasy"
+    "Instrument cluster › Central display area: Map view or Route preview": "Přístrojová deska › Střední část displeje: Režim mapy nebo Prohlídka trasy",
+    "Style window": "Okno stylu",
+    "Reset map view": "Obnovit zobrazení mapy",
+    "Reduce size to move": "Pro přesun zmenšete velikost",
+    "Hidden by style": "Skryto stylem"
   }
 }

@@ -24,18 +24,18 @@ let currentWords = null;
 
 /* The package's runtime locales folder: beside javascript/ in the installed
  * app, in the staged tree mgu-app.json names in the repository. */
-function localesDir() {
+function packageDir() {
     const up = path.join(__dirname, '..');
     const manifest = path.join(up, 'mgu-app.json');
     if (fs.existsSync(manifest)) {
-        return path.join(up, JSON.parse(fs.readFileSync(manifest, 'utf8')).tree, 'locales');
+        return path.join(up, JSON.parse(fs.readFileSync(manifest, 'utf8')).tree);
     }
-    return path.join(up, 'locales');
+    return up;
 }
 
 function loadWords(code) {
     try {
-        const w = JSON.parse(fs.readFileSync(path.join(localesDir(), `${code}.json`), 'utf8'));
+        const w = JSON.parse(fs.readFileSync(path.join(packageDir(), 'locales', `${code}.json`), 'utf8'));
         return w && typeof w === 'object' && !Array.isArray(w) ? w : null;
     } catch (e) {
         return null;
@@ -70,4 +70,4 @@ function t(key, ...args) {
     return text.replace(/\{(\d+)\}/g, (match, i) => (Number(i) < args.length ? String(args[i]) : match));
 }
 
-module.exports = { codes, setHmiLanguage, language, t };
+module.exports = { packageDir, codes, setHmiLanguage, language, t };

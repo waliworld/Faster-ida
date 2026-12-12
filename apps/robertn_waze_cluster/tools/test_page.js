@@ -287,9 +287,9 @@ async function main() {
     const main = xmlIds('1').map(([id]) => [id, components[id].type, components[id].name, shipped(components[id])]);
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
-        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocClusterLayout Cluster map layout: Standard',
+        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocOverview Layout preview', 'wocClusterLayout Cluster map layout: Standard',
         'wocClusterSize Size: 100 %', 'wocClusterPosition Position: Centre', 'wocClusterZoom Map zoom: 100 %',
-        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocOverview Layout preview',
+        'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocResetView Reset map view',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
         'wocHeadGeneral General', 'wocProfile Own settings for this driver', 'wocProfileStatus ',
@@ -325,7 +325,7 @@ async function main() {
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
     assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
-        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
+        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocResetView', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
         'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +
@@ -367,7 +367,7 @@ async function main() {
         const bound = logs.filter((l) => l.startsWith('info: BIND OK: ')).map((l) => l.split(' ')[3]).sort();
         assert.deepStrictEqual(bound, ['wocAaCard', 'wocAaDisable', 'wocAaEnable', 'wocAaZoomIn', 'wocAaZoomOut', 'wocCapture', 'wocDisable', 'wocEnable',
             'wocGuide', 'wocHudCentre', 'wocHudDown', 'wocHudKeep', 'wocHudLeft', 'wocHudRight', 'wocHudUp', 'wocLogs', 'wocLogsSave', 'wocOverview', 'wocOverviewLogs', 'wocProfile',
-            'wocRestart', 'wocSettings', 'wocTurnCard', 'wocTurnCardShow', 'wocZoomDown', 'wocZoomUp'],
+            'wocResetView', 'wocRestart', 'wocSettings', 'wocTurnCard', 'wocTurnCardShow', 'wocZoomDown', 'wocZoomUp'],
             'bound buttons and checkbox');
         assert.strictEqual(byName.wocRestart.visible, false, 'restart button hidden while the map shows');
         assert.strictEqual(rhmi.handles.size, 0, 'no QR PNG generated before the Logs page opens');
@@ -527,6 +527,28 @@ async function main() {
             patch.map.hosted_layout === 32 && clusterSize.cells['0:Value'] === 2 && render.clusterLayout === 2);
         clusterSize.setStepValue(10);
         await until('100% restores the original host window', () => render.hostedLayout === 0 && !clusterPosition.enabled);
+        assert.strictEqual(byName.wocHeadDisplay.text, 'Map display · Style window');
+        assert.strictEqual(clusterPosition.cells['0:ItemText'], 'Reduce size to move');
+        render.mapZoom = 100;
+        render.announce(render.state, render.reason);
+        const zoom = byName.wocClusterZoom, reset = byName.wocResetView;
+        await until('zoom available at full size', () => zoom.enabled && !reset.enabled);
+        render.announce('idle', 'hidden by the app it is shown in');
+        await until('host hides the map intentionally', () => byName.wocMap.text === 'Cluster map: Hidden by style');
+        render.announce('showing', RENDER_FPS);
+        zoom.emit('action', { row: 2 });
+        zoom.emit('action', { row: 5 });
+        zoom.emit('action', { row: 5 });
+        await until('rapid distinct choices accepted and saved', () => render.mapZoom === 150 && patch.map.map_zoom === 150);
+        clusterSize.setStepValue(2);
+        await until('reset enabled for current view', () => reset.enabled && patch.map.hosted_layout === 24);
+        reset.press();
+        await until('reset restores only the active layout and shared zoom', () => render.mapZoom === 100 &&
+            patch.map.map_zoom === 100 && render.hostedLayout === 0 && patch.map.hosted_layout === 0 &&
+            !reset.enabled && render.clusterLayout === 2 && patch.map.cluster_layout === 2);
+        assert(!byName.wocRestart.visible);
+        render.mapZoom = null;
+        delete patch.map.map_zoom;
         render.layoutMax = undefined;
         render.hosted = false;
         render.announce(render.state, render.reason);

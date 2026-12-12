@@ -1196,6 +1196,28 @@
               }
             }
           ]
+        },
+        "102": {
+          "type": "button",
+          "name": "wocResetView",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Reset map view",
+                "type": "Text"
+              }
+            }
+          ]
         }
       }
     },

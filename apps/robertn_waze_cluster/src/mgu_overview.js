@@ -3,33 +3,17 @@
 
 const fs = require('fs');
 const net = require('net');
+const path = require('path');
+const { packageDir } = require('./i18n.js');
 const EventEmitter = require('events');
 
 const SOCKETS = ['/run/mgu-render/render.sock', '/run/mgu-renderd/renderd.sock'];
 const M = { HELLO: 1, PLACE: 2, SHOW: 3, ATLAS: 4, FRAME: 7, READY: 101, ERROR: 103,
     MODE: 0x4d520001, CAPABILITIES: 0x4d520101 };
 const WIDTH = 1600, HEIGHT = 520;
-const INK = 0x0d1920ff, PANEL = 0x172a34ff, BORDER = 0x2e4954ff;
-const WHITE = 0xf0f8fbff, MUTED = 0xb4cbd4ff, MINT = 0x64edc1ff, BLUE = 0x8eccffff;
-
-/* A compact, original font atlas for the overview's fixed labels. Each letter is seven rows of five bits. */
-const FONT = {
-    A: [14,17,17,31,17,17,17], B: [30,17,17,30,17,17,30], C: [14,17,16,16,16,17,14],
-    D: [30,17,17,17,17,17,30], E: [31,16,16,30,16,16,31], F: [31,16,16,30,16,16,16],
-    G: [14,17,16,19,17,17,14], H: [17,17,17,31,17,17,17], I: [31,4,4,4,4,4,31],
-    J: [7,2,2,2,2,18,12], K: [17,18,20,24,20,18,17], L: [16,16,16,16,16,16,31],
-    M: [17,27,21,21,17,17,17], N: [17,25,21,19,17,17,17], O: [14,17,17,17,17,17,14],
-    P: [30,17,17,30,16,16,16], Q: [14,17,17,17,21,18,13], R: [30,17,17,30,20,18,17],
-    S: [15,16,16,14,1,1,30], T: [31,4,4,4,4,4,4], U: [17,17,17,17,17,17,14],
-    V: [17,17,17,17,17,10,4], W: [17,17,17,21,21,27,17], X: [17,17,10,4,10,17,17],
-    Y: [17,17,10,4,4,4,4], Z: [31,1,2,4,8,16,31],
-    0: [14,17,19,21,25,17,14], 1: [4,12,4,4,4,4,14], 2: [14,17,1,2,4,8,31],
-    3: [30,1,1,14,1,1,30], 4: [2,6,10,18,31,2,2], 5: [31,16,16,30,1,1,30],
-    6: [14,16,16,30,17,17,14], 7: [31,1,2,4,8,8,8], 8: [14,17,17,14,17,17,14],
-    9: [14,17,17,15,1,1,14], '%': [17,2,4,4,4,8,17], '-': [0,0,0,31,0,0,0]
-};
-const CHARS = Object.keys(FONT);
-const ATLAS_WIDTH = 16 * 8, ATLAS_HEIGHT = Math.ceil(CHARS.length / 16) * 9;
+const INK = 0x0a111eff, PANEL = 0x162337ff, BLACK = 0x060d19ff;
+const WHITE = 0xf4f8ffff, MUTED = 0xa5b9d4ff, LINE = 0x344964ff;
+const MINT = 0x65eac2ff, BLUE = 0x50b7ffff, GOLD = 0xffbf69ff;
 
 function packet(type, payload) {
     const out = Buffer.alloc(8 + Math.ceil(payload.length / 4) * 4);
@@ -46,79 +30,105 @@ function words() {
     return out;
 }
 
-function atlas() {
-    const data = Buffer.alloc(ATLAS_WIDTH * ATLAS_HEIGHT);
-    CHARS.forEach((char, i) => {
-        const [u, v] = glyphOrigin(i);
-        FONT[char].forEach((row, y) => {
-            for (let x = 0; x < 5; x++) {
-                if (row & (16 >> x)) data[(v + y) * ATLAS_WIDTH + u + x] = 255;
-            }
-        });
-    });
-    return packet(M.ATLAS, Buffer.concat([words(1, ATLAS_WIDTH, ATLAS_HEIGHT), data]));
+// The optional preview has one pre-rendered mask texture. All updates after
+// opening are small draw lists, including a zoom or position change.
+function readAtlas(data) {
+    const split = data.indexOf(10);
+    if (split < 0 || split > 4096) throw new Error('Invalid preview header');
+    const { width, height, boxes } = JSON.parse(data.toString('ascii', 0, split));
+    const pixels = data.slice(split + 1);
+    if (width !== 512 || height > 512 || width * height !== pixels.length || !boxes || !boxes.streets)
+        throw new Error('Invalid preview texture');
+    return { boxes, header: words(M.ATLAS, pixels.length + 12, 1, width, height), pixels };
 }
 
-function glyphOrigin(i) {
-    return [(i % 16) * 8 + 1, Math.floor(i / 16) * 9 + 1];
-}
-
-function drawFrame(model) {
+function drawFrame(model, boxes) {
     const ops = [words(1, INK)];
-    const draw = (op, coords, color) => {
-        const part = Buffer.alloc((coords.length + 2) * 4);
-        part.writeUInt32LE(op, 0);
-        coords.forEach((n, i) => part.writeFloatLE(n, (i + 1) * 4));
-        part.writeUInt32LE(color, part.length - 4);
-        ops.push(part);
+    const rect = (x, y, w, h, r, color) => {
+        const op = Buffer.alloc(28);
+        op.writeUInt32LE(4, 0);
+        [x, y, w, h, r].forEach((v, i) => op.writeFloatLE(v, 4 + 4 * i));
+        op.writeUInt32LE(color, 24);
+        ops.push(op);
     };
-    const rect = (x, y, w, h, r, color) => draw(4, [x, y, w, h, r], color);
-    const line = (a, b, c, d, w, color) => draw(9, [a, b, c, d, w], color);
-    const text = (value, x, y, size, color) => {
-        const glyphs = [];
-        Array.from(value).forEach((ch, i) => {
-            const at = CHARS.indexOf(ch);
-            if (at < 0) return;
-            const [u, v] = glyphOrigin(at);
-            glyphs.push([x + 6 * size * i, y, 5 * size, 7 * size, u, v, u + 5, v + 7]);
-        });
-        ops.push(words(11, 1, color, glyphs.length));
-        glyphs.forEach((coords) => {
-            const glyph = Buffer.alloc(32);
-            coords.forEach((n, i) => glyph.writeFloatLE(n, i * 4));
-            ops.push(glyph);
-        });
+    const sprite = (key, x, y, w, h, color, zoom) => {
+        const [u, v, sw, sh] = boxes[key];
+        const margin = zoom ? (1 - 100 / zoom) / 2 : 0;
+        const coords = [x, y, w, h, u + margin * sw, v + margin * sh,
+            u + (1 - margin) * sw, v + (1 - margin) * sh];
+        const glyph = Buffer.alloc(32);
+        coords.forEach((n, i) => glyph.writeFloatLE(n, i * 4));
+        ops.push(words(11, 1, color, 1), glyph);
+    };
+    const label = (key, x, y, color, right) => {
+        const [, , w, h] = boxes[key];
+        sprite(key, right ? x - w : x, y - h / 2, w, h, color);
+    };
+    const percent = (value, y) => {
+        if (value == null) {
+            rect(301, y - 2, 42, 4, 2, MUTED);
+            return;
+        }
+        let x = 388;
+        for (const ch of (value + '%').split('').reverse()) {
+            const [, , w, h] = boxes[ch];
+            x -= w;
+            sprite(ch, x, y - h / 2, w, h, WHITE);
+            x -= 6;
+        }
     };
 
-    text('MAPS ON CLUSTER', 36, 25, 7, WHITE);
-    rect(36, 106, 472, 387, 24, PANEL);
-    rect(532, 106, 1032, 387, 24, PANEL);
-    text('MAP ZOOM', 66, 142, 4, MUTED);
-    text(model.zoom === null ? '--' : model.zoom + '%', 64, 188, 14, WHITE);
-    rect(66, 315, 412, 8, 4, BORDER);
-    if (model.zoom !== null) rect(66, 315, Math.max(8, 412 * (model.zoom - 100) / 60), 8, 4, MINT);
-    text('100%', 66, 343, 3, MUTED);
-    text('160%', 406, 343, 3, MUTED);
-    text(model.state, 66, 432, 3, model.state === 'MAP ACTIVE' ? MINT : MUTED);
+    rect(24, 19, 54, 54, 16, 0x1763caff);
+    sprite('arrow', 34, 27, 34, 34, WHITE);
+    label('Layout preview', 99, 46, WHITE);
+    const state = boxes[model.state] ? model.state : 'Waiting for map';
+    const light = state === 'Map active' ? MINT : state === 'Map frozen' || state === 'Unavailable' ? GOLD : MUTED;
+    rect(1538 - boxes[state][2], 39, 14, 14, 7, light);
+    label(state, 1570, 46, light, true);
 
-    text('LAYOUT PREVIEW', 564, 142, 4, WHITE);
-    text(model.hosted ? 'STYLE WINDOW' : 'STANDALONE', 1300, 150, 3, MINT);
-    rect(570, 203, 955, 251, 22, BORDER);
-    rect(578, 211, 939, 235, 17, INK);
-    line(609, 346, 663, 281, 6, BLUE);
-    line(663, 281, 748, 268, 6, BLUE);
-    line(1371, 268, 1432, 281, 6, BLUE);
-    line(1432, 281, 1486, 346, 6, BLUE);
+    rect(24, 95, 398, 400, 26, PANEL);
+    label('Map zoom', 56, 158, MUTED);
+    percent(model.zoom, 158);
+    rect(56, 212, 332, 9, 4, LINE);
+    if (model.zoom != null) {
+        const fill = 314 * (model.zoom - 100) / 60;
+        rect(56, 212, fill + 9, 9, 4, BLUE);
+        rect(56 + fill, 207, 19, 19, 9, WHITE);
+    }
+    label('Window size', 56, 298, MUTED);
+    percent(model.size, 298);
+    rect(56, 355, 332, 2, 1, LINE);
+    label('Position', 56, 423, MUTED);
+    for (let row = -1; row <= 1; ++row) {
+        for (let col = -1; col <= 1; ++col) {
+            const selected = col === model.dx && row === model.dy;
+            rect(328 + col * 38, 415 + row * 23, 30, 16, 5, selected ? BLUE : LINE);
+        }
+    }
+
+    rect(446, 95, 1130, 400, 26, PANEL);
+    rect(463, 112, 1096, 366, 17, BLACK);
+    label(model.hosted ? 'Style window' : 'Cluster', 490, 145, MUTED);
+    sprite('left', 495, 180, 114, 266, 0x79abecff);
+    sprite('right', 1413, 180, 114, 266, 0x79abecff);
+
+    // The service puts a compact map at 1/4, 1/2 or 3/4 of the free
+    // space on each axis. Zoom samples a centered crop of that same view.
+    const width = 672, height = 292;
     const scale = model.size / 100;
-    const w = 540 * scale, h = 182 * scale;
-    const x = (WIDTH + 494 - w) / 2 + model.dx * (540 - w) / 2;
-    const y = 329 - h / 2 + model.dy * (182 - h) / 2;
-    rect(x, y, w, h, 10, 0x234953ff);
-    line(x + w * 0.18, y + h * 0.77, x + w * 0.81, y + h * 0.23, 2, BORDER);
-    line(x + w * 0.16, y + h * 0.3, x + w * 0.85, y + h * 0.72, 2, BORDER);
-    line(x + w * 0.35, y + h * 0.75, x + w * 0.51, y + h * 0.52, 5, MINT);
-    line(x + w * 0.51, y + h * 0.52, x + w * 0.64, y + h * 0.52, 5, MINT);
-    line(x + w * 0.64, y + h * 0.52, x + w * 0.74, y + h * 0.27, 5, MINT);
+    const w = width * scale, h = height * scale;
+    const x = 675 + (width - w) * (2 + model.dx) / 4;
+    const y = 149 + (height - h) * (2 + model.dy) / 4;
+    rect(670, 144, width + 10, height + 10, 8, LINE);
+    rect(672, 146, width + 6, height + 6, 6, INK);
+    rect(x, y, w, h, 3, 0x1c2e45ff);
+    sprite('streets', x, y, w, h, 0x91add2ff, model.zoom);
+    sprite('route', x, y, w, h, 0x35c6ffff, model.zoom);
+    const cx = x + w * (0.5 - 0.0125 * (model.zoom || 100) / 100);
+    const cy = y + h * (0.5 + 0.11 * (model.zoom || 100) / 100);
+    const dot = 48 * scale;
+    rect(cx - dot / 2, cy - dot / 2, dot, dot, dot / 2, 0x1166dcff);
+    sprite('arrow', cx - dot / 3, cy - dot / 3, dot * 2 / 3, dot * 2 / 3, WHITE);
     return packet(M.FRAME, Buffer.concat(ops));
 }
 
@@ -153,7 +163,7 @@ class MguOverview extends EventEmitter {
         if (!socketPath) return Promise.resolve(false);
         const socket = net.createConnection(socketPath);
         this.socket = socket;
-        let area = null, buffer = Buffer.alloc(0);
+        let area = null, buffer = Buffer.alloc(0), loading = false;
         this.connecting = new Promise((resolve) => {
             const timer = setTimeout(() => socket.destroy(), 300);
             socket.on('error', (err) => this.log.warn('Maps overview connection: ' + err.message));
@@ -182,15 +192,30 @@ class MguOverview extends EventEmitter {
                         area = { x: body.readInt32LE(28), y: body.readInt32LE(32),
                             w: body.readInt32LE(36), h: body.readInt32LE(40) };
                     }
-                    if (type === M.READY && length >= 16 && !this.ready) {
+                    if (type === M.READY && length >= 16 && !this.ready && !loading) {
                         const box = placement({ w: body.readUInt32LE(4), h: body.readUInt32LE(8) }, area);
                         if (!box) { socket.destroy(); return; }
-                        clearTimeout(timer);
-                        this.connecting = null;
-                        this.ready = true;
-                        socket.write(Buffer.concat([packet(M.MODE, words(1)), packet(M.PLACE, box), atlas()]));
-                        this.emit('ready', true);
-                        resolve(true);
+                        loading = true;
+                        fs.readFile(path.join(packageDir(), 'config', 'preview.r8'), (err, data) => {
+                            if (socket !== this.socket || socket.destroyed) return;
+                            try {
+                                if (err) throw err;
+                                const atlas = readAtlas(data);
+                                this.boxes = atlas.boxes;
+                                // Send the file slice directly. Only the small headers need packing.
+                                socket.write(Buffer.concat([packet(M.MODE, words(1)), packet(M.PLACE, box), atlas.header]));
+                                socket.write(atlas.pixels);
+                            } catch (error) {
+                                this.log.warn('Map preview unavailable: ' + error.message);
+                                socket.destroy();
+                                return;
+                            }
+                            clearTimeout(timer);
+                            this.connecting = null;
+                            this.ready = true;
+                            this.emit('ready', true);
+                            resolve(true);
+                        });
                     }
                 }
             });
@@ -203,7 +228,7 @@ class MguOverview extends EventEmitter {
         const key = JSON.stringify(model);
         if (this.visible && key === this.key) return;
         this.key = key;
-        this.socket.write(drawFrame(model));
+        this.socket.write(drawFrame(model, this.boxes));
         if (!this.visible) {
             this.visible = true;
             const show = packet(M.SHOW, words(1));
@@ -215,7 +240,7 @@ class MguOverview extends EventEmitter {
 
     hide() {
         clearInterval(this.heartbeat);
-        if (this.visible && this.ready) this.socket.write(packet(M.SHOW, words(0)));
+        if (this.visible && this.ready && !this.socket.destroyed) this.socket.write(packet(M.SHOW, words(0)));
         this.visible = false;
     }
 

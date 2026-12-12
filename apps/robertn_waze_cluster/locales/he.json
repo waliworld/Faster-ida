@@ -115,6 +115,10 @@
     "Own settings for this driver": "הגדרות נפרדות לנהג זה",
     "Driver profile can't be read": "לא ניתן לקרוא את פרופיל הנהג",
     "Keep HUD map over BMW's pop-ups": "השארת המפה ב-HUD מעל החלונות הקופצים של BMW",
-    "Instrument cluster › Central display area: Map view or Route preview": "לוח שעונים › אזור תצוגה מרכזי: תצוגת מפה או תצוגה מקדימה של מסלול הנסיעה"
+    "Instrument cluster › Central display area: Map view or Route preview": "לוח שעונים › אזור תצוגה מרכזי: תצוגת מפה או תצוגה מקדימה של מסלול הנסיעה",
+    "Style window": "חלון הסגנון",
+    "Reset map view": "איפוס תצוגת המפה",
+    "Reduce size to move": "יש להקטין כדי להזיז",
+    "Hidden by style": "מוסתרת על ידי הסגנון"
   }
 }

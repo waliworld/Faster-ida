@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Layout preview is next to Show on. Its diagram now shows the zoom crop, window size, position and map status. Open it to load the graphics.
+- Reset map view restores the current window and shared zoom to 100%. The menu tells you when a style is hosting or hiding the map and how to move a full-size map.
+- Quick changes between menu choices register immediately. The preview accepts closer successive zoom presses.
+
 ## 1.7.12
 
 The Maps on cluster tile opens the native iDrive list with the live map controls at the top. Choose Layout preview to open the graphical view. A map output temporarily released for media now reads “Paused for media” and returns to its current status when navigation resumes.

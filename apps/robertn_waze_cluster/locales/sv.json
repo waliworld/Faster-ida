@@ -115,6 +115,10 @@
     "Own settings for this driver": "Egna inställningar för den här föraren",
     "Driver profile can't be read": "Förarprofilen kan inte läsas",
     "Keep HUD map over BMW's pop-ups": "Behåll karta i HUD över BMW:s popup-fönster",
-    "Instrument cluster › Central display area: Map view or Route preview": "Instrumentkombination › Centralt indikeringsområde: Kartvy eller Förhandsvisa färdv."
+    "Instrument cluster › Central display area: Map view or Route preview": "Instrumentkombination › Centralt indikeringsområde: Kartvy eller Förhandsvisa färdv.",
+    "Style window": "Stilens fönster",
+    "Reset map view": "Återställ kartvyn",
+    "Reduce size to move": "Minska storleken för att flytta",
+    "Hidden by style": "Dold av stilen"
   }
 }

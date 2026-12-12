@@ -117,6 +117,10 @@
     "Own settings for this driver": "此驾驶员的专属设置",
     "Driver profile can't be read": "无法读取驾驶员档案",
     "Keep HUD map over BMW's pop-ups": "HUD 地图保持在 BMW 弹窗之上",
-    "Instrument cluster › Central display area: Map view or Route preview": "组合仪表 › 中央显示区域：地图模式或路线预览"
+    "Instrument cluster › Central display area: Map view or Route preview": "组合仪表 › 中央显示区域：地图模式或路线预览",
+    "Style window": "样式窗口",
+    "Reset map view": "重置地图视图",
+    "Reduce size to move": "缩小尺寸后可移动",
+    "Hidden by style": "已被样式隐藏"
   }
 }

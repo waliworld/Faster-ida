@@ -115,6 +115,10 @@
     "Own settings for this driver": "Configuración propia para este conductor",
     "Driver profile can't be read": "No se puede leer el perfil del conductor",
     "Keep HUD map over BMW's pop-ups": "Mantener mapa en el HUD sobre ventanas emergentes de BMW",
-    "Instrument cluster › Central display area: Map view or Route preview": "Cuadro de instrumentos › Zona de indicación central: Vista del mapa o Vista previa de ruta"
+    "Instrument cluster › Central display area: Map view or Route preview": "Cuadro de instrumentos › Zona de indicación central: Vista del mapa o Vista previa de ruta",
+    "Style window": "Ventana del estilo",
+    "Reset map view": "Restablecer vista del mapa",
+    "Reduce size to move": "Reduce el tamaño para mover",
+    "Hidden by style": "Oculto por el estilo"
   }
 }

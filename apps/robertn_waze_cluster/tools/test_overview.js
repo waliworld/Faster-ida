@@ -16,6 +16,28 @@ function message(type, values) {
     return out;
 }
 
+// Inspect what goes to the GPU. A different percentage label alone used
+// to satisfy the zoom check even though the schematic never changed.
+function streetQuad(frame, boxes) {
+    const [u, v, width, height] = boxes.streets;
+    let offset = 0;
+    while (offset < frame.length) {
+        const op = frame.readUInt32LE(offset);
+        if (op === 1) offset += 8;
+        else if (op === 4) offset += 28;
+        else {
+            assert.strictEqual(op, 11);
+            const count = frame.readUInt32LE(offset + 12);
+            offset += 16;
+            for (let n = 0; n < count; n++, offset += 32) {
+                const q = Array.from({ length: 8 }, (_, i) => frame.readFloatLE(offset + i * 4));
+                if (q[4] >= u && q[5] >= v && q[6] <= u + width && q[7] <= v + height) return q;
+            }
+        }
+    }
+    assert.fail('no streets in layout preview');
+}
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function until(ok) {
     const until = Date.now() + 2500;
@@ -60,7 +82,7 @@ async function main() {
         assert.deepStrictEqual(received.splice(0).map((p) => p.type), [1]);
         gated = true;
         assert.strictEqual(await client.probe('maps-fixture'), true);
-        const view = { zoom: 100, state: 'MAP ACTIVE', hosted: true, size: 75, dx: -1, dy: 1 };
+        const view = { zoom: 100, state: 'Map active', hosted: true, size: 75, dx: -1, dy: 1 };
         client.update(view);
         client.update(view);
         await until(() => received.length >= 6);
@@ -70,7 +92,17 @@ async function main() {
         assert(received[4].body.length < 4096, 'the overview has a small draw list');
         client.update(Object.assign({}, view, { zoom: 150 }));
         await until(() => received.filter((p) => p.type === 7).length === 2);
-        assert(!received[4].body.equals(received[6].body), 'a changed zoom updates the overview');
+        const atlas = received[3].body;
+        assert.strictEqual(atlas.length, 12 + atlas.readUInt32LE(4) * atlas.readUInt32LE(8));
+        const [wide, close] = received.filter((p) => p.type === 7).map((p) => streetQuad(p.body, client.boxes));
+        assert.deepStrictEqual(wide.slice(0, 4), [675 + 168 / 4, 149 + 73 * 3 / 4, 504, 219],
+            'compact placement uses the service quarter offsets');
+        assert.deepStrictEqual(close.slice(0, 4), wide.slice(0, 4), 'zoom keeps the window in place');
+        for (const axis of [4, 5]) {
+            assert(Math.abs(close[axis + 2] - close[axis] - (wide[axis + 2] - wide[axis]) / 1.5) < 0.001);
+            assert(Math.abs(close[axis] + close[axis + 2] - wide[axis] - wide[axis + 2]) < 0.001);
+        }
+        assert.strictEqual(received.filter((p) => p.type === 4).length, 1, 'zoom reuses the preview atlas');
         await until(() => received.filter((p) => p.type === 3).length >= 2);
         assert.strictEqual(received.filter((p) => p.type === 7).length, 2, 'idle heartbeat does not send a new draw list');
         client.hide();

@@ -24,7 +24,9 @@ Android Auto. The app's **Status** for each tells you.
 
 ## Adjust the map
 
-Open **Maps on cluster** to go straight to the iDrive settings list. Under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Select **Layout preview** to see a diagram of the placement. The preview uses the head-unit renderer only when opened.
+Open **Maps on cluster** to go straight to the iDrive settings list. Under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Choose **Layout preview** directly below **Show on** to see how the window fits and how zoom crops the example map. The arrow marks a sample route. The preview uses the head-unit renderer only when opened.
+
+**Style window** means a cluster style controls the outer window. Reduce the size below 100% to move the map within it. **Reset map view** restores the current window to full size and the shared map zoom to 100%. Each driver keeps their own settings when that option is enabled.
 
 When the map service has released a selected output for media, the map status reads **Paused for media**. It updates automatically when the service returns to navigation.
 
@@ -230,6 +232,7 @@ the same `{n}`, and every HMI language its text file.
 ```sh
 node tools/test_control.js           # the socket client against fake sockets
 node tools/test_page.js              # the page against a fake SDK and HMI
+node tools/test_overview.js          # preview placement, zoom crop and renderer fallback
 node tools/test_profiles.js          # the driver profiles against fake sockets and SessionManager
 node tools/test_i18n.js              # every language: its words, placeholders, RHMI text files
 node tools/build.js                  # robertn_waze_cluster@<version>.src.tgz

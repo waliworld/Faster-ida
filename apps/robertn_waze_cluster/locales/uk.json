@@ -115,6 +115,10 @@
     "Own settings for this driver": "Власні налаштування для цього водія",
     "Driver profile can't be read": "Не вдається прочитати профіль водія",
     "Keep HUD map over BMW's pop-ups": "Залишати карту на HUD поверх спливних вікон BMW",
-    "Instrument cluster › Central display area: Map view or Route preview": "Панель приладів › Центральна зона індикації: Вигляд мапи або Передпоказ маршр."
+    "Instrument cluster › Central display area: Map view or Route preview": "Панель приладів › Центральна зона індикації: Вигляд мапи або Передпоказ маршр.",
+    "Style window": "Вікно стилю",
+    "Reset map view": "Скинути вигляд карти",
+    "Reduce size to move": "Зменште розмір для переміщення",
+    "Hidden by style": "Приховано стилем"
   }
 }

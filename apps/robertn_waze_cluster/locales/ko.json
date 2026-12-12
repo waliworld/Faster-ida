@@ -115,6 +115,10 @@
     "Own settings for this driver": "이 운전자 전용 설정",
     "Driver profile can't be read": "운전자 프로필을 읽을 수 없습니다",
     "Keep HUD map over BMW's pop-ups": "BMW 팝업 위에 HUD 지도 유지",
-    "Instrument cluster › Central display area: Map view or Route preview": "계기판 › 중심 표시 영역: 지도 모드 또는 경로 미리보기"
+    "Instrument cluster › Central display area: Map view or Route preview": "계기판 › 중심 표시 영역: 지도 모드 또는 경로 미리보기",
+    "Style window": "스타일 창",
+    "Reset map view": "지도 보기 초기화",
+    "Reduce size to move": "크기를 줄여 이동",
+    "Hidden by style": "스타일에서 숨김"
   }
 }
