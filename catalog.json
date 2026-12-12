@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "b2d7af76d8dbe94671ed349f32a21d21605dfad2",
+  "commit": "952a293f747e882a95d291abdc829f5d4db3bcad",
   "components": [
     {
       "id": "cluster-render",
@@ -671,13 +671,13 @@
         "waze-on-cluster": "1.16.13",
         "mgu-deploy": "0.8.35"
       },
-      "version": "1.0.0",
-      "highest": "1.0.0",
+      "version": "1.0.1",
+      "highest": "1.0.1",
       "artifact": {
-        "name": "maps-runtime-update@1.0.0.tgz",
-        "size": 314581,
-        "sha256": "6e98bc494cf4ddddef97bcd671491c1505d4efac9d9ed7926e3594e0f2a4653f",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/maps-runtime-update@1.0.0.tgz"
+        "name": "maps-runtime-update@1.0.1.tgz",
+        "size": 315023,
+        "sha256": "1fdf258f043599413a20df45300385b0f5810737dcf7931ec85df00cf8bde336",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/952a293f747e882a95d291abdc829f5d4db3bcad/store-assets/maps-runtime-update@1.0.1.tgz"
       }
     }
   ]
