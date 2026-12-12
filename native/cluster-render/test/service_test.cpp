@@ -3059,7 +3059,22 @@ static void hidden_center_replacement()
     r.pump(100);
     ok("BC: a full style can prepare a new center over the socket while gauges stay shown",
        states.errors.empty() && states.layer[incoming.back()] == "hidden" && states.layer[gauge] == "shown");
-    for (unsigned n = 0; n < incoming.size(); ++n) {
+    // Node corks all updates for the same beat. A reveal can arrive first.
+    auto visibility = [](uint32_t ref, int flag) {
+        return cr::encode(cr::kJson, "{\"op\":\"set\",\"ref\":" + std::to_string(ref) +
+                          ",\"visible\":" + std::to_string(flag) + "}");
+    };
+    auto batch = [&](const std::string &body) {
+        ok("BC: frame sent together", write(style.fd(), body.data(), body.size()) == (ssize_t)body.size());
+        r.pump(20);
+    };
+    batch(visibility(incoming[0], 1) + visibility(old[0], 0));
+    ok("BC: at capacity a reveal before its paired hide succeeds in one read",
+       states.errors.empty() && states.layer[incoming[0]] == "shown" && states.layer[old[0]] == "hidden" &&
+       panel == r.gpu.graph("panel") && r.port.requests == requests);
+    batch(visibility(incoming[1], 1) + visibility(incoming[1], 0) + visibility(old[1], 0));
+    ok("BC: a later hide cancels a pending reveal", states.errors.empty() && states.layer[incoming[1]] == "hidden");
+    for (unsigned n = 1; n < incoming.size(); ++n) {
         style.set(old[n], hidden);
         style.set(incoming[n], visible);
     }
@@ -3069,6 +3084,9 @@ static void hidden_center_replacement()
        states.errors.empty() && on_panel(true) && states.layer[incoming.back()] == "shown" &&
        states.layer[gauge] == "shown" && standalone == 66 && panel == r.gpu.graph("panel") &&
        r.port.requests == requests && r.gpu.next_effect == shaders);
+    batch(visibility(old[1], 1));
+    ok("BC: an unpaired reveal still respects the visible limit", !states.errors.empty() &&
+       states.layer[old[1]] == "hidden" && panel == r.gpu.graph("panel"));
 }
 
 /* A host from layers (PROTOCOL.md "Hosting from layers"): a theme drawing

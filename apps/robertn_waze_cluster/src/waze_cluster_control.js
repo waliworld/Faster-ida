@@ -137,10 +137,16 @@ function layoutCode(step, position) {
     return 6 + step * CLUSTER_POSITION_COUNT + position;
 }
 
+function sameWindow(a, b) {
+    return a === b || !!(a && b && a.x === b.x && a.y === b.y && a.w === b.w &&
+        a.h === b.h && a.target === b.target);
+}
+
 /* Only status counters can change without affecting the control surface. */
 function renderCountersOnly(old, msg) {
     if (!old) return false;
-    return Object.keys(msg).every((key) => key === 'page' || old[key] === msg[key]) &&
+    return Object.keys(msg).every((key) => key === 'page' || old[key] === msg[key] ||
+        (key === 'map_window' && sameWindow(old[key], msg[key]))) &&
         Object.keys(old).every((key) => key === 'page' || Object.prototype.hasOwnProperty.call(msg, key));
 }
 /* The HUD map moved from its centre, HUD_MOVE_PX a press, within +-HUD_MOVE_MAX; the render holds it inside the
@@ -464,6 +470,7 @@ class WazeClusterControl extends EventEmitter {
         /* a new connection's status decides: an asked change it never answered is dropped */
         const reset = () => {
             this.renderStatus = null;
+            this._noticeWindow(null);
             this._askedShownOn = null;
             this._clearAskedHud();
             this._clearAskedClusterLayout();
@@ -596,6 +603,7 @@ class WazeClusterControl extends EventEmitter {
         this.render.close();
         this.patch.close();
         this.renderStatus = null;
+        this._noticeWindow(null);
         this._forget();
         clearTimeout(this._wakeTimer);
         this.emit('change');
@@ -818,8 +826,35 @@ class WazeClusterControl extends EventEmitter {
         return !this._loading() && validMapZoom(zoom) ? this._askedZoom || zoom : null;
     }
 
+    setMapStyle(key, value) {
+        const s = this.renderStatus;
+        if (!s || this.clusterOn() !== true || this.render.link !== 'up') return;
+        const valid = (key === 'align' && s.card_align != null && [0, 1, 2].includes(value)) ||
+            (key === 'scale' && s.card_scale != null && [80, 100, 110, 125].includes(value)) ||
+            (key === 'feather' && s.map_feather != null && [0, 36, 52, 84, 160].includes(value));
+        if (valid) this.render.send({ cmd: 'map-style', key, value: String(value) });
+    }
+
     canSetMapZoom() {
         return this.mapZoom() !== null && this.canChooseShownOn() && this.clusterOn() === true;
+    }
+
+    // Applied geometry, never authority to play media. A source adapter
+    // must invalidate its copy on hide, release, disconnect or ownership loss.
+    mapWindow() {
+        return this._window || null;
+    }
+
+    _noticeWindow(status) {
+        const b = status && status.map_window;
+        const next = b && !status.map_held && status.cluster === 1 &&
+            (status.target === 'map' || status.target === 'panel') &&
+            [b.x, b.y, b.w, b.h].every(Number.isInteger) && b.x >= 0 && b.y >= 0 &&
+            b.w > 0 && b.h > 0 && b.x + b.w <= 1920 && b.y + b.h <= 720 ?
+            Object.freeze({ target: status.target, x: b.x, y: b.y, w: b.w, h: b.h }) : null;
+        if (sameWindow(this.mapWindow(), next)) return;
+        this._window = next;
+        this.emit('map-window', next);
     }
 
     // Temporary ownership for a media adapter. Never save it in the driver's profile.
@@ -1521,6 +1556,7 @@ class WazeClusterControl extends EventEmitter {
         if (msg.ev === 'status') {
             const countersOnly = renderCountersOnly(this.renderStatus, msg);
             this.renderStatus = msg;
+            if (!countersOnly) this._noticeWindow(msg);
             if (msg.map_zoom === this._askedZoom) this._clearAskedZoom();
             const layout = this._askedClusterLayout;
             if (layout && msg[layout.key] === layout.layout) {

@@ -16,6 +16,15 @@
 
 namespace woc {
 
+// Independent from the provider-specific on/off choice. Changing an edge
+// while Android Auto is connected must not pin its card setting for CarPlay.
+struct MapStyle {
+    unsigned scale = 100;
+    unsigned align = 1;  // left, centre, right
+    unsigned feather = 0;
+    bool set(const std::string &key, const std::string &value);
+};
+
 class TurnCardSetting {
 public:
     enum Mode { Off, Bottom, Top };
@@ -31,8 +40,11 @@ public:
     /* Whether the map is Android Auto's (not CarPlay's); true when that
      * changes mode(). */
     bool set_android_auto(bool aa);
+    const MapStyle &style() const { return style_; }
+    bool adjust(const std::string &key, const std::string &value);
 
 private:
+    MapStyle style_;
     std::string path_;
     Mode conf_mode_ = Off, saved_mode_ = Off;
     bool saved_ = false;   /* the app's choice is saved */

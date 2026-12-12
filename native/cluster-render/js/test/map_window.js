@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+const assert = require('assert');
+const { ClusterRender } = require('../cluster_render_client');
+const c = new ClusterRender('test-map');
+const sent = [];
+c._send = (msg) => sent.push(msg);
+assert(!c.mapWindow('wide'));
+c.ready = c.hostLayers = c.hostMask = c.hostHide = true;
+assert(c.mapWindow('wide'));
+assert.strictEqual(sent[0].src_h, 360);
+assert.strictEqual(sent[0].w, 1632);
+assert.strictEqual(sent[0].mask_feather, 52);
+for (let i = 0; i < 200; ++i) assert(c.mapWindow('wide'));
+assert.strictEqual(sent.length, 1);
+assert(c.mapWindow('wide', { mask_feather: 84, turn_card: false }));
+assert.strictEqual(sent[1].turn_card, 0);
+assert(!c.mapWindow('window', { x: 0, y: 0, w: 2048, h: 500 }));
+assert(!c.mapWindow('window', { x: 0, y: 0, w: 500, h: 400, src_x: 80 }));
+assert.strictEqual(sent.length, 2);
+assert(c.mapWindow('hidden'));
+assert.strictEqual(sent[2].hide, 1);
+assert(c.mapWindow('bmw'));
+assert.strictEqual(sent[3].op, 'unhost');
+assert(c.mapWindow('window', { x: 110, y: 50, w: 600, h: 400 }));
+assert.strictEqual(sent.length, 5);
+console.log('Window placement, duplicate suppression, visibility and release passed');

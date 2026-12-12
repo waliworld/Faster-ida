@@ -121,6 +121,7 @@
     "Style window": "樣式視窗",
     "Reset map view": "重設地圖檢視",
     "Reduce size to move": "縮小尺寸後即可移動",
-    "Hidden by style": "已被樣式隱藏"
+    "Hidden by style": "已被樣式隱藏",
+    "Soft edges": "邊緣柔化"
   }
 }

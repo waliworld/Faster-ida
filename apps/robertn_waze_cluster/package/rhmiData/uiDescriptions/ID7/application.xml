@@ -38,6 +38,18 @@
                 <property id="2" value="0"/>
                 <property id="3" value="3"/>
             </component>
+            <component id="103" type="button" widget="LT_Button_1Row">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
+            </component>
+            <component id="104" type="button" widget="LT_Button_1Row">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
+            </component>
+            <component id="105" type="dropDownMenu" widget="LT_DropDownMenu_1Row_2Col3070">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
+            </component>
             <component id="96" type="label" widget="LT_Label_1Row">
                 <property id="2" value="1"/>
                 <property id="3" value="0"/>
@@ -108,6 +120,14 @@
             </component>
             <component id="40" type="button" widget="LT_Button_1Row">
                 <property id="2" value="1"/>
+                <property id="3" value="3"/>
+            </component>
+            <component id="106" type="dropDownMenu" widget="LT_DropDownMenu_1Row_2Col3070">
+                <property id="2" value="0"/>
+                <property id="3" value="3"/>
+            </component>
+            <component id="107" type="dropDownMenu" widget="LT_DropDownMenu_1Row_2Col3070">
+                <property id="2" value="0"/>
                 <property id="3" value="3"/>
             </component>
             <component id="41" type="button" widget="LT_Button_1Row">

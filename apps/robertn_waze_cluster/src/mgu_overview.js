@@ -11,7 +11,7 @@ const SOCKETS = ['/run/mgu-render/render.sock', '/run/mgu-renderd/renderd.sock']
 const M = { HELLO: 1, PLACE: 2, SHOW: 3, ATLAS: 4, FRAME: 7, READY: 101, ERROR: 103,
     MODE: 0x4d520001, CAPABILITIES: 0x4d520101 };
 const WIDTH = 1600, HEIGHT = 520;
-const INK = 0x0a111eff, PANEL = 0x162337ff, BLACK = 0x060d19ff;
+const INK = 0x0b101bff, PANEL = 0x1a263aff, BLACK = 0x060d19ff;
 const WHITE = 0xf4f8ffff, MUTED = 0xa5b9d4ff, LINE = 0x344964ff;
 const MINT = 0x65eac2ff, BLUE = 0x50b7ffff, GOLD = 0xffbf69ff;
 
@@ -37,7 +37,7 @@ function readAtlas(data) {
     if (split < 0 || split > 4096) throw new Error('Invalid preview header');
     const { width, height, boxes } = JSON.parse(data.toString('ascii', 0, split));
     const pixels = data.slice(split + 1);
-    if (width !== 512 || height > 512 || width * height !== pixels.length || !boxes || !boxes.streets)
+    if (width !== 512 || height > 1024 || width * height !== pixels.length || !boxes || !boxes.streets)
         throw new Error('Invalid preview texture');
     return { boxes, header: words(M.ATLAS, pixels.length + 12, 1, width, height), pixels };
 }
@@ -78,9 +78,12 @@ function drawFrame(model, boxes) {
         }
     };
 
-    rect(24, 19, 54, 54, 16, 0x1763caff);
+    rect(24, 19, 54, 54, 16, 0xe41642ff);
     sprite('arrow', 34, 27, 34, 34, WHITE);
     label('Layout preview', 99, 46, WHITE);
+    rect(406, 27, 2, 38, 1, LINE);
+    label('MAPS ON CLUSTER', 435, 47, MUTED);
+    rect(24, 87, 1552, 1, 0, LINE);
     const state = boxes[model.state] ? model.state : 'Waiting for map';
     const light = state === 'Map active' ? MINT : state === 'Map frozen' || state === 'Unavailable' ? GOLD : MUTED;
     rect(1538 - boxes[state][2], 39, 14, 14, 7, light);
@@ -109,8 +112,21 @@ function drawFrame(model, boxes) {
     rect(446, 95, 1130, 400, 26, PANEL);
     rect(463, 112, 1096, 366, 17, BLACK);
     label(model.hosted ? 'Style window' : 'Cluster', 490, 145, MUTED);
-    sprite('left', 495, 180, 114, 266, 0x79abecff);
-    sprite('right', 1413, 180, 114, 266, 0x79abecff);
+    sprite('left', 489, 173, 112, 272, 0x98cbffff);
+    sprite('right', 1420, 173, 112, 272, 0x98cbffff);
+    for (const side of [-1, 1]) {
+        const center = side < 0 ? 598 : 1424;
+        const red = 0xff385eff;
+        rect(center - 24, 359, 48, 3, 1, side < 0 ? BLUE : red);
+        sprite('0', center - 20, 276, 40, 56, WHITE);
+        const unit = side < 0 ? 'km/h' : 'rpm';
+        label(unit, center - boxes[unit][2] / 2, 345, MUTED);
+        const nums = side < 0 ? ['120', '80', '40'] : ['6', '4', '2'];
+        nums.forEach((n, index) => {
+            const x = center + side * (index === 1 ? 42 : 13);
+            sprite(n, x - (side > 0 ? 5 : 11), 224 + index * 76, side > 0 ? 10 : 22, 14, index === 0 && side > 0 ? red : MUTED);
+        });
+    }
 
     // The service puts a compact map at 1/4, 1/2 or 3/4 of the free
     // space on each axis. Zoom samples a centered crop of that same view.
@@ -121,14 +137,62 @@ function drawFrame(model, boxes) {
     const y = 149 + (height - h) * (2 + model.dy) / 4;
     rect(670, 144, width + 10, height + 10, 8, LINE);
     rect(672, 146, width + 6, height + 6, 6, INK);
-    rect(x, y, w, h, 3, 0x1c2e45ff);
-    sprite('streets', x, y, w, h, 0x91add2ff, model.zoom);
-    sprite('route', x, y, w, h, 0x35c6ffff, model.zoom);
-    const cx = x + w * (0.5 - 0.0125 * (model.zoom || 100) / 100);
-    const cy = y + h * (0.5 + 0.11 * (model.zoom || 100) / 100);
-    const dot = 48 * scale;
+    const media = state === 'Paused for media';
+    if (media || state === 'Map off' || state === 'Hidden by style') {
+        rect(x, y, w, h, 4, BLACK);
+        const key = media ? 'Video' : 'OFF';
+        const left = x + (w - boxes[key][2] - (media ? 66 : 0)) / 2;
+        if (media) {
+            rect(left, y + h / 2 - 25, 50, 50, 25, 0xe41642ff);
+            sprite('play', left + 13, y + h / 2 - 14, 28, 28, WHITE);
+        }
+        label(key, left + (media ? 66 : 0), y + h / 2, WHITE);
+        return packet(M.FRAME, Buffer.concat(ops));
+    }
+    const mag = (model.zoom || 100) / 100;
+    rect(x, y, w, h, 3, 0x19273aff);
+    sprite('streets', x, y, w, h, 0x899bb2ff, model.zoom);
+    sprite('park', x, y, w, h, 0x204c49ff, model.zoom);
+    sprite('water', x, y, w, h, 0x11588cff, model.zoom);
+    sprite('route', x, y, w, h, 0x44cfffff, model.zoom);
+    // Edge widths are illustrative here. The host chooses the final mask.
+    if (model.feather) {
+        const fade = Math.min(h / 4, model.feather * w / (model.hosted ? 1632 : 1088));
+        const shade = (name, l, t, width, height) => sprite(name, l, t, width, height, INK);
+        shade('fadeL', x, y, fade, h);
+        shade('fadeR', x + w - fade, y, fade, h);
+        shade('fadeT', x, y, w, fade);
+        shade('fadeB', x, y + h - fade, w, fade);
+    }
+    const mapLabel = (word, ax, ay) => {
+        const [,, sw, sh] = boxes[word];
+        const tx = x + (0.5 + (ax - 0.5) * mag) * w;
+        const ty = y + (0.5 + (ay - 0.5) * mag) * h;
+        if (tx - sw / 2 > x && tx + sw / 2 < x + w && ty - sh > y && ty + sh < y + h)
+            label(word, tx - sw / 2, ty, 0xdbe7f4ff);
+    };
+    mapLabel('Oak St', 0.72, 0.56);
+    mapLabel('Harbor Dr', 0.36, 0.82);
+    mapLabel('River Park', 0.21, 0.36);
+    const cx = x + w * (0.5 - 0.012 * mag);
+    const cy = y + h * (0.5 + 0.11 * mag);
+    const dot = 44 * scale;
+    rect(cx - dot/2 - 2, cy - dot/2 - 2, dot + 4, dot + 4, dot / 2 + 2, WHITE);
     rect(cx - dot / 2, cy - dot / 2, dot, dot, dot / 2, 0x1166dcff);
     sprite('arrow', cx - dot / 3, cy - dot / 3, dot * 2 / 3, dot * 2 / 3, WHITE);
+    if (model.card === 'top' || model.card === 'bottom') {
+        const factor = Math.min((w - 28) / 224, (model.cardScale || 100) / 100);
+        const cw = 224 * factor, ch = (model.card === 'top' ? 46 : 38) * factor;
+        const ax = x + 10 + (w - cw - 20) * (model.align == null ? 1 : model.align) / 2;
+        const ay = model.card === 'top' ? y + 9 : y + h - ch - 9;
+        rect(ax, ay, cw, ch, 9, BLACK);
+        const glyph = (key, dx, sw, sh, color) => sprite(key, ax + dx * factor, ay + (ch - sh * factor) / 2,
+            sw * factor, sh * factor, color);
+        glyph('turn', 12, 29, 28, MINT);
+        glyph('200 m', 55, 61, 17, WHITE);
+        rect(ax + 135 * factor, ay + 7, 1, ch - 14, 0, LINE);
+        glyph('14:08', 150, 58, 17, MINT);
+    }
     return packet(M.FRAME, Buffer.concat(ops));
 }
 

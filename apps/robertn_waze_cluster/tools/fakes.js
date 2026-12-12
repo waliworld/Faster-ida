@@ -184,6 +184,7 @@ class FakeRender extends LineServer {
         if (this.clusterLayout !== null) s.cluster_layout = this.clusterLayout;
         if (this.hostedLayout !== null) s.hosted_layout = this.hostedLayout;
         if (this.mapZoom !== null) s.map_zoom = this.mapZoom;
+        if (this.style) Object.assign(s, this.style);
         if (this.layoutMax !== undefined) s.layout_max = this.layoutMax;
         if (this.clusterLayoutLimited) s.cluster_layout_limited = 1;
         if (this.hosted) s.hosted = 1;
@@ -229,6 +230,10 @@ class FakeRender extends LineServer {
         }
         if (msg.cmd === 'hosted-layout' && this.hostedLayout !== null) {
             this.hostedLayout = Number(msg.layout);
+            this._broadcast(this._status());
+        }
+        if (msg.cmd === 'map-style' && this.style) {
+            this.style[msg.key === 'feather' ? 'map_feather' : 'card_' + msg.key] = Number(msg.value);
             this._broadcast(this._status());
         }
         if (msg.cmd === 'map-zoom' && this.mapZoom !== null) {

@@ -119,6 +119,7 @@
     "Style window": "Tyylin ikkuna",
     "Reset map view": "Palauta karttanäkymä",
     "Reduce size to move": "Pienennä siirtääksesi",
-    "Hidden by style": "Tyyli piilottaa kartan"
+    "Hidden by style": "Tyyli piilottaa kartan",
+    "Soft edges": "Pehmeät reunat"
   }
 }

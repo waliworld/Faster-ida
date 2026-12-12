@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+const assert = require('assert');
+const { WazeClusterControl } = require('../src/waze_cluster_control');
+const c = new WazeClusterControl({ log: { info() {}, warn() {}, error() {} } });
+const seen = [];
+c.on('map-window', (v) => seen.push(v));
+const s = { ev: 'status', cluster: 1, target: 'panel', map_window: { x: 144, y: 78, w: 1632, h: 540 } };
+c._onRender(s);
+c._onRender(JSON.parse(JSON.stringify(s)));
+assert.strictEqual(seen.length, 1);
+assert(Object.isFrozen(seen[0]));
+assert.strictEqual(c.mapWindow().x, 144);
+c._onRender(Object.assign({}, s, { map_held: 1 }));
+assert.strictEqual(c.mapWindow(), null);
+c._onRender(Object.assign({}, s, { map_window: { x: 100, y: 0, w: 1920, h: 1 } }));
+assert.strictEqual(seen.length, 2);
+c._onRender(s);
+c.close();
+assert.strictEqual(seen.length, 4);
+assert.strictEqual(c.mapWindow(), null);
+console.log('Window notifications and invalidation passed');

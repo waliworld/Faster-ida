@@ -135,6 +135,12 @@ const LOGS_ROW_NAMES = Array.from({ length: LOGS_ROWS }, (_, i) => `wocLogsRow${
 const ROW_CHARS = 90;
 const PRESS_DEDUPE_MS = 400;
 const ZOOM_DEDUPE_MS = 100;
+const OUT = 'wocMapOut', IN = 'wocMapIn';
+const STYLE_CHOICES = [
+    ['wocFeather', 'feather', 'map_feather', [0, 36, 52, 84, 160]],
+    ['wocCardSize', 'scale', 'card_scale', [80, 100, 110, 125]],
+    ['wocCardAlign', 'align', 'card_align', [0, 1, 2]]
+];
 const HIDE_SETTLE_MS = 800;
 const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
@@ -260,12 +266,21 @@ class WazeClusterApp extends OnlineApp {
             HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_SIZE_NAME, CLUSTER_POSITION_NAME, CLUSTER_LAYOUT_STATUS_NAME,
             PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
-                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW], LOGS_ROW_NAMES);
+                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
             return Promise.reject(new Error(`uiDescription lacks ${missing.join(', ')}`));
         }
+        this._bind(OUT, () => this._control.zoomMap(-10));
+        this._bind(IN, () => this._control.zoomMap(10));
+        STYLE_CHOICES.forEach(([name, key, field, choices]) => {
+            this._components[name].on('action', (ev) => this._press(name, () => {
+                if (!ev || !Number.isInteger(ev.row) || choices[ev.row] == null) return;
+                delete this._written[`cell:${name}:SelectedItem`];
+                this._control.setMapStyle(key, choices[ev.row]);
+            }, ev && ev.row));
+        });
         this._bind(RESET_VIEW, () => this._control.resetMapView());
         this._bind(OVERVIEW, () => this._openPreview());
         this._bind(OV_SETTINGS, () => this._openPage(STATE_NAME));
@@ -444,7 +459,7 @@ class WazeClusterApp extends OnlineApp {
         const now = Date.now();
         const last = this._lastPress[name];
         // A different menu choice is a new action, even in the duplicate delivery window.
-        const interval = name === OV_DOWN || name === OV_UP ? ZOOM_DEDUPE_MS : PRESS_DEDUPE_MS;
+        const interval = name === OV_DOWN || name === OV_UP || name === OUT || name === IN ? ZOOM_DEDUPE_MS : PRESS_DEDUPE_MS;
         if (last && last.row === row && now >= last.at && now - last.at < interval) {
             return;
         }
@@ -669,12 +684,15 @@ class WazeClusterApp extends OnlineApp {
         const status = c.renderStatus || {};
         const [dx, dy] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1],
             [-1, -1], [1, -1], [-1, 1], [1, 1]][status.cluster_layout_limited ? 0 : position.position];
-        const state = c.clusterOn() === null ? 'Connecting' : c.clusterOn() === false ? 'Map off'
-            : status.map_held ? 'Paused for media'
+        const state = status.map_held ? 'Paused for media'
+            : c.clusterOn() === null ? 'Connecting' : c.clusterOn() === false ? 'Map off'
             : c.hiddenByStyle() ? 'Hidden by style'
             : status.state === 'showing' ? 'Map active' : status.state === 'frozen' ? 'Map frozen'
             : status.state === 'error' || status.state === 'unsupported' ? 'Unavailable' : 'Waiting for map';
         this._overview.update({ zoom, state, hosted: !!status.hosted,
+            card: status.host_allows_card === 0 ? 'off' : c.turnCard(),
+            align: status.card_align == null ? 1 : status.card_align, cardScale: status.card_scale || 100,
+            feather: status.map_feather || 0,
             size: status.cluster_layout_limited ? 100 : 50 + 5 * position.step, dx, dy });
     }
 
@@ -729,6 +747,30 @@ class WazeClusterApp extends OnlineApp {
         const zoom = c.mapZoom();
         const showZoom = zoom !== null && clusterOn === true;
         this._setVisibleComp(MAP_ZOOM, showZoom);
+        this._setVisibleComp(OUT, showZoom);
+        this._setVisibleComp(IN, showZoom);
+        if (showZoom) {
+            this._write(OUT, t('Zoom out') + '  −' + (zoom === 100 ? '   ·   100 %' : ''));
+            this._write(IN, t('Zoom in') + '  +');
+            this._setEnabled(OUT, c.canSetMapZoom() && zoom > 100);
+            this._setEnabled(IN, c.canSetMapZoom() && zoom < 160);
+        }
+        const rs = c.renderStatus || {};
+        STYLE_CHOICES.forEach(([name, key, field, options]) => {
+            const row = options.indexOf(rs[field]);
+            const show = clusterOn === true && row >= 0;
+            this._setVisibleComp(name, show);
+            if (!show) return;
+            const edge = key === 'feather', align = key === 'align';
+            const title = edge ? t('Soft edges') : t('Turn card: {0}', align ? t('Position') :
+                t('Size: {0}', '').replace(/[:：]\s*$/, '').trim());
+            this._writeCell(name, 'HeaderText', title, 'Text');
+            options.forEach((v, i) => this._writeCell(name, 'ItemText', edge ?
+                (v ? v + ' px' : t('Standard')) : align ? [t('Move left'), t('Centre'), t('Move right')][i] :
+                t('{0} %', v), 'Text', i));
+            this._writeCell(name, 'SelectedItem', row, 'UInt');
+            this._setEnabled(name, edge || (rs.host_allows_card !== 0 && c.canShowTurnCardExample()));
+        });
         if (showZoom) {
             this._writeCell(MAP_ZOOM, 'HeaderText', t('Zoom: {0}', '').replace(/[:：]\s*$/, '').trim(), 'Text');
             for (let row = 0; row < 7; row++) this._writeCell(MAP_ZOOM, 'ItemText', t('{0} %', 100 + row * 10), 'Text', row);
@@ -792,8 +834,8 @@ class WazeClusterApp extends OnlineApp {
         this._write(TURN_CARD_NAME, c.turnCardText());
         this._setEnabled(TURN_CARD_NAME, c.canSetTurnCard());
         this._write(TURN_CARD_SHOW_NAME, t('Show an example'));
-        this._setEnabled(TURN_CARD_SHOW_NAME, c.canShowTurnCardExample());
-        const cardHint = c.turnCardHint();
+        this._setEnabled(TURN_CARD_SHOW_NAME, rs.host_allows_card !== 0 && c.canShowTurnCardExample());
+        const cardHint = rs.host_allows_card === 0 ? t('Set by cluster style') : c.turnCardHint();
         this._write(TURN_CARD_HINT_NAME, cardHint);
         this._setVisibleComp(TURN_CARD_HINT_NAME, cardHint !== '');
         const showHud = c.hudOn() === true;

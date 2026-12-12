@@ -57,6 +57,8 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         uint32_t tw = 0, th = 0;
         const bool resized = layer_ && target_size(client_.targets, cfg_.target, &tw, &th) &&
                              (tw != made_w_ || th != made_h_);
+        if (layer_ && cfg_.target == "map" && cfg_.style.feather)
+            client_.video_feather(layer_, cfg_.style.feather);
         if (resized)
             log_info("render: %s is %ux%u now (was %ux%u): the map's layer made again for it", cfg_.target.c_str(),
                      tw, th, made_w_, made_h_);
@@ -282,6 +284,8 @@ void MapFeed::make_layer()
     lo_.h = q.h;
     lo_.visible = live_ && !frozen_ && picture_ == Picture::Shown;
     layer_ = client_.video(lo_, vo);
+    if (cfg_.target == "map" && cfg_.style.feather)
+        client_.video_feather(layer_, cfg_.style.feather);
     place_cluster_map();
     if (hosted())
         target_size(client_.targets, host_.into, &tw, &th);
@@ -378,6 +382,20 @@ void MapFeed::sync_card()
         lo.w = card_w_ * lo_.w / 1088;
         lo.h = card_h_ * lo_.h / 480;
     }
+    // Leave the original placement pixel-exact by default. In BMW's map
+    // slot only the middle 476 logical pixels are fully visible.
+    if (cfg_.style.scale != 100 || cfg_.style.align != 1) {
+        const unsigned inset = window ? 12 : 306 * lo_.w / 1088;
+        const unsigned area = lo_.w - 2 * inset;
+        const unsigned native = window ? card_w_ : card_w_ * lo_.w / 1088;
+        const unsigned width = std::min(area, native * cfg_.style.scale / 100);
+        lo.w = std::min(width, (lo_.h - (window ? 24 : 0)) * card_w_ / card_h_);
+        lo.h = lo.w * card_h_ / card_w_;
+        lo.x = lo_.x + (int)(inset + (area - lo.w) * cfg_.style.align / 2);
+        const bool top = card_y_ == kTurnCardTopY;
+        const int pad = window ? 12 : (int)((top ? 16 : 28) * lo_.h / 480);
+        lo.y = lo_.y + (top ? pad : (int)(lo_.h - lo.h) - pad);
+    }
     if (!card_layer_) {
         cr::ImageOptions io;
         io.w = card_w_;
@@ -397,6 +415,16 @@ void MapFeed::sync_card()
         card_lo_ = lo;
         client_.set(card_layer_, lo);
     }
+}
+
+void MapFeed::set_style(const MapStyle &style)
+{
+    const MapStyle old = cfg_.style;
+    cfg_.style = style;
+    if (layer_ && cfg_.target == "map" && old.feather != style.feather)
+        client_.video_feather(layer_, style.feather);
+    if (old.scale != style.scale || old.align != style.align)
+        sync_card();
 }
 
 void MapFeed::set_map_zoom(unsigned zoom)
@@ -935,6 +963,16 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
     s.hosted_layout = cfg_.hosted_layout;
     if (cfg_.target == "map" && client_.takes_video_zoom())
         s.map_zoom = cfg_.map_zoom;
+    s.style = cfg_.style;
+    s.host_allows_card = !hosted() || host_.turn_card;
+    if (layer_ && client_.connected() && !disabled() && cfg_.target == "map" &&
+        (!hosted() || host_.shown) && !remake_ && refused_.empty()) {
+        s.window_x = lo_.x;
+        s.window_y = lo_.y;
+        s.window_w = lo_.w;
+        s.window_h = lo_.h;
+    }
+    s.feather_supported = client_.takes_video_feather();
     s.cluster_layout_limited = cluster_layout_limited_;
     s.hud_offset_x = placed_x_;
     s.hud_keep_shown = cfg_.hud_keep_shown;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Complete a visibility swap in the same client read when the replacement is shown before the outgoing layer is hidden at capacity. Skip unchanged visibility messages.
+- Support live video edge fades. Add a JavaScript mapWindow helper for wide, custom, hidden and BMW views.
+
 ## 1.9.15
 
 - Skip the canvas visibility scan on panels that use only draw-once canvases. Build the layer stack with fewer allocations and check drawn layers in a single pass, retaining the previous order during fades.

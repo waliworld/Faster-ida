@@ -694,6 +694,7 @@ static void layers_hosting()
     r.pump(350);
     const auto *compact = host_video();
     ok("hosted preset keeps the layer and pixels inside the host's window",
+       r.st().window_w == 476 && r.st().window_h == 340 && r.st().window_x == 782 && r.st().window_y == 200 &&
        compact && compact == same_video && compact->params.rect.w == 476 && compact->params.rect.h == 340 &&
            compact->params.rect.x == 782 && compact->params.rect.y == 200 &&
            r.st().hosted_layout == 3 && r.st().cluster_layout == 2 &&
@@ -701,6 +702,13 @@ static void layers_hosting()
     r.feed->set_map_zoom(140);
     r.pump(350);
     const auto *zoomed = static_cast<const crs::VideoLayer *>(host_video());
+    r.feed->set_style(MapStyle{100, 1, 52});
+    r.pump(100);
+    ok("live feather changes on the same hosted video", r.st().feather_supported &&
+        zoomed && host_video() == zoomed && zoomed->masked());
+    r.feed->set_style(MapStyle{});
+    r.pump(100);
+    ok("restoring automatic edges retains video", zoomed && host_video() == zoomed && !zoomed->masked());
     ok("map zoom keeps the live hosted layer, frame data and window",
        zoomed && zoomed == compact && zoomed->video().zoom == 140 && r.st().map_zoom == 140 &&
            zoomed->params.rect.w == 476 && r.drawing("panel", crop_of(f, 264, 40, 560, 400), &with) && with);
@@ -846,6 +854,17 @@ static void wide_hosting()
     };
     ok("hosted turn with ETA is pixel-exact above map and below style at native size",
        r.feed->card_drawn() && card_on_map(780, 90) && atlas_id() == id);
+    r.feed->set_style(MapStyle{125, 0, 0});
+    r.pump(100, &frame);
+    {
+        const auto *graph = r.gpu.graph("panel");
+        const auto order = graph->visible();
+        const auto &quad = graph->shown.quads.at(order.at(1));
+        ok("turn card can grow and align left without a new map texture",
+           quad.r.x == host.x + 12 && quad.r.w == 450 && quad.r.h == 70 &&
+           quad.r.y == host.y + 12 && atlas_id() == id);
+    }
+    r.feed->set_style(MapStyle{});
     host.x += 10; host.y += 2;
     theme.host(host);
     r.pump(350, &frame);

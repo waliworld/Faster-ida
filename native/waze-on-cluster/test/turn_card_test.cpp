@@ -608,6 +608,18 @@ int main()
         ok("the app's off", s.set("off") && s.mode() == TurnCardSetting::Off);
     }
     ok("after a restart: off, over the configuration's top", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
+    {
+        TurnCardSetting prefs("top", path);
+        ok("independent appearance controls", prefs.adjust("scale", "125") && prefs.adjust("align", "2") &&
+            prefs.adjust("feather", "52"));
+        ok("invalid controls rejected", !prefs.adjust("align", "3") && !prefs.adjust("scale", "-100") &&
+            !prefs.adjust("feather", "52.5") && !prefs.adjust("unknown", "0"));
+        TurnCardSetting saved("top", path);
+        ok("turn size, position and edges survive a restart without changing mode",
+           saved.style().scale == 125 && saved.style().align == 2 && saved.style().feather == 52 &&
+           saved.mode() == TurnCardSetting::Off);
+        unlink((path + ".view").c_str());
+    }
     std::ofstream(path) << "turn_card = sideways\n";
     ok("a saved value that is none of them: off", TurnCardSetting("top", path).mode() == TurnCardSetting::Off);
     std::ofstream(path) << "garbage\n";

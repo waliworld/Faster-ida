@@ -121,6 +121,7 @@
     "Style window": "样式窗口",
     "Reset map view": "重置地图视图",
     "Reduce size to move": "缩小尺寸后可移动",
-    "Hidden by style": "已被样式隐藏"
+    "Hidden by style": "已被样式隐藏",
+    "Soft edges": "边缘柔化"
   }
 }

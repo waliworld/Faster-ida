@@ -1218,6 +1218,200 @@
               }
             }
           ]
+        },
+        "103": {
+          "type": "button",
+          "name": "wocMapOut",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Zoom out",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "104": {
+          "type": "button",
+          "name": "wocMapIn",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Zoom in",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "105": {
+          "type": "dropDownMenu",
+          "name": "wocFeather",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Soft edges",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Standard",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "36 px",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "52 px",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "84 px",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "160 px",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "106": {
+          "type": "dropDownMenu",
+          "name": "wocCardSize",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Turn card size",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "80 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "100 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "110 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "125 %",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "107": {
+          "type": "dropDownMenu",
+          "name": "wocCardAlign",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Turn card position",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Move left",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Centre",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Move right",
+                "type": "Text"
+              }
+            }
+          ]
         }
       }
     },

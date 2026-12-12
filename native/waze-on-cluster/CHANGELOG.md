@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply shared map edge and turn card settings live. Report the applied map window to the local controller.
+
 ## 1.16.10
 
 No changes.

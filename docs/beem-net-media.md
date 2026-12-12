@@ -33,3 +33,13 @@ Fit the picture at its source aspect ratio. Measure decoder-to-display age,
 missed frames, and gauge frame gaps with a moving clip, then repeat across
 disconnect, exit from park, and map resumption. A media producer should
 discard late frames and release its own picture when eligibility expires.
+
+## Observing applied placement
+
+In the local Maps on cluster controller, read `controller.mapWindow()`
+and subscribe to `controller.on('map-window', onChange)`. A non-null
+value contains x, y, w and h. Save the last valid box before requesting
+a hold. The controller clears it on hold, hide or disconnect. Treat the
+null notification as invalidation. Check the hold acknowledgement and
+vehicle eligibility separately. The menu's Video preview means the map
+outputs are held. It cannot confirm playback. The interface is local to the app process.

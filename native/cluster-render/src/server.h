@@ -107,6 +107,9 @@ private:
             int64_t retry_ms = -1;
             std::string reason;
         };
+        // Visibility-only reveals waiting for a slot in this read pass.
+        // Keep both IDs so a dropped/recreated ref cannot inherit a reveal.
+        std::vector<std::pair<uint32_t, uint32_t>> reveals;
         std::map<uint32_t, LayerSent> layer_sent;       /* by ref: the state last sent */
         std::vector<TargetSent> target_sent;            /* by target index: the status last sent */
         std::map<std::string, std::string> host_sent;   /* by hosted target: its host event last sent */

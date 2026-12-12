@@ -276,6 +276,7 @@ public:
     bool init(std::string *err);
 
     /* New layers, owned by a client; 0 with *err when refused. */
+    bool feather_video(uint64_t owner, uint32_t id, unsigned pixels);
     bool zoom_video(uint64_t owner, uint32_t id, unsigned zoom);
     uint32_t add_video(uint64_t owner, int target, const LayerParams &lp, const VideoParams &vp, int64_t now_ms,
                        std::string *err);

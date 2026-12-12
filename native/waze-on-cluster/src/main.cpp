@@ -95,6 +95,14 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"hud_x\":" + std::to_string(s.hud_offset_x) + ",\"hud_y\":" + std::to_string(s.hud_offset_y) +
            ",\"hud_keep_shown\":" + (s.hud_keep_shown ? "1" : "0") +
            ",\"turn_card\":" + json_escape(turn_card) +
+           (s.window_w && s.window_h
+                ? ",\"map_window\":{\"x\":" + std::to_string(s.window_x) + ",\"y\":" + std::to_string(s.window_y) +
+                      ",\"w\":" + std::to_string(s.window_w) + ",\"h\":" + std::to_string(s.window_h) + "}"
+                : "") +
+           ",\"card_scale\":" + std::to_string(s.style.scale) +
+           ",\"card_align\":" + std::to_string(s.style.align) +
+           ",\"host_allows_card\":" + (s.host_allows_card ? "1" : "0") +
+           (s.feather_supported ? ",\"map_feather\":" + std::to_string(s.style.feather) : "") +
            /* only while a cluster setting keeps the card's manoeuvres away */
            (*turn_card_blocked ? ",\"turn_card_blocked\":" + json_escape(turn_card_blocked) : std::string()) +
            /* only while hosted: otherwise the line is as it always was */
@@ -119,6 +127,9 @@ public:
         if (cmd == "guide" && hide != msg.end() && guide_->set(hide->second)) {
             log_info("guide: BMW's turn box %s while the map shows", guide_->hide() ? "hidden" : "shown");
             feeds_->set_guide_hold(guide_->hide());
+        } else if (cmd == "map-style" && msg.count("key") && msg.count("value")) {
+            if (card_->adjust(msg.at("key"), msg.at("value")))
+                feeds_->set_style(card_->style());
         } else if (cmd == "turn_card" && msg.count("mode") && card_->set(msg.at("mode"))) {
             /* the turn card over the map off, or where it goes (turn_card_setting.h) */
             log_info("turn card: %s", card_->name());
@@ -385,6 +396,7 @@ int serve(Config cfg)
     MapFeeds feed(fc, cfg.num("cluster") == 1, cfg.num("hud") == 1, (unsigned)cfg.num("hud_fps"));
     TurnCardSetting card(cfg.str("turn_card"), cfg.str("turn_card_state_file"));
     feed.set_turn_card(card.mode() != TurnCardSetting::Off, card.mode() == TurnCardSetting::Top);
+    feed.set_style(card.style());
     Server server(&feed, &guide, &card);
     Control control(&server);
     server.set_control(&control);

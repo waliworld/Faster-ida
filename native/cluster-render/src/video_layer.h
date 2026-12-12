@@ -180,6 +180,8 @@ public:
     bool set_zoom(unsigned zoom);
     bool set_edge(const VideoEdge &e, int atlas_effect, int block_effect);
     bool set_mask(const VideoMask &mask, int atlas_effect, int block_effect);
+    // Optional preference on this source. The host still owns its own mask.
+    unsigned feather_preference = 0;
     bool masked() const { return mask_.on(); }
     const VideoEdge &edge() const { return edge_; }
     static const uint32_t kEdgeInset = 2;

@@ -734,6 +734,43 @@ class ClusterRender extends EventEmitter {
         return true;
     }
 
+    // Optional Node 8 API for a style owning the panel. "wide" is only
+    // appropriate when the style reserves this exact region for navigation.
+    // Use the ordinary host replay cache so a refusal can be retried and
+    // reconnects restore the last accepted intent without polling.
+    mapWindow(view, options) {
+        const o = options || {};
+        if (view === 'bmw') {
+            if (this.layerHosts.has('map')) this.unhost('map');
+            return true;
+        }
+        if (!this.ready || !this.hostLayers || (view === 'hidden' && !this.hostHide)) return false;
+        const wide = view === 'wide', hidden = view === 'hidden';
+        if (!hidden && !wide && view !== 'window') return false;
+        const box = hidden ? { x: 0, y: 0, w: 64, h: 32, shown: false, hide: true } :
+            wide ? { x: 144, y: 78, w: 1632, h: 540, src_x: 0, src_y: 52, src_w: 1088, src_h: 360 } :
+            { x: o.x, y: o.y, w: o.w, h: o.h, src_x: o.src_x, src_y: o.src_y, src_w: o.src_w, src_h: o.src_h };
+        const fits = (x, y, w, h, width, height) => [x, y, w, h].every(Number.isInteger) &&
+            x >= 0 && y >= 0 && w >= 64 && h >= 32 && x + w <= width && y + h <= height;
+        if (!fits(box.x, box.y, box.w, box.h, 1920, 720)) return false;
+        if ([box.src_x, box.src_y, box.src_w, box.src_h].some((n) => n !== undefined) &&
+            !fits(box.src_x === undefined ? 0 : box.src_x, box.src_y === undefined ? 0 : box.src_y,
+                box.src_w, box.src_h, 1088, 480)) return false;
+        box.target = 'map';
+        box.turn_card = o.turn_card;
+        if (!hidden && this.hostMask) {
+            box.mask_radius = o.mask_radius == null ? (wide ? 180 : 0) : o.mask_radius;
+            box.mask_feather = o.mask_feather == null ? (wide ? 52 : 0) : o.mask_feather;
+            if (!Number.isInteger(box.mask_radius) || box.mask_radius < 0 || box.mask_radius > 360 ||
+                !Number.isInteger(box.mask_feather) || box.mask_feather < 0 || box.mask_feather > 180) return false;
+        }
+        const old = this.layerHosts.get('map');
+        const msg = this._hostMsg({ op: 'host', into: 'panel' }, box);
+        if (old && Object.keys(msg).length === Object.keys(old.msg).length &&
+            Object.keys(msg).every((k) => msg[k] === old.msg[k])) return true;
+        return this.host('panel', box);
+    }
+
     _hostFromLayers(into, opts) {
         if (!into || !opts.target || opts.target === into) return false;
         const m = this._hostMsg({ op: 'host', into: into }, opts);

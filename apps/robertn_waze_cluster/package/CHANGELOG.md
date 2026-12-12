@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Use Zoom out and Zoom in directly in the iDrive menu. Choose soft map edges and adjust turn card size and alignment.
+- Preview a sample route with map, off and media handoff states. Changes to the applied map window are available to the local adapter.
+
 ## 1.7.13
 
 - Layout preview is next to Show on. Its diagram now shows the zoom crop, window size, position and map status. Open it to load the graphics.

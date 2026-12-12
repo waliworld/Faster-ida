@@ -119,6 +119,7 @@
     "Style window": "스타일 창",
     "Reset map view": "지도 보기 초기화",
     "Reduce size to move": "크기를 줄여 이동",
-    "Hidden by style": "스타일에서 숨김"
+    "Hidden by style": "스타일에서 숨김",
+    "Soft edges": "부드러운 가장자리"
   }
 }

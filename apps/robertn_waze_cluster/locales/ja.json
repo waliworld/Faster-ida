@@ -119,6 +119,7 @@
     "Style window": "スタイルの表示枠",
     "Reset map view": "地図表示をリセット",
     "Reduce size to move": "サイズを小さくして移動",
-    "Hidden by style": "スタイルにより非表示"
+    "Hidden by style": "スタイルにより非表示",
+    "Soft edges": "境界のぼかし"
   }
 }

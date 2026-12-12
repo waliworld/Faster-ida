@@ -1030,6 +1030,29 @@ void Server::read_client(Client &c, int64_t now_ms)
             break;
         budget -= (size_t)r;
     }
+    // A corked update may show the replacement before hiding the old
+    // effect. Retry only that visibility change, before the compositor runs.
+    // Never wait for another tick, freeze a frame or raise the layer limit.
+    if (!c.closing && !c.parked) {
+        for (const auto &item : c.reveals) {
+            const auto ref = c.refs.find(item.first);
+            if (ref == c.refs.end() || ref->second != item.second)
+                continue;
+            Layer *layer = comp_->layer(c.id, item.second);
+            if (!layer || layer->params.visible)
+                continue;
+            LayerParams next = layer->params;
+            next.visible = true;
+            std::string err;
+            if (!comp_->check(layer, next, &err)) {
+                error(c, "set", item.first, err);
+                continue;
+            }
+            layer->params.visible = true;
+            comp_->changed(layer);
+        }
+    }
+    c.reveals.clear();
 }
 
 void Server::write_client(Client &c)
@@ -1136,6 +1159,11 @@ bool Server::apply(Layer *l, const cr::Json &j, std::string *err)
     LayerParams p = l->params;
     if (!layer_params(j, &p, err))
         return false;
+    // Repeated visibility notifications from a style do not change the
+    // layer stack. Handle only a validated, visibility-only set here.
+    if (effect && j.size() == 3 && j.count("ref") && j.count("op") && j.count("visible") &&
+        p.visible == l->params.visible)
+        return true;
     /* An effect layer's render state; on other layers its fields are
      * ignored (a mesh part's is set by its part message). */
     EffectLayer *fx = effect ? static_cast<EffectLayer *>(l) : nullptr;
@@ -1358,7 +1386,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"backend", cr::json_quote(backend_)},
                                  {"targets", cr::json_quote(targets)},
                                  {"repeat", "1"},
-                                 {"always_packed", "1"}, {"video_zoom", "1"},
+                                 {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"},
                                  {"host_edge", "1"},
                                  {"preload", "1"},
                                  {"others_fps", "1"},
@@ -1469,6 +1497,14 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                    !comp_->animate_value(c.id, va->second, (uint32_t)anim_d, a, &err)) {
             error(c, op, ref, err);
         }
+        return;
+    }
+    if (op == "video_feather") {
+        double px = 0;
+        if (!j.count("px") || !num(j, "px", 0, 160, &px, &err) || px != (unsigned)px)
+            error(c, op, ref, err.empty() ? "px must be an integer from 0 to 160" : err);
+        else if (!l || !comp_->feather_video(c.id, l->id(), (unsigned)px))
+            error(c, op, ref, "video_feather needs a video layer");
         return;
     }
     if (op == "video_zoom") {
@@ -2126,8 +2162,26 @@ void Server::op_on_layer(Client &c, const std::string &op, uint32_t ref, Layer *
         return;
     }
     if (op == "set") {
-        if (!apply(l, j, &err))
-            error(c, op, ref, err);
+        if (apply(l, j, &err)) {
+            if (!c.reveals.empty() && j.count("visible")) {
+                auto &v = c.reveals;
+                v.erase(std::remove_if(v.begin(), v.end(), [ref](const auto &item) {
+                    return item.first == ref;
+                }), v.end());
+            }
+            return;
+        }
+        if (err == "too many layers" && l->layer_kind() == LayerKind::Effect &&
+            !l->params.visible && j.size() == 3 && j.count("visible") && j.count("ref")) {
+            const auto item = std::make_pair(ref, l->id());
+            if (std::find(c.reveals.begin(), c.reveals.end(), item) != c.reveals.end())
+                return;
+            if (c.reveals.size() < 16) {
+                c.reveals.push_back(item);
+                return;
+            }
+        }
+        error(c, op, ref, err);
     } else if (op == "uniform") {
         op_uniform(c, ref, l, j);
     } else if (op == "link") {

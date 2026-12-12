@@ -42,6 +42,10 @@ TurnCardSetting::Mode parse(const std::string &value, const std::string &from)
 TurnCardSetting::TurnCardSetting(const std::string &conf, const std::string &state_path) : path_(state_path)
 {
     conf_mode_ = parse(conf, "settings");
+    std::ifstream style_file(path_ + ".view");
+    std::string key, setting;
+    while (style_file >> key >> setting)
+        style_.set(key, setting);
     if (access(path_.c_str(), F_OK) != 0)
         return;
     saved_ = true;
@@ -57,6 +61,40 @@ TurnCardSetting::TurnCardSetting(const std::string &conf, const std::string &sta
         if (line.compare(0, prefix.size(), prefix) == 0)
             value = line.substr(prefix.size());
     saved_mode_ = parse(value, path_);
+}
+
+bool MapStyle::set(const std::string &key, const std::string &value)
+{
+    if (key == "scale" && (value == "80" || value == "100" || value == "110" || value == "125"))
+        scale = value == "80" ? 80 : value == "100" ? 100 : value == "110" ? 110 : 125;
+    else if (key == "align" && (value == "0" || value == "1" || value == "2"))
+        align = value[0] - '0';
+    else if (key == "feather" && (value == "0" || value == "36" || value == "52" || value == "84" || value == "160"))
+        feather = value == "0" ? 0 : value == "36" ? 36 : value == "52" ? 52 : value == "84" ? 84 : 160;
+    else
+        return false;
+    return true;
+}
+
+bool TurnCardSetting::adjust(const std::string &key, const std::string &value)
+{
+    MapStyle next = style_;
+    if (!next.set(key, value))
+        return false;
+    if (next.scale == style_.scale && next.align == style_.align && next.feather == style_.feather)
+        return true;
+    style_ = next;
+    const std::string file = path_ + ".view", tmp = file + ".tmp";
+    const std::string text = "scale " + std::to_string(next.scale) + "\nalign " + std::to_string(next.align) +
+                             "\nfeather " + std::to_string(next.feather) + "\n";
+    const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    const bool whole = fd >= 0 && write(fd, text.data(), text.size()) == (ssize_t)text.size();
+    const bool closed = fd >= 0 && close(fd) == 0;
+    if (!whole || !closed || rename(tmp.c_str(), file.c_str()) != 0) {
+        unlink(tmp.c_str());
+        log_warn("map appearance: change active for this session only");
+    }
+    return true;
 }
 
 const char *TurnCardSetting::name() const

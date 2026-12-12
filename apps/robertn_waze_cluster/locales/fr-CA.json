@@ -119,6 +119,7 @@
     "Style window": "Fenêtre du style",
     "Reset map view": "Réinitialiser la vue de la carte",
     "Reduce size to move": "Réduire la taille pour déplacer",
-    "Hidden by style": "Masquée par le style"
+    "Hidden by style": "Masquée par le style",
+    "Soft edges": "Bords adoucis"
   }
 }

@@ -119,6 +119,7 @@
     "Style window": "หน้าต่างของสไตล์",
     "Reset map view": "รีเซ็ตมุมมองแผนที่",
     "Reduce size to move": "ลดขนาดเพื่อย้าย",
-    "Hidden by style": "ซ่อนตามสไตล์"
+    "Hidden by style": "ซ่อนตามสไตล์",
+    "Soft edges": "ขอบนุ่ม"
   }
 }

@@ -105,9 +105,15 @@ async function main() {
         assert.strictEqual(received.filter((p) => p.type === 4).length, 1, 'zoom reuses the preview atlas');
         await until(() => received.filter((p) => p.type === 3).length >= 2);
         assert.strictEqual(received.filter((p) => p.type === 7).length, 2, 'idle heartbeat does not send a new draw list');
+        client.update(Object.assign({}, view, { state: 'Map off' }));
+        client.update(Object.assign({}, view, { state: 'Paused for media' }));
+        await until(() => received.filter((p) => p.type === 7).length === 4);
+        const states = received.filter((p) => p.type === 7).slice(2);
+        assert(!states[0].body.equals(states[1].body), 'video and off have distinct previews');
+        for (const msg of states) assert.throws(() => streetQuad(msg.body, client.boxes), /no streets/);
         client.hide();
         await until(() => received.some((p) => p.type === 3 && p.body.readUInt32LE(0) === 0));
-        assert.strictEqual(received.filter((p) => p.type === 7).length, 2, 'leaving the page hides the surface');
+        assert.strictEqual(received.filter((p) => p.type === 7).length, 4, 'leaving the page hides the surface');
         const lost = new Promise((resolve) => client.once('ready', resolve));
         peer.destroy();
         assert.strictEqual(await lost, false, 'a renderer disconnect falls back to settings');

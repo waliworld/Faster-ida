@@ -60,8 +60,7 @@ get the driver's choice automatically. A style that draws its own guidance
 can pass `turn_card: 0` in its layer-host request using the updated client.
 Forward and compare that field wherever the style caches its placement.
 
-The card is a separate image and stays centred inside the map at 100–160%
-zoom. It uses its native 360-pixel width when that fits, shrinks uniformly
+The card is a separate image. Its placement is independent of map zoom. It uses its native 360-pixel width when that fits, shrinks uniformly
 in a narrower window and hides below 240 × 96. Changes in guidance update
 only the changed rectangle of the image. A new video frame does not redraw
 the text.
@@ -74,3 +73,30 @@ session. The counts distinguish newly compiled programs from requests that
 reused a live program. Compare the style's **Last start** wait, make and
 show times, plus the time from pressing start to the first moving gauges
 on the same unit. A renderer flush can precede visible presentation.
+
+## Fast switches and wide layouts
+
+A style using the 1.9.16 JavaScript client can call
+`cr.mapWindow('wide', {turn_card: 1})` for the 1632 × 540 layout above
+with a 180 px corner radius and 52 px fade. Only use it when the style
+reserves that space. Pass `mask_radius: 0, mask_feather: 0` to leave the
+edge choice to Maps on cluster. Use `cr.mapWindow('window', placement)`
+for a custom rectangle. Use `'hidden'` when switching to music or an empty
+center and `'bmw'` to return control to BMW. Retry on the ready event
+when the call returns false. A true result means the client accepted the
+request. Check the renderer response for actual placement.
+
+The helper skips identical requests. Keep the same renderer connection
+and gauge layers. For a color change, set the existing shader uniform.
+Prepare replacements hidden, then hide the old effects and show the new
+ones in the same socket batch. The renderer can retry a visibility-only
+reveal at capacity within one read, but separate writes can cross that
+boundary. Keep client-side cache invalidation on reconnect and refusal.
+
+Map edge choices are automatic, 36, 52, 84 and 160 display pixels, capped
+at a quarter of the short side. A style mask takes priority. Turn cards
+offer 80, 100, 110 and 125 percent size and left, center or right at top
+or bottom, constrained by the available area. These new preferences are
+shared on the head unit. The preview illustrates placement using a sample
+route. Zoom out returns to the supplied crop at 100 percent. More streets
+need a wider source crop or a phone-side camera change.

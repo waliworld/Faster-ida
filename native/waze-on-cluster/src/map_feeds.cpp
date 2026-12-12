@@ -92,6 +92,13 @@ void MapFeeds::set_cluster(bool on)
     follow();
 }
 
+void MapFeeds::set_style(const MapStyle &style)
+{
+    base_.style = style;
+    if (cluster_)
+        cluster_->set_style(style);
+}
+
 void MapFeeds::set_map_zoom(unsigned zoom)
 {
     base_.map_zoom = zoom;

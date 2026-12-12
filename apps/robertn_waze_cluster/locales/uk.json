@@ -119,6 +119,7 @@
     "Style window": "Вікно стилю",
     "Reset map view": "Скинути вигляд карти",
     "Reduce size to move": "Зменште розмір для переміщення",
-    "Hidden by style": "Приховано стилем"
+    "Hidden by style": "Приховано стилем",
+    "Soft edges": "М’які краї"
   }
 }

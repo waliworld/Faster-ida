@@ -36,35 +36,58 @@ def geometry(name, w, h, paint):
 
 
 def streets(line):
-    # A schematic street grid. Cropping the same texture gives a stable
-    # reference for the map's center-sampled zoom.
-    for x in range(-40, 260, 14):
-        line([(x, 0), (x + 42, 105)], 1, 72)
-    for y in range(-12, 176, 10):
-        line([(0, y), (240, y - 92)], 1, 72)
-    line([(1, 98), (44, 78), (59, 61), (59, 25), (52, 0)], 8, 12)
-    line([(0, 28), (34, 28), (72, 45), (95, 45), (159, 20), (209, 20), (240, 5)], 2, 166)
-    line([(26, 0), (64, 104)], 2, 155)
-    line([(0, 89), (56, 69), (102, 69), (141, 83), (178, 83), (240, 61)], 2, 165)
-    line([(226, 105), (202, 48), (202, 29), (208, 0)], 2, 174)
-    line([(145, 0), (164, 48), (164, 69), (178, 104)], 1.6, 128)
-    line([(73, 0), (112, 105)], 1.6, 157)
+    # Original illustration. Dense downtown blocks give a clear reference
+    # for zoom. The same UV crop moves every road, label and route.
+    for x in range(-75, 500, 16):
+        line([(x, 0), (x + 77, 188)], 1.1, 62)
+    for y in range(-60, 380, 12):
+        line([(0, y), (432, y - 177)], 1, 54)
+    for i in range(4):
+        line([(12 + i * 31, 187), (10 + i * 31, 163), (32 + i * 31, 146),
+              (65 + i * 31, 146), (81 + i * 31, 187)], 1.5, 90)
+    line([(0, 46), (62, 46), (95, 65), (140, 65), (198, 43),
+          (254, 43), (304, 24), (405, 24), (432, 15)], 3, 126)
+    line([(38, -3), (112, 185)], 2, 110)
+    line([(261, -2), (274, 33), (274, 111), (304, 189)], 3, 133)
+    line([(2, 130), (58, 130), (130, 100), (200, 100), (268, 72),
+          (349, 72), (397, 52), (440, 52)], 3, 144)
+    line([(323, 6), (325, 61), (362, 149), (432, 149)], 2, 122)
+    line([(70, 0), (81, 26), (117, 44), (167, 44), (189, 99), (150, 192)], 2, 102)
+    freeway = [(-2, 176), (77, 145), (146, 145), (174, 133), (249, 133),
+               (289, 149), (334, 149), (351, 143), (386, 108), (435, 90)]
+    for delta in (0, 5):
+        line([(x, y + delta) for x, y in freeway], 2.6, 201)
+    line([(245, 70), (242, 156), (261, 164), (269, 156),
+          (262, 146), (216, 136)], 1.8, 156)
 
 
 def route(line):
-    line([(132, 103), (117, 66), (117, 57), (123, 51), (155, 38),
-          (179, 38), (184, 33), (184, 18), (206, -1)], 4)
+    line([(224, 195), (224, 157), (211, 123), (211, 102), (215, 94),
+          (269, 72), (321, 72), (329, 66), (330, 39), (344, 24), (398, 24), (437, 10)], 5)
 
 
 def gauge(line):
     def point(a, radius):
         a = math.radians(a)
-        return (83 + radius * math.cos(a), 84 + radius * math.sin(a))
-    for i in range(31):
-        a = 108 + i * 4.8
-        line([point(a, 62 if i % 5 == 0 else 69), point(a, 74)], 1.6 if i % 5 == 0 else 1, 236)
-    line([point(a, 80) for a in range(107, 255)], 2.8)
-    line([point(a, 56) for a in range(118, 244)], 1, 105)
+        return (104 + radius * math.cos(a), 104 + radius * math.sin(a))
+    for i in range(49):
+        a = 108 + i * 3
+        line([point(a, 77 if i % 6 == 0 else 86), point(a, 91)],
+             2.2 if i % 6 == 0 else 1, 245 if i % 6 == 0 else 165)
+    line([point(a, 98) for a in range(107, 255)], 3)
+    line([point(a, 71) for a in range(118, 244)], 1, 115)
+    line([point(a, 66) for a in range(122, 238)], 3, 45)
+
+
+def scenery(line):
+    line([(123, -5), (126, 17), (133, 27), (145, 49), (145, 74),
+          (135, 86), (92, 104), (76, 126), (70, 152), (48, 188)], 19)
+    line([(112, 112), (121, 146), (142, 169), (165, 193)], 7)
+
+
+def landscape(line):
+    for x, y in [(12, 16), (184, 27), (303, 101), (384, 48), (130, 145)]:
+        line([(x, y + 18), (x + 33, y + 4)], 24)
 
 
 def build():
@@ -74,15 +97,31 @@ def build():
                   'Hidden by style', 'Waiting for map', 'Layout preview', 'Window size', 'Map zoom',
                   'Style window', 'Cluster', 'Position'):
         caption(label, 26 if label != 'Layout preview' else 36)
-    geometry('streets', 240, 104, streets)
-    geometry('route', 240, 104, route)
-    geometry('left', 72, 168, gauge)
+    for word in ('OFF', 'Video', 'km/h', 'rpm', 'Oak St', 'Harbor Dr', 'River Park',
+                 '4', '6', '8', '120', '80', '40', '200 m', '14:08', 'MAPS ON CLUSTER'):
+        if word not in images:
+            caption(word, 40 if word in ('OFF', 'Video') else 21 if word in ('200 m', '14:08') else
+                    18 if word == 'MAPS ON CLUSTER' else 13)
+    geometry('streets', 432, 188, streets)
+    geometry('water', 216, 94, lambda ln: scenery(lambda pts, w: ln([(x/2, y/2) for x,y in pts], w/2)))
+    geometry('park', 216, 94, lambda ln: landscape(lambda pts, w: ln([(x/2, y/2) for x,y in pts], w/2)))
+    geometry('turn', 36, 34, lambda ln: (ln([(6, 32), (6, 13), (11, 9), (30, 9)], 4),
+                                        ln([(22, 1), (31, 9), (22, 18)], 4)))
+    geometry('route', 432, 188, route)
+    geometry('left', 86, 208, gauge)
     images['right'] = images['left'].transpose(Image.Transpose.FLIP_LEFT_RIGHT)
     arrow = Image.new('L', (128, 128))
     ImageDraw.Draw(arrow).polygon([(64, 4), (119, 119), (64, 98), (9, 119)], fill=255)
+    images['play'] = arrow.rotate(-90).resize((32, 32), Image.Resampling.LANCZOS)
     images['arrow'] = arrow.resize((32, 32), Image.Resampling.LANCZOS)
 
-    width, height = 512, 512
+    fade = Image.new('L', (64, 4))
+    fade.putdata([round(255 * (1 - i / 63) ** 2 * (1 + 2 * i / 63)) for i in range(64)] * 4)
+    images['fadeL'] = fade
+    images['fadeR'] = fade.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    images['fadeT'] = fade.transpose(Image.Transpose.TRANSPOSE)
+    images['fadeB'] = images['fadeT'].transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    width, height = 512, 1024
     atlas = Image.new('L', (width, height))
     boxes, shelves = {}, []
     for name, image in sorted(images.items(), key=lambda item: -item[1].height):

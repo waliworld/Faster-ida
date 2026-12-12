@@ -1229,3 +1229,13 @@ the service may close a client's connection and not answer its next hello
 for a while (up to about 30 s for each app ahead of it), so the apps come
 back one at a time ([loss guard](README.md#loss-guard)); a client reconnects
 and makes its layers again as after any disconnect.
+
+## Optional video edge preference
+
+When hello advertises `video_feather: 1`, a video producer may send
+`{"op":"video_feather","ref":3,"px":52}` for its video. Values are
+integers from 0 to 160. Zero clears the preference. Resend on reconnect.
+An explicit host mask or edge extension has priority. The preference
+applies to eligible independent video textures. The renderer caps the
+fade at one quarter of the short side and rounds the corners with a
+radius twice that distance. Changing the fade keeps the same texture.

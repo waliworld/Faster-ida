@@ -506,6 +506,8 @@ public:
     std::string backend, targets;
     /* The service's hello takes a video layer's always_packed (VideoOptions). */
     bool takes_host_mask() const { return host_mask_; }
+    bool takes_video_feather() const { return video_feather_; }
+    void video_feather(uint32_t ref, unsigned pixels);
     bool takes_video_zoom() const { return video_zoom_; }
     void video_zoom(uint32_t ref, unsigned zoom);
 
@@ -673,7 +675,7 @@ private:
     bool others_fps_ = false;       /* and others_fps */
     bool render_state_ = false;     /* and render state */
     bool samplers_ = false;         /* and samplers */
-    bool video_zoom_ = false, host_mask_ = false;
+    bool video_feather_ = false, video_zoom_ = false, host_mask_ = false;
     bool host_layers_ = false;      /* and hosts from layers */
     bool host_hide_ = false;        /* and a host's hide */
     bool fresh_ms_ = false;         /* and a video layer's fresh_ms */
