@@ -136,6 +136,9 @@
     "1 layer": "1 réteg",
     "Install Cluster Scene Lab from the Store": "Telepítse a Cluster Scene Lab csomagot az áruházból",
     "Show a standalone cluster map to compare": "Az összehasonlításhoz jelenítse meg az önálló térképet a műszeregységen",
-    "Renderer acknowledgement": "A megjelenítő visszajelzése"
+    "Renderer acknowledgement": "A megjelenítő visszajelzése",
+    "Phone map": "Telefon térképe",
+    "Full screen": "Teljes képernyő",
+    "Video": "Videó"
   }
 }

@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+/**
+ * Offline check of the app's full-screen page (src/mgu_page.js) and its
+ * atlases (tools/page_atlas.py):
+ *
+ *   node tools/test_fullpage.js
+ *
+ * The atlases: one for the shapes and one for every language and English,
+ * each 1024 wide and at most 512 rows, with every word of
+ * tools/page_words.json. The drawing: in every state, tab and language the
+ * page asks the atlas for nothing it lacks, uses only the three operations
+ * the Layout preview uses, keeps every word and target on the page, and
+ * lists no two targets over one another. The renderer: nothing is sent to
+ * one that cannot run the page (no touch, no controller gate, another
+ * screen); to one that can, the layer mode, the whole screen as its place,
+ * both atlases, then on show a frame, the claim of the whole page, SHOW and
+ * the controller's grab; an unchanged state sends no frame; a tap, the knob,
+ * its press and its pushes choose and move as the page says; hide lets the
+ * controller go; a renderer that leaves is reported.
+ */
+const assert = require('assert');
+const fs = require('fs');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+const MguPage = require('../src/mgu_page.js');
+const i18n = require('../src/i18n.js');
+const fixtures = require('./page_fixtures.js');
+
+const HERE = path.join(__dirname, '..');
+const PAGE_DIR = path.join(HERE, 'package', 'config', 'page');
+const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'page_words.json'), 'utf8'));
+const { width: WIDTH, height: HEIGHT } = MguPage.SIZE;
+const TABS = ['cluster', 'map', 'card'];
+let checks = 0;
+const ok = (cond, msg) => { checks++; assert(cond, msg); };
+const eq = (got, want, msg) => { checks++; assert.deepStrictEqual(got, want, msg); };
+
+/* ---- the atlases ---- */
+const codes = ['en'].concat(i18n.codes());
+eq(fs.readdirSync(PAGE_DIR).sort(), codes.concat('shapes').map((c) => c + '.bin').sort(), 'one atlas a language, English and the shapes');
+const wanted = [];
+Object.keys(SPEC.words).forEach((style) => SPEC.words[style].forEach((w) => wanted.push(style + ':' + w)));
+Object.keys(SPEC.glyphs).forEach((style) => SPEC.glyphs[style].split('').forEach((c) => wanted.push(style + ':' + c)));
+const ids = new Set();
+codes.concat('shapes').forEach((code) => {
+    const a = MguPage.readAtlas(fs.readFileSync(path.join(PAGE_DIR, code + '.bin')));
+    ok(a.width === 1024 && a.height <= 512 && a.pixels.length === a.width * a.height, `${code}: 1024 wide, at most 512 rows`);
+    ok(a.id % 2 === 1 && a.id !== 1, `${code}: an id of its own (not the Layout preview's)`);
+    ids.add(a.id);
+    Object.keys(a.boxes).forEach((k) => {
+        const [x, y, w, h] = a.boxes[k];
+        ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= a.width && y + h <= a.height, `${code}: ${k} inside the atlas`);
+    });
+    if (code !== 'shapes') eq(wanted.filter((k) => !a.boxes[k]), [], `${code}: every word of page_words.json`);
+});
+// fr and fr-CA may say the same; every other file is its own atlas
+ok(ids.size >= codes.length - 2, 'atlases are told apart by id');
+MguPage.OWN_WORDS().forEach((w) => ok(wanted.indexOf('label:' + w) >= 0, `"${w}" is one of the page's words`));
+
+/* ---- the drawing ---- */
+function ops(frame) {
+    const out = [];
+    eq(frame.readUInt32LE(0), 7, 'a frame');
+    eq(frame.readUInt32LE(4), frame.length - 8, 'its length');
+    let at = 8;
+    while (at < frame.length) {
+        const op = frame.readUInt32LE(at);
+        if (op === 1) {
+            out.push({ op });
+            at += 8;
+        } else if (op === 4) {
+            out.push({ op, x: frame.readFloatLE(at + 4), y: frame.readFloatLE(at + 8), w: frame.readFloatLE(at + 12), h: frame.readFloatLE(at + 16) });
+            at += 28;
+        } else if (op === 11) {
+            const count = frame.readUInt32LE(at + 12), atlas = frame.readUInt32LE(at + 4);
+            ok(count > 0, 'an atlas operation with quads');
+            at += 16;
+            for (let n = 0; n < count; n++, at += 32) {
+                out.push({ op, atlas, x: frame.readFloatLE(at), y: frame.readFloatLE(at + 4), w: frame.readFloatLE(at + 8), h: frame.readFloatLE(at + 12) });
+            }
+        } else {
+            assert.fail('an operation the Layout preview does not use: ' + op);
+        }
+    }
+    return out;
+}
+
+codes.forEach((code) => {
+    const atlas = fixtures.atlas(code);
+    const asked = new Set();
+    const seen = { boxes: new Proxy(atlas.boxes, { get: (boxes, k) => { if (typeof k === 'string' && !boxes[k]) asked.add(k); return boxes[k]; } }),
+        ids: atlas.ids, scale: atlas.scale, parts: atlas.parts };
+    Object.keys(fixtures.STATES).forEach((state) => TABS.forEach((tab) => {
+        const where = `${code} ${state} ${tab}`;
+        const made = MguPage.compose(fixtures.STATES[state](), { tab, focus: 'tab:' + tab, showFocus: true, pressed: null }, seen);
+        ok(made.frame.length < 8192, `${where}: a small draw list (${made.frame.length} bytes)`);
+        ops(made.frame).forEach((o) => {
+            if (o.op === 1) return;
+            // (the focus ring reaches 5 px past its target)
+            ok(o.x >= -6 && o.y >= -6 && o.x + o.w <= WIDTH + 6 && o.y + o.h <= HEIGHT + 6 && o.w > 0 && o.h > 0,
+                `${where}: everything on the page (${JSON.stringify(o)})`);
+            if (o.op === 11) ok(atlas.ids.indexOf(o.atlas) >= 0, `${where}: quads of the page's atlases`);
+        });
+        made.targets.forEach((r, i) => {
+            ok(r.x >= 0 && r.y >= 0 && r.x + r.w <= WIDTH && r.y + r.h <= HEIGHT && r.w >= 56 && r.h >= 32, `${where}: ${r.id} can be touched`);
+            made.targets.slice(i + 1).forEach((q) => ok(q.id === r.id || r.x + r.w <= q.x || q.x + q.w <= r.x || r.y + r.h <= q.y || q.y + q.h <= r.y,
+                `${where}: ${r.id} and ${q.id} do not overlap`));
+        });
+        ok(made.targets.some((r) => r.id === 'list') && TABS.every((x) => made.targets.some((r) => r.id === 'tab:' + x)),
+            `${where}: the way out and the tabs`);
+    }));
+    eq(Array.from(asked), [], `${code}: nothing asked of the atlas that it lacks`);
+});
+
+/* what can be chosen follows the state */
+{
+    const atlas = fixtures.atlas('en');
+    const targets = (state, tab) => MguPage.compose(fixtures.STATES[state](), { tab, focus: null, showFocus: false, pressed: null }, atlas)
+        .targets.filter((r) => r.action).map((r) => r.id);
+    const pageWide = ['list', 'tab:cluster', 'tab:map', 'tab:card'];
+    eq(targets('map', 'cluster'), pageWide.concat(['source:full', 'source:off', 'hud']), 'the map shows: the whole panel, off and the HUD can be chosen');
+    eq(targets('hosted', 'cluster'), pageWide.concat(['source:off', 'hud']), 'in a style\'s window the whole panel is not on offer');
+    eq(targets('video', 'cluster'), pageWide.concat(['source:map', 'source:full', 'source:off', 'hud']), 'a media source holds the map: its row shows, and is no button');
+    eq(targets('connecting', 'cluster'), pageWide, 'before the service has spoken nothing can be chosen');
+    eq(targets('off', 'map'), pageWide, 'off: nothing of the map to set');
+    eq(targets('hudError', 'cluster'), pageWide.concat(['source:full', 'source:off']), 'the HUD disabled after errors is no switch');
+    ok(targets('map', 'map').indexOf('position:4') >= 0 && targets('full', 'map').indexOf('position:4') < 0, 'at full size the map cannot be moved');
+    const a = MguPage.compose(fixtures.STATES.map(), { tab: 'cluster', focus: null, showFocus: false, pressed: null }, atlas).frame;
+    const b = MguPage.compose(fixtures.STATES.map(), { tab: 'cluster', focus: null, showFocus: false, pressed: null }, atlas).frame;
+    ok(a.equals(b), 'the same state draws the same frame');
+}
+
+/* ---- the renderer ---- */
+function message(type, values) {
+    const out = Buffer.alloc(8 + values.length * 4);
+    out.writeUInt32LE(type, 0);
+    out.writeUInt32LE(values.length * 4, 4);
+    values.forEach((n, i) => out.writeUInt32LE(n, 8 + i * 4));
+    return out;
+}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(what, test) {
+    const end = Date.now() + 2500;
+    while (!test()) {
+        assert(Date.now() < end, 'waited in vain for ' + what);
+        await sleep(5);
+    }
+}
+
+async function main() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'woc-page-test-'));
+    const socketPath = path.join(dir, 'render.sock');
+    const log = { warn: (msg) => console.error(msg), info: () => {} };
+    const page = new MguPage(log, [socketPath]);
+    eq(await page.probe('maps-fixture'), false, 'no renderer: no page');
+    let peer = null, caps = 7, screen = [1920, 720], touch = 1;
+    let received = [];
+    const server = net.createServer((s) => {
+        peer = s;
+        let input = Buffer.alloc(0);
+        s.on('error', () => {});
+        s.on('data', (chunk) => {
+            input = Buffer.concat([input, chunk]);
+            while (input.length >= 8 && input.readUInt32LE(4) + 8 <= input.length) {
+                const type = input.readUInt32LE(0), len = input.readUInt32LE(4);
+                const body = input.slice(8, 8 + len);
+                input = input.slice(8 + len);
+                received.push({ type, body });
+                if (type === 1) {
+                    assert(body.toString().startsWith('maps-fixture\0proto=mgu-render/1\0'));
+                    const hello = Buffer.concat([message(0x4d520101, [1, 1, caps, 0, 0, 0, 0, 104, 82, 1796, 628]),
+                        message(101, [4, screen[0], screen[1], touch])]);
+                    s.write(hello.slice(0, 7));
+                    s.write(hello.slice(7));
+                }
+            }
+        });
+    });
+    await new Promise((resolve, reject) => server.once('error', reject).listen(socketPath, resolve));
+    const types = () => received.map((m) => m.type);
+    const touchAt = (phase, x, y) => {
+        const m = Buffer.alloc(20);
+        m.writeUInt32LE(105, 0); m.writeUInt32LE(12, 4); m.writeUInt32LE(phase, 8); m.writeFloatLE(x, 12); m.writeFloatLE(y, 16);
+        peer.write(m);
+    };
+    let knob = 100;
+    const controller = (turn, push, tilt) => {
+        knob = (knob + turn) & 0xffff;
+        const m = Buffer.alloc(16);
+        m.writeUInt32LE(0x4d520103, 0); m.writeUInt32LE(8, 4);
+        m[9] = knob >> 8; m[10] = knob & 255; m[11] = push; m[12] = tilt;
+        peer.write(m);
+    };
+    try {
+        /* a renderer that cannot run the page gets nothing but the hello */
+        for (const [c, sc, t, why] of [[5, [1920, 720], 1, 'no controller gate'], [3, [1920, 720], 1, 'no foreground gate'],
+            [7, [1920, 720], 0, 'no touch'], [7, [2880, 960], 1, 'another screen']]) {
+            caps = c; screen = sc; touch = t; received = [];
+            eq(await page.probe('maps-fixture'), false, why + ': no page');
+            await sleep(20);
+            eq(types(), [1], why + ': nothing sent after the hello');
+            ok(!page.ready && !page.socket, why + ': the connection is let go');
+        }
+        caps = 7; screen = [1920, 720]; touch = 1; received = [];
+        const events = [];
+        page.on('action', (name, value) => events.push([name, value]));
+        page.on('back', () => events.push(['back']));
+        page.on('ready', (ready) => events.push(['ready', ready]));
+        eq(await page.probe('maps-fixture'), true, 'a renderer with touch, both gates and the iDrive 7 screen: the page');
+        await until('the atlases', () => types().filter((x) => x === 4).length === 2);
+        eq(types(), [1, 0x4d520001, 2, 4, 4], 'hello, layer mode, place, the two atlases');
+        const place = received[2].body;
+        eq([place.readInt32LE(0), place.readInt32LE(4), place.readInt32LE(8), place.readInt32LE(12)], [0, 0, 1920, 720], 'the whole screen');
+        ok(Math.abs(place.readFloatLE(16) - 1.2) < 1e-6 && place.readFloatLE(20) === 0 && place.readFloatLE(24) === 0, '1.2 screen px a page px, from the corner');
+        received.slice(3).forEach((m) => {
+            const [, w, h] = [m.body.readUInt32LE(0), m.body.readUInt32LE(4), m.body.readUInt32LE(8)];
+            ok(w === 1024 && h <= 512 && m.body.length === 12 + w * h, 'an atlas with its pixels');
+        });
+        eq(events, [['ready', true]], 'ready is told');
+
+        /* shown */
+        received = [];
+        const model = fixtures.STATES.map();
+        page.show(model);
+        await until('the page shown', () => types().indexOf(0x4d520002) >= 0);
+        eq(types(), [7, 9, 3, 0x4d520002], 'a frame, the claim, SHOW, the grab');
+        const claim = received[1].body;
+        eq([claim.readUInt32LE(0), claim.readFloatLE(4), claim.readFloatLE(8), claim.readFloatLE(12), claim.readFloatLE(16)], [1, 0, 0, 1600, 600], 'touch anywhere on the page is the page\'s');
+        eq(received[2].body.readUInt32LE(0), 1, 'SHOW 1');
+        eq(received[3].body.readUInt32LE(0), 1, 'the controller held');
+        received = [];
+        page.update(fixtures.STATES.map());
+        await sleep(30);
+        eq(types().filter((x) => x === 7), [], 'the same state: no frame');
+        page.update(fixtures.merge(fixtures.STATES.map(), { map: { zoom: { v: 130 } }, sketch: { zoom: 130 } }));
+        await until('a frame for the change', () => types().indexOf(7) >= 0);
+        page.update(model);
+
+        /* touch */
+        const row = (id) => page.targets.find((r) => r.id === id);
+        const tap = async (id) => {
+            const r = row(id);
+            assert(r, id + ' can be touched');
+            touchAt(1, r.x + r.w / 2, r.y + r.h / 2);
+            touchAt(3, r.x + r.w / 2, r.y + r.h / 2);
+            await sleep(40);
+        };
+        events.length = 0;
+        await tap('source:full');
+        eq(events, [['source', 'full']], 'a tap on Full screen asks for it');
+        events.length = 0;
+        const full = row('source:full');
+        touchAt(1, full.x + 10, full.y + 10);
+        touchAt(2, 1500, 300);
+        touchAt(3, 1500, 300);
+        await sleep(40);
+        eq(events, [], 'a finger that slid off chooses nothing');
+        received = [];
+        await tap('tab:map');
+        eq(events, [], 'a tab is the page\'s own');
+        eq(page.ui.tab, 'map', 'the Map display tab');
+        ok(types().indexOf(7) >= 0, 'drawn');
+        await sleep(150);
+        events.length = 0;
+        await tap('zoom:up');
+        await sleep(150);
+        await tap('zoom:down');
+        await tap('shape:3');
+        await tap('position:5');
+        await tap('reset');
+        eq(events, [['zoom', 1], ['zoom', -1], ['shape', 3], ['position', 5], ['reset', undefined]], 'the map\'s controls');
+        await tap('tab:card');
+        events.length = 0;
+        await tap('card:top');
+        await tap('cardSize:up');
+        await tap('cardAlign:0');
+        await tap('guide');
+        await tap('example');
+        eq(events, [['card', 'top'], ['cardSize', 1], ['cardAlign', 0], ['guide', undefined], ['example', undefined]], 'the turn card\'s controls');
+        await tap('tab:cluster');
+        events.length = 0;
+        await tap('hud');
+        await tap('list');
+        eq(events, [['hud', undefined], ['back']], 'the HUD switch, and the way to the list');
+
+        /* the controller */
+        events.length = 0;
+        controller(0, 0, 0);
+        await sleep(20);
+        ok(!page.ui.showFocus, 'the controller at rest shows nothing');
+        controller(1, 0, 0);
+        await until('the focus shown', () => page.ui.showFocus);
+        const order = page.targets.map((r) => r.id);
+        const start = order.indexOf(page.ui.focus);
+        ok(start >= 0, 'the first turn shows where the controller is');
+        controller(1, 0, 0);
+        await until('a step on', () => page.ui.focus === order[start + 1]);
+        controller(-1, 0, 0);
+        await until('a step back', () => page.ui.focus === order[start]);
+        controller(-40, 0, 0);
+        await until('the first target', () => page.ui.focus === order[0]);
+        eq(order[0], 'list', 'turned far left: the way out');
+        controller(0, 0, 4);       // pushed right
+        await until('pushed right', () => page.ui.focus === 'tab:cluster');
+        controller(0, 0, 0);
+        controller(0, 0, 7);       // pushed down
+        await until('pushed down', () => /^source:/.test(page.ui.focus));
+        controller(0, 0, 0);
+        const before = page.ui.focus;
+        controller(0, 0, 4);
+        await until('pushed right again', () => page.ui.focus === 'hud');
+        ok(before !== 'hud', 'from the choices to the HUD switch');
+        controller(0, 1, 0);       // pressed
+        await until('pressed', () => events.length === 1);
+        eq(events, [['hud', undefined]], 'a press chooses');
+        controller(0, 1, 0);
+        controller(0, 0, 0);
+        await sleep(30);
+        eq(events.length, 1, 'held down is one press');
+        controller(0, 0, 10);      // pushed left, to the choices
+        await until('pushed left', () => /^source:/.test(page.ui.focus));
+        controller(0, 0, 0);
+        controller(0, 0, 10);      // and left again, off the edge
+        await until('left at the edge', () => events.length === 2);
+        eq(events[1], ['back'], 'pushed left at the edge: the list');
+        controller(0, 15, 15);
+        await sleep(20);
+        eq(events.length, 2, 'no controller behind the message: nothing');
+
+        /* a finger hides the controller's ring again */
+        touchAt(1, 5, 590);
+        await until('the ring gone', () => !page.ui.showFocus);
+        touchAt(3, 5, 590);
+
+        /* not in front for a while: the controller is the HMI's again; back in front, the page's */
+        received = [];
+        peer.write(message(0x4d520102, [0, 0, 0]));
+        await until('the grab let go', () => received.some((m) => m.type === 0x4d520002 && m.body.readUInt32LE(0) === 0));
+        received = [];
+        peer.write(message(0x4d520102, [0, 1, 1]));
+        await until('the grab taken again', () => received.some((m) => m.type === 0x4d520002 && m.body.readUInt32LE(0) === 1));
+
+        /* hidden */
+        received = [];
+        page.hide();
+        await until('hidden', () => types().indexOf(3) >= 0);
+        eq(received.filter((m) => m.type === 0x4d520002 || m.type === 3).map((m) => [m.type, m.body.readUInt32LE(0)]),
+            [[0x4d520002, 0], [3, 0]], 'the controller let go, then SHOW 0');
+        received = [];
+        await sleep(650);
+        eq(types(), [], 'hidden: no heartbeat, no grab');
+        page.show(model);
+        await until('shown again', () => types().indexOf(3) >= 0);
+        ok(types().indexOf(7) >= 0 && types().indexOf(4) < 0, 'shown again: a frame, no atlas a second time');
+
+        /* the renderer leaves */
+        events.length = 0;
+        peer.destroy();
+        await until('told', () => events.length === 1);
+        eq(events, [['ready', false]], 'a renderer that leaves is reported');
+        ok(!page.ready && !page.visible, 'and the page is down');
+    } finally {
+        page.close();
+        server.close();
+        if (peer) peer.destroy();
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+    console.log(`full-screen page: ${codes.length} languages, ${checks} checks pass`);
+}
+
+main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

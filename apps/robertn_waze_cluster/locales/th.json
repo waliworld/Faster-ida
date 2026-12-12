@@ -136,6 +136,9 @@
     "1 layer": "1 เลเยอร์",
     "Install Cluster Scene Lab from the Store": "ติดตั้ง Cluster Scene Lab จากสโตร์",
     "Show a standalone cluster map to compare": "แสดงแผนที่แบบแยกบนแผงหน้าปัดเพื่อเปรียบเทียบ",
-    "Renderer acknowledgement": "การยืนยันจากตัวเรนเดอร์"
+    "Renderer acknowledgement": "การยืนยันจากตัวเรนเดอร์",
+    "Phone map": "แผนที่จากโทรศัพท์",
+    "Full screen": "เต็มจอ",
+    "Video": "วิดีโอ"
   }
 }

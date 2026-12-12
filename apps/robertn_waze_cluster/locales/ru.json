@@ -136,6 +136,9 @@
     "1 layer": "1 слой",
     "Install Cluster Scene Lab from the Store": "Установите Cluster Scene Lab из магазина",
     "Show a standalone cluster map to compare": "Для сравнения выведите отдельную карту на приборную панель",
-    "Renderer acknowledgement": "Подтверждение отрисовщика"
+    "Renderer acknowledgement": "Подтверждение отрисовщика",
+    "Phone map": "Карта телефона",
+    "Full screen": "Во весь экран",
+    "Video": "Видео"
   }
 }

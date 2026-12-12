@@ -188,6 +188,8 @@ class FakeRender extends LineServer {
         if (this.layoutMax !== undefined) s.layout_max = this.layoutMax;
         if (this.clusterLayoutLimited) s.cluster_layout_limited = 1;
         if (this.hosted) s.hosted = 1;
+        /* mapHeld: a media source holds the map's outputs (docs/beem-net-media.md) */
+        if (this.mapHeld !== undefined) s.map_held = this.mapHeld ? 1 : 0;
         if (this.hide !== null) {
             s.hide_bmw_guidance = this.hide;
             s.guide_disabled = this.guideDisabled;

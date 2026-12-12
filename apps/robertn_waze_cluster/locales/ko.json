@@ -136,6 +136,9 @@
     "1 layer": "레이어 1개",
     "Install Cluster Scene Lab from the Store": "스토어에서 Cluster Scene Lab을 설치하세요",
     "Show a standalone cluster map to compare": "비교하려면 계기판에 독립 지도를 표시하세요",
-    "Renderer acknowledgement": "렌더러 표시 응답"
+    "Renderer acknowledgement": "렌더러 표시 응답",
+    "Phone map": "휴대폰 지도",
+    "Full screen": "전체 화면",
+    "Video": "동영상"
   }
 }

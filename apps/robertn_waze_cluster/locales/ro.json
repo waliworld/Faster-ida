@@ -136,6 +136,9 @@
     "1 layer": "1 strat",
     "Install Cluster Scene Lab from the Store": "Instalează Cluster Scene Lab din magazin",
     "Show a standalone cluster map to compare": "Afișează harta independentă pe tabloul de bord pentru comparație",
-    "Renderer acknowledgement": "Confirmare de la motorul de randare"
+    "Renderer acknowledgement": "Confirmare de la motorul de randare",
+    "Phone map": "Harta telefonului",
+    "Full screen": "Ecran complet",
+    "Video": "Video"
   }
 }

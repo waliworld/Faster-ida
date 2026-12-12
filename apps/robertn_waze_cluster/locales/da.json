@@ -136,6 +136,9 @@
     "1 layer": "1 lag",
     "Install Cluster Scene Lab from the Store": "Installer Cluster Scene Lab fra butikken",
     "Show a standalone cluster map to compare": "Vis et selvstændigt kort i instrumentpanelet for at sammenligne",
-    "Renderer acknowledgement": "Bekræftelse fra gengiveren"
+    "Renderer acknowledgement": "Bekræftelse fra gengiveren",
+    "Phone map": "Telefonens kort",
+    "Full screen": "Fuld skærm",
+    "Video": "Video"
   }
 }

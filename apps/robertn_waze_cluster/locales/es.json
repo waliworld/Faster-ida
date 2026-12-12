@@ -136,6 +136,9 @@
     "1 layer": "1 capa",
     "Install Cluster Scene Lab from the Store": "Instala Cluster Scene Lab desde la tienda",
     "Show a standalone cluster map to compare": "Muestra el mapa independiente en el cuadro para comparar",
-    "Renderer acknowledgement": "Confirmación del renderizador"
+    "Renderer acknowledgement": "Confirmación del renderizador",
+    "Phone map": "Mapa del teléfono",
+    "Full screen": "Pantalla completa",
+    "Video": "Vídeo"
   }
 }

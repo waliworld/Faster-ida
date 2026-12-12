@@ -1,0 +1,18 @@
+{
+  "note": "The words of the full-screen page (src/mgu_page.js), by text style. tools/page_atlas.py bakes each language's into package/config/page/<code>.bin; tools/test_fullpage.js checks the page draws no other. A word is a key of locales/<code>.json; 'derived' words are a key with its {0} left empty and the colon dropped, as the settings list does for its headers.",
+  "styles": { "title": 28, "label": 22, "small": 17, "value": 24 },
+  "wrap": { "small": 520 },
+  "derived": { "Turn card": "Turn card: {0}", "Size": "Size: {0}" },
+  "words": {
+    "title": ["Maps on cluster"],
+    "label": ["All options", "Cluster", "Map display", "Turn card", "Phone map", "Full screen", "Video", "Off", "On",
+      "HUD (experimental)", "Map zoom", "Size", "Soft edges", "Map shape", "Position", "Standard", "Square", "Rounded",
+      "Capsule", "Reset map view", "Below the arrow", "At the top", "Move left", "Centre", "Move right",
+      "Show an example", "Hide BMW's turn box"],
+    "small": ["Showing", "Off", "Connecting…", "Hidden by style", "Paused for media", "Frozen", "Unavailable",
+      "Waiting for the phone", "Starting…", "Style window", "Standard", "Cluster", "Upper panel (covers gauges)",
+      "Set by cluster style", "Reduce size to move", "Compact layout unavailable", "Disabled after errors",
+      "Instrument cluster › Central display area: Map view or Route preview"]
+  },
+  "glyphs": { "value": "0123456789%" }
+}

@@ -138,6 +138,9 @@
     "1 layer": "1 個圖層",
     "Install Cluster Scene Lab from the Store": "請從商店安裝 Cluster Scene Lab",
     "Show a standalone cluster map to compare": "請在儀表板顯示獨立地圖以進行比較",
-    "Renderer acknowledgement": "算繪器確認"
+    "Renderer acknowledgement": "算繪器確認",
+    "Phone map": "手機地圖",
+    "Full screen": "全螢幕",
+    "Video": "影片"
   }
 }

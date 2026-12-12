@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- On iDrive 7, Maps on cluster opens on a full-screen page. Choose what the cluster shows in one place: Phone map, Full screen or Off, with the HUD beside it. Map display and Turn card hold the map and turn card settings. Use touch or the controller. All options opens the settings list.
+- A Video row shows on the page while a media source has the map.
+
 ## 1.7.18
 
 Save logs includes map and renderer performance counters. The Maps runtime companion reads both projection services in parallel at shutdown.

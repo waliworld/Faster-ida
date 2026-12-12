@@ -14,6 +14,7 @@
     "src/profile_sync.js",
     "src/dashboard_server.js",
     "src/mgu_overview.js",
+    "src/mgu_page.js",
     "src/scene_comparison.js"
   ],
   "onDemand": [

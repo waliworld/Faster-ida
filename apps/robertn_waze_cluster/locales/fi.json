@@ -136,6 +136,9 @@
     "1 layer": "1 taso",
     "Install Cluster Scene Lab from the Store": "Asenna Cluster Scene Lab kaupasta",
     "Show a standalone cluster map to compare": "Näytä vertailua varten erillinen kartta mittaristossa",
-    "Renderer acknowledgement": "Piirtimen kuittaus"
+    "Renderer acknowledgement": "Piirtimen kuittaus",
+    "Phone map": "Puhelimen kartta",
+    "Full screen": "Koko näyttö",
+    "Video": "Video"
   }
 }

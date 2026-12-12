@@ -24,7 +24,19 @@ Android Auto. The app's **Status** for each tells you.
 
 ## Adjust the map
 
-Open **Maps on cluster** to go straight to the iDrive settings list. Under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Choose **Layout preview** directly below **Show on** to see how the window fits and how zoom crops the example map. The arrow marks a sample route. The preview uses the head-unit renderer only when opened.
+On iDrive 7, where the head unit's renderer can take the whole screen with touch and the controller, **Maps on cluster** opens on its own full-screen page. **Cluster** is the one choice of what the cluster shows: **Phone map**, **Full screen** (the upper panel, over the gauges) or **Off**, with the HUD beside it and a sketch of the cluster that follows every change. **Map display** and **Turn card** hold the map's zoom, size, soft edges, shape and position and the turn card's settings. Touch a control, or turn, push and press the controller. **All options** opens the iDrive settings list, which has everything else (patches, CarPlay, Android Auto, driver profiles, Logs); **Layout preview** in that list opens the page again. Everywhere else the app opens on the settings list, as before.
+
+| | |
+|---|---|
+| Cluster: the phone's map | ![](docs/page-cluster.png) |
+| Cluster: Full screen | ![](docs/page-full.png) |
+| A media source has the map | ![](docs/page-video.png) |
+| Map display | ![](docs/page-map.png) |
+| Turn card | ![](docs/page-card.png) |
+
+A **Video** row shows on the page only while a media source holds the map's outputs ([`docs/beem-net-media.md`](../../docs/beem-net-media.md)); the page does not start a player.
+
+In the settings list, under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Choose **Layout preview** directly below **Show on** to see how the window fits and how zoom crops the example map. The arrow marks a sample route. The preview uses the head-unit renderer only when opened.
 
 **Style window** means a cluster style controls the outer window. Reduce the size below 100% to move the map within it. **Reset map view** restores the current window to full size and the shared map zoom to 100%. Each driver keeps their own settings when that option is enabled.
 
@@ -233,6 +245,7 @@ the same `{n}`, and every HMI language its text file.
 node tools/test_control.js           # the socket client against fake sockets
 node tools/test_page.js              # the page against a fake SDK and HMI
 node tools/test_overview.js          # preview placement, zoom crop and renderer fallback
+node tools/test_fullpage.js          # the full-screen page: atlases, drawing, renderer, touch, controller
 node tools/test_profiles.js          # the driver profiles against fake sockets and SessionManager
 node tools/test_i18n.js              # every language: its words, placeholders, RHMI text files
 node tools/build.js                  # robertn_waze_cluster@<version>.src.tgz
@@ -245,6 +258,13 @@ deploy tool links the app against the unit's own oap-sdk. To build the OAP
 tgz locally, pass a donor bundle with `--sdk` (or `MGU_SDK_DONOR`), for
 example the one `mgu-deploy.sh sdk-donor` takes from the unit. The tests
 need no donor.
+
+The full-screen page's words are baked, one atlas a language, by
+`python3 tools/page_atlas.py` (Pillow with raqm, fontTools) from
+`tools/page_words.json` and the locales into `package/config/page/`. Run it
+after changing a word the page shows; `tools/test_fullpage.js` fails while an
+atlas lacks one. `node tools/page_shot.js <out.png> [state] [tab] [language]`
+draws the page to a picture without a head unit.
 
 `node tools/fakes.js <render.sock> <patch.sock>` runs both fakes by hand;
 Enter starts or stops a fake CarPlay stream.

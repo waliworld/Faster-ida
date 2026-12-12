@@ -138,6 +138,9 @@
     "1 layer": "1 laag",
     "Install Cluster Scene Lab from the Store": "Installeer Cluster Scene Lab vanuit de Store",
     "Show a standalone cluster map to compare": "Toon de zelfstandige kaart op het instrumentenpaneel om te vergelijken",
-    "Renderer acknowledgement": "Bevestiging van de renderer"
+    "Renderer acknowledgement": "Bevestiging van de renderer",
+    "Phone map": "Kaart van telefoon",
+    "Full screen": "Volledig scherm",
+    "Video": "Video"
   }
 }

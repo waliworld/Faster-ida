@@ -1092,7 +1092,7 @@ async function main() {
         app.emit('entryPointExecute', uuid);
         await sleep(400);
         assert.deepStrictEqual(rhmi.entries, [uuid], 'tile opens its mapped native list');
-        assert.strictEqual(probes, 0, 'tile does not contact the preview renderer');
+        assert.strictEqual(probes, 0, 'tile does not contact the Layout preview\'s renderer connection');
         assert(!rhmi.opened.includes(previewName));
         byName.wocOverview.press();
         await until('preview requested from the list', () => rhmi.opened.includes(previewName));
@@ -1114,6 +1114,122 @@ async function main() {
         console.log('ok   launched from the tile after leaving on the Logs page: the main page, no logs socket');
         assert.strictEqual(patch._clients.size, 1, 'the main page keeps its sockets');
         console.log('ok   leaving the Logs page closes the logs socket');
+
+        /* the app's own page over the whole screen (src/mgu_page.js): where the
+         * renderer can run it the tile opens it after the entry state; what
+         * is chosen on it is sent as the list's rows send it */
+        {
+            const page = app._page, overviewState = byName[previewName];
+            const kept = { probe: page.probe, show: page.show, update: page.update, hide: page.hide, close: page.close,
+                style: render.style, cluster: render.cluster, hud: render.hud, turnCard: render.turnCard, mapZoom: render.mapZoom };
+            const shown = [];
+            let asked = 0, hidden = 0;
+            page.probe = () => { asked++; page.ready = true; return Promise.resolve(true); };
+            page.show = (model) => shown.push(model);
+            page.update = (model) => shown.push(model);
+            page.hide = () => { hidden++; };
+            page.close = () => { page.ready = false; };
+            render.style = { upper_panel: 0, map_shape: 0, map_feather: 36, card_scale: 100, card_align: 1 };
+            render.cluster = 1; render.hud = 0; render.turnCard = 'bottom'; render.mapZoom = 100;
+            render.announce('showing', null);
+            const before = rhmi.opened.filter((name) => name === previewName).length;
+            rhmi.entries.length = 0;
+            app.emit('entryPointExecute', uuid);
+            await until('the page opened from the tile', () => rhmi.opened.filter((name) => name === previewName).length === before + 1);
+            assert.deepStrictEqual(rhmi.entries, [uuid], 'the entry state first, as the HMI needs');
+            assert.strictEqual(asked, 1, 'the renderer is asked once');
+            main.emit('visible', { visible: false });
+            overviewState.emit('visible', { visible: true });
+            await until('the page shown', () => shown.length > 0);
+            const last = () => shown[shown.length - 1];
+            await until('the state on the page', () => last().source === 'map' && last().state === 'Showing');
+            assert.strictEqual(last().canChoose, true);
+            assert.strictEqual(last().video, false, 'no media source: no Video row');
+            assert.deepStrictEqual(last().hud, { on: false, can: true, note: null });
+            console.log('ok   the tile opens the full-screen page where the renderer runs it');
+
+            const sent = async (what, act, want) => {
+                render.received.length = 0;
+                act();
+                await until(what, () => render.received.length >= want.length);
+                await sleep(30);
+                const plain = (m) => Object.assign({}, m, m.value === undefined ? {} : { value: Number(m.value) },
+                    m.zoom === undefined ? {} : { zoom: Number(m.zoom) });
+                assert.deepStrictEqual(render.received.map(plain), want, what);
+            };
+            await sent('Full screen: the upper panel', () => page.emit('action', 'source', 'full'), [{ cmd: 'map-style', key: 'upper_panel', value: 1 }]);
+            await until('Full screen on the page', () => last().source === 'full' && last().sketch.mode === 'full');
+            await sent('Phone map: the centre again', () => page.emit('action', 'source', 'map'), [{ cmd: 'map-style', key: 'upper_panel', value: 0 }]);
+            await until('Phone map on the page', () => last().source === 'map');
+            await sent('Off: the cluster off', () => page.emit('action', 'source', 'off'), [{ cmd: 'cluster', on: '0' }]);
+            await until('Off on the page', () => last().source === 'off' && last().state === 'Off');
+            assert.strictEqual(last().map.zoom.can, false, 'off: no zoom');
+            await sent('Full screen from off: the cluster on, then the panel', () => page.emit('action', 'source', 'full'),
+                [{ cmd: 'cluster', on: '1' }, { cmd: 'map-style', key: 'upper_panel', value: 1 }]);
+            await until('Full screen from off on the page', () => last().source === 'full');
+            await sent('back to the centre', () => page.emit('action', 'source', 'map'), [{ cmd: 'map-style', key: 'upper_panel', value: 0 }]);
+            await sent('the HUD on beside the cluster', () => page.emit('action', 'hud'), [{ cmd: 'hud', on: '1' }]);
+            await until('the HUD on the page', () => last().hud.on === true);
+            await sent('the HUD off', () => page.emit('action', 'hud'), [{ cmd: 'hud', on: '0' }]);
+            await sent('zoom in', () => page.emit('action', 'zoom', 1), [{ cmd: 'map-zoom', zoom: 110 }]);
+            await until('the zoom on the page', () => last().map.zoom.v === 110);
+            await sent('a shape', () => page.emit('action', 'shape', 2), [{ cmd: 'map-style', key: 'shape', value: 2 }]);
+            assert.strictEqual(last().map.shape.i, 2, 'the choice shows at once');
+            await sent('softer edges', () => page.emit('action', 'feather', 1), [{ cmd: 'map-style', key: 'feather', value: 52 }]);
+            await sent('the turn card at the top', () => page.emit('action', 'card', 'top'), [{ cmd: 'turn_card', mode: 'top' }]);
+            await until('the card on the page', () => last().card.mode === 'top');
+            await sent('a larger card', () => page.emit('action', 'cardSize', 1), [{ cmd: 'map-style', key: 'scale', value: 110 }]);
+            await sent('the card to the left', () => page.emit('action', 'cardAlign', 0), [{ cmd: 'map-style', key: 'align', value: 0 }]);
+            render.received.length = 0;
+            page.emit('action', 'card', 'top');
+            page.emit('action', 'shape', 2);
+            page.emit('action', 'feather', 9);
+            page.emit('action', 'nonsense', 1);
+            await sleep(80);
+            assert.deepStrictEqual(render.received, [], 'what is already so, out of range or unknown sends nothing');
+            console.log('ok   choices on the full-screen page send what the list\'s rows send');
+
+            /* a media source holds the map: the Video row, and the state says so */
+            render.mapHeld = true;
+            render.announce('showing', null);
+            await until('the media hold on the page', () => last().video === true && last().source === 'video');
+            assert.strictEqual(last().state, 'Paused for media');
+            assert.strictEqual(last().sketch.mode, 'video');
+            render.mapHeld = false;
+            render.announce('showing', null);
+            await until('the hold over', () => last().video === false && last().source === 'map');
+            delete render.mapHeld;
+
+            /* the way back to the list, and the page hidden with its state */
+            const opened = rhmi.opened.length;
+            page.emit('back');
+            await until('the list asked for', () => rhmi.opened.length === opened + 1);
+            assert.strictEqual(rhmi.opened[opened], 'ST_OnlineApps_WazeCluster');
+            overviewState.emit('visible', { visible: false });
+            main.emit('visible', { visible: true });
+            await until('the page hidden', () => hidden > 0);
+            console.log('ok   back from the full-screen page: the list, the page hidden');
+
+            /* a renderer that cannot run it: the list stays the first page */
+            page.close();
+            page.probe = () => { asked++; return Promise.resolve(false); };
+            const count = rhmi.opened.filter((name) => name === previewName).length;
+            asked = 0;
+            app.emit('entryPointExecute', uuid);
+            await sleep(300);
+            assert.strictEqual(asked, 1);
+            assert.strictEqual(rhmi.opened.filter((name) => name === previewName).length, count, 'no page: the list stays');
+            console.log('ok   a renderer that cannot run the page: the list, as before');
+
+            Object.assign(page, { probe: kept.probe, show: kept.show, update: kept.update, hide: kept.hide, close: kept.close });
+            page.ready = false;
+            app._pageUnfit = true;      // (the rest of this run has no renderer)
+            render.style = kept.style; render.cluster = kept.cluster; render.hud = kept.hud;
+            render.turnCard = kept.turnCard; render.mapZoom = kept.mapZoom;
+            render.announce(render.state, render.reason);
+            await sleep(100);
+            render.received.length = 0;
+        }
 
         /* the display language: every row in its words, English for a word it lacks */
         assert.deepStrictEqual(hmiContexts, ['de.bmw.infotainment.hmi.hmicontext.HMIContext HMI_CID'], 'HMIContext HMI_CID followed');
