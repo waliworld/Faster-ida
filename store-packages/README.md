@@ -1,12 +1,14 @@
 # Faster-ida packages for MGU Store
 
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
-Refresh the source and update **Cluster renderer** to 1.9.14 for the BC
-center-view changes. This update works with the existing Maps on cluster
-app (1.7.12) and Waze on Cluster service (1.16.10).
+Refresh the source and update **Maps on cluster** to 1.7.13 and
+**Cluster renderer** to 1.9.15. The background Waze on Cluster service
+stays at 1.16.10. The renderer includes the earlier BC center-view changes.
 
 Open Maps on cluster to adjust map zoom, size and position in the iDrive menu.
-Choose **Layout preview** to open the graphical view.
+Choose **Layout preview** to see how the window moves and how zoom crops the
+map. **Reset map view** restores the active layout and sets shared zoom to
+100%. The other layout keeps its saved size and position.
 
 Styles can set their own rounded and feathered map windows using the
 hosting request. The map service accepts a 1632 × 720 input for wide

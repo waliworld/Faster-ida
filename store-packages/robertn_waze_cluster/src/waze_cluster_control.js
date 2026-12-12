@@ -762,18 +762,48 @@ class WazeClusterControl extends EventEmitter {
     }
 
     setClusterLayout(layout) {
-        if (!layoutSupported(layout, this.renderStatus) || !this.canSetClusterLayout() || layout === this.clusterLayout()) {
-            return;
-        }
-        this._clearAskedClusterLayout();
-        const key = this._clusterLayoutKey();
-        const cmd = key === 'hosted_layout' ? 'hosted-layout' : 'cluster-layout';
-        this._askedClusterLayout = { key, layout };
-        this._askedClusterTimer = setTimeout(() => {
+        this._setMapView(layout, null);
+    }
+
+    setMapZoom(zoom) {
+        this._setMapView(null, zoom);
+    }
+
+    canResetMapView() {
+        return (this.canSetClusterLayout() && this.clusterLayout() !== 0) ||
+            (this.canSetMapZoom() && this.mapZoom() !== 100);
+    }
+
+    resetMapView() {
+        this._setMapView(0, 100);
+    }
+
+    // Confirm the driver once for a reset. Layout belongs to the active window,
+    // zoom is shared. Only write supported settings that actually changed.
+    _setMapView(layout, zoom) {
+        const pairs = [];
+        if (layoutSupported(layout, this.renderStatus) && this.canSetClusterLayout() && layout !== this.clusterLayout()) {
+            const key = this._clusterLayoutKey();
+            const cmd = key === 'hosted_layout' ? 'hosted-layout' : 'cluster-layout';
             this._clearAskedClusterLayout();
-            this.emit('change');
-        }, HUD_ASKED_MS);
-        this._write([[{ cmd, layout: String(layout) }, { cmd, [key]: layout }]]);
+            this._askedClusterLayout = { key, layout };
+            this._askedClusterTimer = setTimeout(() => {
+                this._clearAskedClusterLayout();
+                this.emit('change');
+            }, HUD_ASKED_MS);
+            pairs.push([{ cmd, layout: String(layout) }, { cmd, [key]: layout }]);
+        }
+        if (validMapZoom(zoom) && this.canSetMapZoom() && zoom !== this.mapZoom()) {
+            this._clearAskedZoom();
+            this._askedZoom = zoom;
+            this._zoomTimer = setTimeout(() => {
+                this._clearAskedZoom();
+                this.emit('change');
+            }, HUD_ASKED_MS);
+            pairs.push([{ cmd: 'map-zoom', zoom: String(zoom) }, { cmd: 'map-zoom', map_zoom: zoom }]);
+        }
+        if (!pairs.length) return;
+        this._write(pairs);
         this.emit('change');
     }
 
@@ -790,18 +820,6 @@ class WazeClusterControl extends EventEmitter {
 
     canSetMapZoom() {
         return this.mapZoom() !== null && this.canChooseShownOn() && this.clusterOn() === true;
-    }
-
-    setMapZoom(zoom) {
-        if (!validMapZoom(zoom) || !this.canSetMapZoom() || zoom === this.mapZoom()) return;
-        this._clearAskedZoom();
-        this._askedZoom = zoom;
-        this._zoomTimer = setTimeout(() => {
-            this._clearAskedZoom();
-            this.emit('change');
-        }, HUD_ASKED_MS);
-        this._write([[{ cmd: 'map-zoom', zoom: String(zoom) }, { cmd: 'map-zoom', map_zoom: zoom }]]);
-        this.emit('change');
     }
 
     // Temporary ownership for a media adapter. Never save it in the driver's profile.
@@ -1037,6 +1055,11 @@ class WazeClusterControl extends EventEmitter {
         return t('Cluster map: {0}', this._mapState(compact));
     }
 
+    hiddenByStyle() {
+        const status = this.renderStatus;
+        return !!(status && status.hosted && status.reason === 'hidden by the app it is shown in');
+    }
+
     _mapState(compact) {
         if ((!this._inEffect.carplay && !this._inEffect.androidAuto) || this.clusterOn() === false) {
             return t('Off');
@@ -1046,6 +1069,7 @@ class WazeClusterControl extends EventEmitter {
         }
         const rs = this.renderStatus;
         if (rs && rs.map_held) return t('Paused for media');
+        if (this.hiddenByStyle()) return t('Hidden by style');
         switch (rs && rs.state) {
         case 'starting':
             return t('Starting…');
