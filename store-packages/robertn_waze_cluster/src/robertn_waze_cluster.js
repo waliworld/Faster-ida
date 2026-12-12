@@ -136,7 +136,10 @@ const ROW_CHARS = 90;
 const PRESS_DEDUPE_MS = 400;
 const ZOOM_DEDUPE_MS = 100;
 const OUT = 'wocMapOut', IN = 'wocMapIn';
+const MAP_OPTIONS = 'wocMapOptions', SIZE_LIST = 'wocMapSizeList';
+const MAP_SECTIONS = ['all', 'appearance', 'placement', 'zoom'];
 const STYLE_CHOICES = [
+    ['wocShape', 'shape', 'map_shape', [0, 1, 2, 3]],
     ['wocFeather', 'feather', 'map_feather', [0, 36, 52, 84, 160]],
     ['wocCardSize', 'scale', 'card_scale', [80, 100, 110, 125]],
     ['wocCardAlign', 'align', 'card_align', [0, 1, 2]]
@@ -170,6 +173,7 @@ class WazeClusterApp extends OnlineApp {
         this._rhmiReady = false;
         this._components = {};
         this._actionById = {};
+        this._mapSection = 'all';
         this._lastPress = {};
         this._written = {};
         this._visible = false;
@@ -266,12 +270,23 @@ class WazeClusterApp extends OnlineApp {
             HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_SIZE_NAME, CLUSTER_POSITION_NAME, CLUSTER_LAYOUT_STATUS_NAME,
             PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
-                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
+                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN, MAP_OPTIONS, SIZE_LIST], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
             return Promise.reject(new Error(`uiDescription lacks ${missing.join(', ')}`));
         }
+        this._components[SIZE_LIST].on('action', (ev) => this._press(SIZE_LIST, () => {
+            if (!ev || !Number.isInteger(ev.row) || ev.row < 0 || ev.row > 10) return;
+            delete this._written['cell:' + SIZE_LIST + ':SelectedItem'];
+            this._control.setClusterSizeStep(ev.row);
+            this._render();
+        }, ev && ev.row));
+        this._components[MAP_OPTIONS].on('action', (ev) => this._press(MAP_OPTIONS, () => {
+            if (!ev || !Number.isInteger(ev.row) || !MAP_SECTIONS[ev.row]) return;
+            this._mapSection = MAP_SECTIONS[ev.row];
+            this._render();
+        }, ev && ev.row));
         this._bind(OUT, () => this._control.zoomMap(-10));
         this._bind(IN, () => this._control.zoomMap(10));
         STYLE_CHOICES.forEach(([name, key, field, choices]) => {
@@ -460,7 +475,11 @@ class WazeClusterApp extends OnlineApp {
         const last = this._lastPress[name];
         // A different menu choice is a new action, even in the duplicate delivery window.
         const interval = name === OV_DOWN || name === OV_UP || name === OUT || name === IN ? ZOOM_DEDUPE_MS : PRESS_DEDUPE_MS;
-        if (last && last.row === row && now >= last.at && now - last.at < interval) {
+        // A size change or a profile switch can move an absolute menu choice
+        // back to another row. Selecting the old row again must take effect.
+        const selected = this._written['cell:' + name + ':SelectedItem'];
+        const stillSelected = !Number.isInteger(row) || selected === undefined || selected === row;
+        if (last && last.row === row && stillSelected && now >= last.at && now - last.at < interval) {
             return;
         }
         this._lastPress[name] = { at: now, row };
@@ -692,7 +711,8 @@ class WazeClusterApp extends OnlineApp {
         this._overview.update({ zoom, state, hosted: !!status.hosted,
             card: status.host_allows_card === 0 ? 'off' : c.turnCard(),
             align: status.card_align == null ? 1 : status.card_align, cardScale: status.card_scale || 100,
-            feather: status.map_feather || 0,
+            shape: status.map_shape || 0, feather: status.map_feather || 0,
+            windowWidth: (status.map_window && status.map_window.w) || 0,
             size: status.cluster_layout_limited ? 100 : 50 + 5 * position.step, dx, dy });
     }
 
@@ -705,7 +725,7 @@ class WazeClusterApp extends OnlineApp {
             ? t('{0}, {1}', t('Layout preview'), t('Unavailable')) : t('Layout preview'));
         if (this._overview.ready) {
             [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
-                [OV_SETTINGS, t('General')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
+                [OV_SETTINGS, t('Map controls')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
             this._renderOverview();
         }
         [[ENABLE_NAME, t('Patch')], [DISABLE_NAME, t('Remove patch')], [AA_ENABLE_NAME, t('Patch')], [AA_DISABLE_NAME, t('Remove patch')],
@@ -745,7 +765,17 @@ class WazeClusterApp extends OnlineApp {
         this._setEnabled(SHOW_ON_NAME, c.canChooseShownOn());
         const clusterOn = c.clusterOn();
         const zoom = c.mapZoom();
-        const showZoom = zoom !== null && clusterOn === true;
+        const rs = c.renderStatus || {};
+        const sectionsAvailable = clusterOn === true && Number.isInteger(rs.map_shape);
+        this._setVisibleComp(MAP_OPTIONS, sectionsAvailable);
+        const section = sectionsAvailable ? this._mapSection : 'all';
+        if (sectionsAvailable) {
+            this._writeCell(MAP_OPTIONS, 'HeaderText', t('Map controls'), 'Text');
+            [t('All options'), t('Map shape'), t('Size and position'), t('Map zoom')].forEach((word, i) =>
+                this._writeCell(MAP_OPTIONS, 'ItemText', word, 'Text', i));
+            this._writeCell(MAP_OPTIONS, 'SelectedItem', MAP_SECTIONS.indexOf(section), 'UInt');
+        }
+        const showZoom = zoom !== null && clusterOn === true && (section === 'all' || section === 'zoom');
         this._setVisibleComp(MAP_ZOOM, showZoom);
         this._setVisibleComp(OUT, showZoom);
         this._setVisibleComp(IN, showZoom);
@@ -755,21 +785,22 @@ class WazeClusterApp extends OnlineApp {
             this._setEnabled(OUT, c.canSetMapZoom() && zoom > 100);
             this._setEnabled(IN, c.canSetMapZoom() && zoom < 160);
         }
-        const rs = c.renderStatus || {};
         STYLE_CHOICES.forEach(([name, key, field, options]) => {
             const row = options.indexOf(rs[field]);
-            const show = clusterOn === true && row >= 0;
+            const outline = key === 'feather' || key === 'shape';
+            const show = clusterOn === true && row >= 0 && (!outline || section === 'all' || section === 'appearance');
             this._setVisibleComp(name, show);
             if (!show) return;
             const edge = key === 'feather', align = key === 'align';
-            const title = edge ? t('Soft edges') : t('Turn card: {0}', align ? t('Position') :
+            const title = key === 'shape' ? t('Map shape') : edge ? t('Soft edges') : t('Turn card: {0}', align ? t('Position') :
                 t('Size: {0}', '').replace(/[:：]\s*$/, '').trim());
             this._writeCell(name, 'HeaderText', title, 'Text');
-            options.forEach((v, i) => this._writeCell(name, 'ItemText', edge ?
+            const shapes = key === 'shape' ? [t('Standard'), t('Square'), t('Rounded'), t('Capsule')] : null;
+            options.forEach((v, i) => this._writeCell(name, 'ItemText', shapes ? shapes[i] : edge ?
                 (v ? v + ' px' : t('Standard')) : align ? [t('Move left'), t('Centre'), t('Move right')][i] :
                 t('{0} %', v), 'Text', i));
             this._writeCell(name, 'SelectedItem', row, 'UInt');
-            this._setEnabled(name, edge || (rs.host_allows_card !== 0 && c.canShowTurnCardExample()));
+            this._setEnabled(name, outline || (rs.host_allows_card !== 0 && c.canShowTurnCardExample()));
         });
         if (showZoom) {
             this._writeCell(MAP_ZOOM, 'HeaderText', t('Zoom: {0}', '').replace(/[:：]\s*$/, '').trim(), 'Text');
@@ -783,12 +814,18 @@ class WazeClusterApp extends OnlineApp {
         this._write(RESET_VIEW, t('Reset map view'));
         this._setVisibleComp(RESET_VIEW, clusterOn === true && (clusterLayout !== null || showZoom));
         this._setEnabled(RESET_VIEW, c.canResetMapView());
-        const showLayout = clusterOn === true && clusterLayout !== null;
+        const showLayout = clusterOn === true && clusterLayout !== null && (section === 'all' || section === 'placement');
         const adjustable = showLayout && c.customClusterLayout();
         const canLayout = c.canSetClusterLayout();
         let layoutMessage = '';
         if (adjustable) {
             const { step, position } = c.clusterPlacement();
+            if (section === 'placement') {
+                this._writeCell(SIZE_LIST, 'HeaderText', t('Size: {0}', '').replace(/[:：]\s*$/, '').trim(), 'Text');
+                for (let i = 0; i <= 10; ++i)
+                    this._writeCell(SIZE_LIST, 'ItemText', t('{0} %', 50 + 5 * i), 'Text', i);
+                this._writeCell(SIZE_LIST, 'SelectedItem', step, 'UInt');
+            }
             this._writeCell(CLUSTER_SIZE_NAME, 'TextDescription', c.clusterSizeText(), 'Text', 0);
             this._writeCell(CLUSTER_SIZE_NAME, 'Value', step, 'SInt', 0);
             this._writeCell(CLUSTER_POSITION_NAME, 'HeaderText', t('Position'), 'Text');
@@ -808,7 +845,7 @@ class WazeClusterApp extends OnlineApp {
             if (limited) {
                 layoutMessage = t('Compact layout unavailable');
             }
-        } else {
+        } else if (section === 'all' || section === 'placement') {
             const reason = clusterOn === false ? t('Off') : hosted ? t('Set by cluster style')
                 : clusterOn === null ? t('Connecting…') : t('Unavailable');
             layoutMessage = oneRow(`${t('Cluster map layout')}: ${reason}`);
@@ -817,7 +854,9 @@ class WazeClusterApp extends OnlineApp {
         this._setEnabled(CLUSTER_SIZE_NAME, adjustable && canLayout);
         this._write(CLUSTER_LAYOUT_STATUS_NAME, layoutMessage);
         this._setVisibleComp(CLUSTER_LAYOUT_NAME, showLayout && !adjustable);
-        this._setVisibleComp(CLUSTER_SIZE_NAME, adjustable);
+        this._setVisibleComp(CLUSTER_SIZE_NAME, adjustable && section !== 'placement');
+        this._setVisibleComp(SIZE_LIST, adjustable && section === 'placement');
+        this._setEnabled(SIZE_LIST, adjustable && canLayout && section === 'placement');
         this._setVisibleComp(CLUSTER_POSITION_NAME, adjustable);
         this._setVisibleComp(CLUSTER_LAYOUT_STATUS_NAME, layoutMessage !== '');
         const profiles = this._profiles;

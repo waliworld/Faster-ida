@@ -137,6 +137,8 @@ function drawFrame(model, boxes) {
     const y = 149 + (height - h) * (2 + model.dy) / 4;
     rect(670, 144, width + 10, height + 10, 8, LINE);
     rect(672, 146, width + 6, height + 6, 6, INK);
+    const shape = model.shape || 0;
+    label(['Standard', 'Square', 'Rounded', 'Capsule'][shape], 1530, 144, MUTED, true);
     const media = state === 'Paused for media';
     if (media || state === 'Map off' || state === 'Hidden by style') {
         rect(x, y, w, h, 4, BLACK);
@@ -155,15 +157,6 @@ function drawFrame(model, boxes) {
     sprite('park', x, y, w, h, 0x204c49ff, model.zoom);
     sprite('water', x, y, w, h, 0x11588cff, model.zoom);
     sprite('route', x, y, w, h, 0x44cfffff, model.zoom);
-    // Edge widths are illustrative here. The host chooses the final mask.
-    if (model.feather) {
-        const fade = Math.min(h / 4, model.feather * w / (model.hosted ? 1632 : 1088));
-        const shade = (name, l, t, width, height) => sprite(name, l, t, width, height, INK);
-        shade('fadeL', x, y, fade, h);
-        shade('fadeR', x + w - fade, y, fade, h);
-        shade('fadeT', x, y, w, fade);
-        shade('fadeB', x, y + h - fade, w, fade);
-    }
     const mapLabel = (word, ax, ay) => {
         const [,, sw, sh] = boxes[word];
         const tx = x + (0.5 + (ax - 0.5) * mag) * w;
@@ -180,6 +173,34 @@ function drawFrame(model, boxes) {
     rect(cx - dot/2 - 2, cy - dot/2 - 2, dot + 4, dot + 4, dot / 2 + 2, WHITE);
     rect(cx - dot / 2, cy - dot / 2, dot, dot, dot / 2, 0x1166dcff);
     sprite('arrow', cx - dot / 3, cy - dot / 3, dot * 2 / 3, dot * 2 / 3, WHITE);
+    // Mask the illustrated map after its labels and before the independent
+    // guidance card. The real map uses the renderer's continuous GPU mask.
+    const sourceWidth = model.windowWidth || (model.hosted ? 1632 : 1088) * scale;
+    const fade = Math.min(h / 4, (model.feather || 0) * w / sourceWidth);
+    const radius = [2 * fade, 0, h / 6, h / 2][shape];
+    const corner = Math.max(radius, fade);
+    if (corner > 0) {
+        const levels = [0, 0.25, 0.5, 1, 2];
+        if (radius > 0) {
+            const ratio = fade / radius;
+            const level = levels.reduce((best, value, i) =>
+                Math.abs(value - ratio) < Math.abs(levels[best] - ratio) ? i : best, 0);
+            const tile = 'corner' + level;
+            sprite(tile + 'tl', x, y, corner, corner, INK);
+            sprite(tile + 'tr', x+w-corner, y, corner, corner, INK);
+            sprite(tile + 'bl', x, y+h-corner, corner, corner, INK);
+            sprite(tile + 'br', x+w-corner, y+h-corner, corner, corner, INK);
+        }
+        const inset = radius > 0 ? corner : 0;
+        if (fade > 0 && h > 2 * inset) {
+            sprite('fadeL', x, y+inset, fade, h-2*inset, INK);
+            sprite('fadeR', x+w-fade, y+inset, fade, h-2*inset, INK);
+        }
+        if (fade > 0 && w > 2 * inset) {
+            sprite('fadeT', x+inset, y, w-2*inset, fade, INK);
+            sprite('fadeB', x+inset, y+h-fade, w-2*inset, fade, INK);
+        }
+    }
     if (model.card === 'top' || model.card === 'bottom') {
         const factor = Math.min((w - 28) / 224, (model.cardScale || 100) / 100);
         const cw = 224 * factor, ch = (model.card === 'top' ? 46 : 38) * factor;

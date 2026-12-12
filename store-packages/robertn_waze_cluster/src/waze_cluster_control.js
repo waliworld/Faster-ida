@@ -829,7 +829,8 @@ class WazeClusterControl extends EventEmitter {
     setMapStyle(key, value) {
         const s = this.renderStatus;
         if (!s || this.clusterOn() !== true || this.render.link !== 'up') return;
-        const valid = (key === 'align' && s.card_align != null && [0, 1, 2].includes(value)) ||
+        const valid = (key === 'shape' && s.map_shape != null && [0, 1, 2, 3].includes(value)) ||
+            (key === 'align' && s.card_align != null && [0, 1, 2].includes(value)) ||
             (key === 'scale' && s.card_scale != null && [80, 100, 110, 125].includes(value)) ||
             (key === 'feather' && s.map_feather != null && [0, 36, 52, 84, 160].includes(value));
         if (valid) this.render.send({ cmd: 'map-style', key, value: String(value) });

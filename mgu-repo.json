@@ -20,10 +20,10 @@
       "kind": "app",
       "path": "store-packages/robertn_waze_cluster",
       "title": "Maps on cluster",
-      "description": "Adjust map size, position, zoom and soft edges. Preview the layout and choose the turn card size and placement. First-time projection setup may require a restart.",
+      "description": "Choose map shape, soft edges, size, placement and zoom in iDrive. Preview the layout and adjust the turn card. First-time projection setup may require a restart.",
       "requires": {
-        "cluster-render": "1.9.16",
-        "waze-on-cluster": "1.16.11"
+        "cluster-render": "1.9.17",
+        "waze-on-cluster": "1.16.12"
       },
       "mguHmi": [
         "ID7"

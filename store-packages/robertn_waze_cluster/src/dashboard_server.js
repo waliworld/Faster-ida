@@ -29,6 +29,9 @@ function status(control, preview) {
         canLayout: control.canSetClusterLayout(),
         canZoom: control.canSetMapZoom(),
         zoom: control.mapZoom(),
+        shape: Number.isInteger(render.map_shape) ? render.map_shape : null,
+        feather: Number.isInteger(render.map_feather) ? render.map_feather : null,
+        canStyle: control.connectedRender() && control.clusterOn() === true,
         hud: control.hudOn() === true,
         hudStep: control.hudSizeStep(),
         hudSize: control.hudSizeText().replace(/^Size: /, ''),
@@ -60,6 +63,14 @@ function apply(control, api, request) {
         if (!api.canZoom || !Number.isInteger(value) || value < 100 || value > 160) return false;
         control.setMapZoom(value);
         return true;
+    case 'map-shape':
+    case 'map-feather': {
+        const shape = action === 'map-shape';
+        if (!api.canStyle || (shape ? api.shape : api.feather) == null ||
+            !(shape ? [0, 1, 2, 3] : [0, 36, 52, 84, 160]).includes(value)) return false;
+        control.setMapStyle(shape ? 'shape' : 'feather', value);
+        return true;
+    }
     case 'cluster-position':
         if (!api.canLayout || !api.customLayout || api.clusterStep === CLUSTER_SIZE_STEPS ||
             !Number.isInteger(value) || value < 0 || value >= CLUSTER_POSITION_COUNT) return false;
