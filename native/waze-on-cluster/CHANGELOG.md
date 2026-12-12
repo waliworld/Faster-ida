@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.16.12
+
 - Apply shape and softness independently on the current map texture. Restore the shared shape preference after reconnect or service restart.
 
 ## 1.16.11
