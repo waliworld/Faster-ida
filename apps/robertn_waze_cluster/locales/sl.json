@@ -130,6 +130,12 @@
     "Rounded": "Zaobljeni robovi",
     "Capsule": "Kapsula",
     "Standalone map": "Samostojni zemljevid",
-    "Upper panel (covers gauges)": "Zgornja plošča (prekrije merilnike)"
+    "Upper panel (covers gauges)": "Zgornja plošča (prekrije merilnike)",
+    "Renderer comparison": "Primerjava izrisa",
+    "8 layers": "8 plasti",
+    "1 layer": "1 plast",
+    "Install Cluster Scene Lab from the Store": "Namestite Cluster Scene Lab iz trgovine",
+    "Show a standalone cluster map to compare": "Za primerjavo prikažite samostojni zemljevid na armaturni plošči",
+    "Renderer acknowledgement": "Potrditev izrisovalnika"
   }
 }

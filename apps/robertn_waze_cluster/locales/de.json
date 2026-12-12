@@ -130,6 +130,12 @@
     "Rounded": "Abgerundet",
     "Capsule": "Kapselform",
     "Standalone map": "Eigenständige Karte",
-    "Upper panel (covers gauges)": "Oberer Bereich (verdeckt Instrumente)"
+    "Upper panel (covers gauges)": "Oberer Bereich (verdeckt Instrumente)",
+    "Renderer comparison": "Renderer vergleichen",
+    "8 layers": "8 Ebenen",
+    "1 layer": "1 Ebene",
+    "Install Cluster Scene Lab from the Store": "Cluster Scene Lab aus dem Store installieren",
+    "Show a standalone cluster map to compare": "Zum Vergleich die eigenständige Karte im Kombiinstrument anzeigen",
+    "Renderer acknowledgement": "Bestätigung des Renderers"
   }
 }

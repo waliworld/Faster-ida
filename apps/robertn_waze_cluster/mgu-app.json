@@ -13,7 +13,8 @@
     "src/qrcodegen.js",
     "src/profile_sync.js",
     "src/dashboard_server.js",
-    "src/mgu_overview.js"
+    "src/mgu_overview.js",
+    "src/scene_comparison.js"
   ],
   "onDemand": [
     "src/qrcodegen.js"

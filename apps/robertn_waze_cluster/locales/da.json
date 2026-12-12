@@ -130,6 +130,12 @@
     "Rounded": "Afrundede hjørner",
     "Capsule": "Kapselform",
     "Standalone map": "Selvstændigt kort",
-    "Upper panel (covers gauges)": "Øverste panel (dækker instrumenterne)"
+    "Upper panel (covers gauges)": "Øverste panel (dækker instrumenterne)",
+    "Renderer comparison": "Sammenlign gengivelse",
+    "8 layers": "8 lag",
+    "1 layer": "1 lag",
+    "Install Cluster Scene Lab from the Store": "Installer Cluster Scene Lab fra butikken",
+    "Show a standalone cluster map to compare": "Vis et selvstændigt kort i instrumentpanelet for at sammenligne",
+    "Renderer acknowledgement": "Bekræftelse fra gengiveren"
   }
 }

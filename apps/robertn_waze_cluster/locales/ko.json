@@ -130,6 +130,12 @@
     "Rounded": "둥근 모서리",
     "Capsule": "캡슐형",
     "Standalone map": "독립 지도",
-    "Upper panel (covers gauges)": "상단 패널 (계기판을 가림)"
+    "Upper panel (covers gauges)": "상단 패널 (계기판을 가림)",
+    "Renderer comparison": "렌더링 비교",
+    "8 layers": "레이어 8개",
+    "1 layer": "레이어 1개",
+    "Install Cluster Scene Lab from the Store": "스토어에서 Cluster Scene Lab을 설치하세요",
+    "Show a standalone cluster map to compare": "비교하려면 계기판에 독립 지도를 표시하세요",
+    "Renderer acknowledgement": "렌더러 표시 응답"
   }
 }

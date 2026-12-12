@@ -130,6 +130,12 @@
     "Rounded": "Colțuri rotunjite",
     "Capsule": "Capsulă",
     "Standalone map": "Hartă independentă",
-    "Upper panel (covers gauges)": "Panou superior (acoperă instrumentele)"
+    "Upper panel (covers gauges)": "Panou superior (acoperă instrumentele)",
+    "Renderer comparison": "Compară randarea",
+    "8 layers": "8 straturi",
+    "1 layer": "1 strat",
+    "Install Cluster Scene Lab from the Store": "Instalează Cluster Scene Lab din magazin",
+    "Show a standalone cluster map to compare": "Afișează harta independentă pe tabloul de bord pentru comparație",
+    "Renderer acknowledgement": "Confirmare de la motorul de randare"
   }
 }

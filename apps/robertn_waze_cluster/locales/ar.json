@@ -130,6 +130,12 @@
     "Rounded": "زوايا مستديرة",
     "Capsule": "كبسولة",
     "Standalone map": "الخريطة المستقلة",
-    "Upper panel (covers gauges)": "اللوحة العلوية (تغطي العدادات)"
+    "Upper panel (covers gauges)": "اللوحة العلوية (تغطي العدادات)",
+    "Renderer comparison": "مقارنة العرض",
+    "8 layers": "8 طبقات",
+    "1 layer": "طبقة واحدة",
+    "Install Cluster Scene Lab from the Store": "ثبّت Cluster Scene Lab من المتجر",
+    "Show a standalone cluster map to compare": "اعرض خريطة العدادات المستقلة للمقارنة",
+    "Renderer acknowledgement": "تأكيد العرض"
   }
 }

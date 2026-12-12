@@ -130,6 +130,12 @@
     "Rounded": "Στρογγυλεμένες γωνίες",
     "Capsule": "Κάψουλα",
     "Standalone map": "Αυτόνομος χάρτης",
-    "Upper panel (covers gauges)": "Επάνω τμήμα (καλύπτει τα όργανα)"
+    "Upper panel (covers gauges)": "Επάνω τμήμα (καλύπτει τα όργανα)",
+    "Renderer comparison": "Σύγκριση απόδοσης",
+    "8 layers": "8 επίπεδα",
+    "1 layer": "1 επίπεδο",
+    "Install Cluster Scene Lab from the Store": "Εγκαταστήστε το Cluster Scene Lab από το κατάστημα",
+    "Show a standalone cluster map to compare": "Εμφανίστε τον αυτόνομο χάρτη στον πίνακα οργάνων για σύγκριση",
+    "Renderer acknowledgement": "Επιβεβαίωση απόδοσης"
   }
 }

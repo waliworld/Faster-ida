@@ -130,6 +130,12 @@
     "Rounded": "פינות מעוגלות",
     "Capsule": "קפסולה",
     "Standalone map": "מפה עצמאית",
-    "Upper panel (covers gauges)": "לוח עליון (מסתיר את המחוונים)"
+    "Upper panel (covers gauges)": "לוח עליון (מסתיר את המחוונים)",
+    "Renderer comparison": "השוואת תצוגה",
+    "8 layers": "8 שכבות",
+    "1 layer": "שכבה אחת",
+    "Install Cluster Scene Lab from the Store": "יש להתקין את Cluster Scene Lab מהחנות",
+    "Show a standalone cluster map to compare": "להשוואה יש להציג מפה עצמאית בלוח המחוונים",
+    "Renderer acknowledgement": "אישור ממנוע התצוגה"
   }
 }

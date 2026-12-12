@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- In Logs, compare the same eight colored bars using Faster-ida or the optional Cluster Scene Lab. Each selection reports its time to the renderer’s shown acknowledgement. Leaving Logs releases the sample.
+
 ## 1.7.16
 
 - Select Standalone map → Upper panel on a compatible iDrive 7 cluster. It covers the stock gauges, preserves the bottom strip, and opens with the complete source at 100% zoom.

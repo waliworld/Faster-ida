@@ -1,0 +1,44 @@
+{
+  "id": "cluster-scene-lab",
+  "kind": "tool",
+  "version": "0.1.0",
+  "title": "Cluster Scene Lab",
+  "description": "Optional sample for the renderer comparison in Maps on cluster → Logs. Draw eight separate layers or one batched mesh on the existing cluster renderer.",
+  "mguHmi": [
+    "ID7"
+  ],
+  "requires": {
+    "cluster-render": "1.9.17",
+    "mgu-deploy": "0.8.35"
+  },
+  "uninstallable": true,
+  "files": [
+    {
+      "path": "server.js",
+      "mode": "0644"
+    },
+    {
+      "path": "sample.js",
+      "mode": "0644"
+    },
+    {
+      "path": "scene.js",
+      "mode": "0644"
+    }
+  ],
+  "units": [
+    {
+      "name": "cluster-scene-lab.socket"
+    },
+    {
+      "name": "cluster-scene-lab.service"
+    }
+  ],
+  "enable": [
+    {
+      "unit": "cluster-scene-lab.socket",
+      "target": "sockets.target"
+    }
+  ],
+  "restart": []
+}

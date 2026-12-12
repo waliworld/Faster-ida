@@ -342,7 +342,7 @@ async function main() {
     assert.deepStrictEqual(xmlIds('2').map(([id, type]) => `${id} ${type}`).sort(),
         Object.entries(logsPage.components).map(([id, d]) => `${id} ${d.type}`).sort(), 'application.xml and uiDescription agree on the Logs page');
     assert.deepStrictEqual(xmlIds('2').map(([id]) => logsPage.components[id].name), ['wocLogsTitle', 'wocCapture', 'wocCaptureStatus',
-        'wocLogsSave', 'wocLogsStatus', 'wocLogsQr', 'wocLogsUrl', 'wocLogsRow1', 'wocLogsRow2', 'wocLogsRow3', 'wocLogsRow4', 'wocLogsRow5']);
+        'wocLogsSave', 'wocLogsStatus', 'wocLogsQr', 'wocLogsUrl', 'wocCompare', 'wocComparisonResult', 'wocLogsRow1', 'wocLogsRow2', 'wocLogsRow3', 'wocLogsRow4', 'wocLogsRow5']);
     assert(/<component id="83" type="label" widget="LT_Label_1Graphic_Scalable">/.test(XML), 'the QR code is a graphic');
     assert.strictEqual(APP_JSON.application.entryPoints.length, 1);
     assert.deepStrictEqual(xmlIds('2').slice(1).map(([id]) => logsPage.components[id].rows[0].Text && logsPage.components[id].rows[0].Text.value)
@@ -984,6 +984,38 @@ async function main() {
         console.log('ok   Logs opens the Logs page; the app stays shown; the page shows the address and its QR code');
 
         const app = OnlineApp.instance;
+        assert.strictEqual(byName.wocCompare.visible, false);
+        assert.strictEqual(byName.wocComparisonResult.text, 'Install Cluster Scene Lab from the Store');
+        const testEndpoint = `/tmp/woc-sample-${process.pid}.sock`;
+        let testPeer;
+        const lab = net.createServer(socket => {
+            testPeer = socket;
+            socket.once('data', data => {
+                const mode = String(data).split(' ')[0];
+                socket.write(mode + (mode === 'direct' ? ' 8' : ' 1') + ' 1.20 4.50\n');
+            });
+        });
+        await new Promise(resolve => lab.listen(testEndpoint, resolve));
+        const priorStatus = app._control.renderStatus;
+        try {
+            app._comparison.path = testEndpoint;
+            logsState.emit('visible', { visible: true });
+            app._control._onRender(Object.assign({}, priorStatus, { ev: 'status', state: 'showing', target: 'map',
+                cluster: 1, hosted: 0, map_held: 0, map_window: {x: 0, y: 0, w: 1088, h: 480} }));
+            await until('installed comparison is available', () => byName.wocCompare.visible && byName.wocCompare.enabled);
+            byName.wocCompare.emit('action', { row: 1 });
+            await until('direct result', () => byName.wocComparisonResult.text.includes('Faster-ida 4.5 ms'));
+            byName.wocCompare.emit('action', { row: 2 });
+            await until('batched result', () => byName.wocComparisonResult.text.includes('Scene Lab 4.5 ms'));
+            app._control._onRender(Object.assign({}, app._control.renderStatus, {hosted: 1}));
+            await until('host takeover ends the sample', () => !byName.wocCompare.enabled && testPeer.destroyed);
+        } finally {
+            if (testPeer) testPeer.destroy();
+            await new Promise(resolve => lab.close(resolve));
+            if (priorStatus) app._control._onRender(priorStatus);
+            logsState.emit('visible', { visible: true });
+        }
+        await until('removing the optional component hides the selector', () => !byName.wocCompare.visible);
         const getBundle = rhmi.getResourceBundle;
         let failedQr;
         rhmi.getResourceBundle = () => ({

@@ -130,6 +130,12 @@
     "Rounded": "Zaoblený",
     "Capsule": "Kapsula",
     "Standalone map": "Samostatná mapa",
-    "Upper panel (covers gauges)": "Horný panel (zakryje prístroje)"
+    "Upper panel (covers gauges)": "Horný panel (zakryje prístroje)",
+    "Renderer comparison": "Porovnanie vykresľovania",
+    "8 layers": "8 vrstiev",
+    "1 layer": "1 vrstva",
+    "Install Cluster Scene Lab from the Store": "Nainštalujte Cluster Scene Lab z obchodu",
+    "Show a standalone cluster map to compare": "Na porovnanie zobrazte samostatnú mapu na prístrojovom paneli",
+    "Renderer acknowledgement": "Potvrdenie vykresľovača"
   }
 }

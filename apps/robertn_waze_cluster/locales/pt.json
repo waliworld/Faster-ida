@@ -130,6 +130,12 @@
     "Rounded": "Cantos arredondados",
     "Capsule": "Cápsula",
     "Standalone map": "Mapa independente",
-    "Upper panel (covers gauges)": "Painel superior (cobre os instrumentos)"
+    "Upper panel (covers gauges)": "Painel superior (cobre os instrumentos)",
+    "Renderer comparison": "Comparar renderização",
+    "8 layers": "8 camadas",
+    "1 layer": "1 camada",
+    "Install Cluster Scene Lab from the Store": "Instale o Cluster Scene Lab a partir da loja",
+    "Show a standalone cluster map to compare": "Mostre o mapa independente no painel de instrumentos para comparar",
+    "Renderer acknowledgement": "Confirmação do renderizador"
   }
 }

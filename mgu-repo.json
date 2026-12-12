@@ -45,6 +45,21 @@
         "ID7"
       ],
       "uninstallable": true
+    },
+    {
+      "id": "cluster-scene-lab",
+      "kind": "tool",
+      "title": "Cluster Scene Lab",
+      "description": "Optional sample for the renderer comparison in Maps on cluster → Logs. Draw eight separate layers or one batched mesh on the existing cluster renderer.",
+      "requires": {
+        "cluster-render": "1.9.17",
+        "mgu-deploy": "0.8.35"
+      },
+      "uninstallable": true,
+      "mguHmi": [
+        "ID7"
+      ],
+      "path": "store-packages/cluster-scene-lab"
     }
   ]
 }

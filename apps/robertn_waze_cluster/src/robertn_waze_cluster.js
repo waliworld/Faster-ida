@@ -137,6 +137,8 @@ const PRESS_DEDUPE_MS = 400;
 const ZOOM_DEDUPE_MS = 100;
 const OUT = 'wocMapOut', IN = 'wocMapIn';
 const STANDALONE = 'wocStandalone';
+const COMPARE = 'wocCompare', COMPARISON_RESULT = 'wocComparisonResult';
+const { SceneComparison, placement } = require('./scene_comparison.js');
 const MAP_OPTIONS = 'wocMapOptions', SIZE_LIST = 'wocMapSizeList';
 const MAP_SECTIONS = ['all', 'appearance', 'placement', 'zoom'];
 const STYLE_CHOICES = [
@@ -191,9 +193,13 @@ class WazeClusterApp extends OnlineApp {
             if (!ready && this._pages.overview) this._openPage(STATE_NAME);
             this._render();
         });
+        this._comparison = new SceneComparison(() => this._renderComparison(), logger);
         this._control = new WazeClusterControl({ log: logger });
         this._control.on('change', (cause) => {
-            if (cause !== 'counters') this._render();
+            if (cause !== 'counters') {
+                this._render();
+                if (this._pages.logs) this._renderComparison();
+            }
         });
         this._logs = new LogsControl({ log: logger });
         this._logs.on('change', () => this._renderLogs());
@@ -271,7 +277,7 @@ class WazeClusterApp extends OnlineApp {
             HEAD_DISPLAY_NAME, HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, CLUSTER_LAYOUT_NAME, CLUSTER_SIZE_NAME, CLUSTER_POSITION_NAME, CLUSTER_LAYOUT_STATUS_NAME,
             PROFILE_NAME, PROFILE_STATUS_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME]
             .concat(Object.values(HUD_MOVE_NAMES), [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
-                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN, MAP_OPTIONS, SIZE_LIST, STANDALONE], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
+                LOGS_NAME, LOGS_SAVE, LOGS_STATUS, LOGS_QR, LOGS_URL, OVERVIEW, OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS, MAP_ZOOM, RESET_VIEW, OUT, IN, MAP_OPTIONS, SIZE_LIST, STANDALONE, COMPARE, COMPARISON_RESULT], LOGS_ROW_NAMES, STYLE_CHOICES.map((e) => e[0]));
         names.forEach((name) => { this._components[name] = rhmi.getByName(name); });
         const missing = names.filter((name) => !this._components[name]);
         if (missing.length) {
@@ -388,6 +394,12 @@ class WazeClusterApp extends OnlineApp {
         this._bind(CAPTURE_NAME, () => this._control.capture());
         this._bind(LOGS_NAME, () => this._openPage(LOGS_STATE));
         this._bind(LOGS_SAVE, () => this._logs.save());
+        this._components[COMPARE].on('action', ev => this._press(COMPARE, () => {
+            if (!ev || !this._pages.logs || this._shownPage !== 'logs' || !this._visible) return;
+            delete this._written['cell:' + COMPARE + ':SelectedItem'];
+            this._comparison.select(ev.row, placement(this._control));
+            this._renderComparison();
+        }, ev && ev.row));
         // Presses also arrive as the application's raw 'userEvent'; both paths
         // land in _press, which keeps a press delivered twice to one.
         rhmi.on('userEvent', (ev) => {
@@ -567,6 +579,7 @@ class WazeClusterApp extends OnlineApp {
             return;
         }
         if ((page === 'main' && !visible) || (page !== 'main' && visible)) this._previewRequest++;
+        if ((page === 'logs' && !visible) || (visible && page !== 'logs')) this._comparison.stop();
         this._pages[page] = visible;
         if (visible) {
             this._shownPage = page;
@@ -581,6 +594,7 @@ class WazeClusterApp extends OnlineApp {
         }
         if (page === 'logs') {
             if (visible) {
+                this._comparison.probe();
                 this._logs.open();
                 this._renderLogs();
             } else {
@@ -608,6 +622,7 @@ class WazeClusterApp extends OnlineApp {
         if (!visible) {
             this._previewRequest++;
             this._pages = { main: false, logs: false, overview: false };
+            this._comparison.stop();
             this._logs.close();
             this._overview.close();
         }
@@ -623,6 +638,7 @@ class WazeClusterApp extends OnlineApp {
              * says nothing of its own */
             if (this._shownPage === 'logs') {
                 this._pages.logs = true;
+                this._comparison.probe();
                 this._logs.open();
                 this._renderLogs();
             }
@@ -923,6 +939,31 @@ class WazeClusterApp extends OnlineApp {
         this._setEnabled(HUD_CENTRE_NAME, c.canCentreHud());
     }
 
+    _renderComparison() {
+        if (!this._pages.logs || !this._logsState || this._shutdownPromise) return;
+        const test = this._comparison;
+        const at = placement(this._control);
+        if (test.mode && at !== test.at) test.stop();
+        this._setVisibleComp(COMPARE, test.available);
+        this._writeCell(COMPARE, 'HeaderText', t('Renderer comparison'), 'Text');
+        const labels = [t('Off'), 'Faster-ida · ' + t('8 layers'), 'Scene Lab · ' + t('1 layer')];
+        labels.forEach((label, i) => this._writeCell(COMPARE, 'ItemText', label, 'Text', i));
+        this._writeCell(COMPARE, 'SelectedItem', test.mode, 'UInt');
+        this._setEnabled(COMPARE, test.available && !!at);
+        let status;
+        if (!test.available) status = t('Install Cluster Scene Lab from the Store');
+        else if (!at) status = t('Show a standalone cluster map to compare');
+        else {
+            const timing = mode => {
+                const r = test.results[mode];
+                if (r) return r.failed ? t('Unavailable') : r.ms + ' ms';
+                return test.mode === mode ? t('Starting…') : '—';
+            };
+            status = t('Renderer acknowledgement') + ' · Faster-ida ' + timing(1) + ' / Scene Lab ' + timing(2);
+        }
+        this._write(COMPARISON_RESULT, status);
+    }
+
     _renderLogs() {
         if (!this._logsState || this._shutdownPromise) {
             return;
@@ -934,6 +975,7 @@ class WazeClusterApp extends OnlineApp {
         const rows = this._logs.rows();
         LOGS_ROW_NAMES.forEach((name, i) => this._write(name, oneRow(rows[i])));
         if (this._pages.logs) {
+            this._renderComparison();
             this._showQr(this._logs.url());
         }
     }
@@ -1015,6 +1057,7 @@ class WazeClusterApp extends OnlineApp {
         }
         logger.info(`robertn_waze_cluster shutdown: ${JSON.stringify(reason)}`);
         clearTimeout(this._hideTimer);
+        this._comparison.stop();
         this._control.close();
         this._logs.close();
         this._pages.overview = false;

@@ -1909,6 +1909,72 @@
               }
             }
           ]
+        },
+        "119": {
+          "type": "dropDownMenu",
+          "name": "wocCompare",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Renderer comparison",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Off",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Faster-ida · 8",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Scene Lab · 1",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "120": {
+          "type": "label",
+          "name": "wocComparisonResult",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Cluster Scene Lab",
+                "type": "Text"
+              }
+            }
+          ]
         }
       }
     },

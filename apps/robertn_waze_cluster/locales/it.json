@@ -130,6 +130,12 @@
     "Rounded": "Angoli arrotondati",
     "Capsule": "Capsula",
     "Standalone map": "Mappa autonoma",
-    "Upper panel (covers gauges)": "Pannello superiore (copre gli strumenti)"
+    "Upper panel (covers gauges)": "Pannello superiore (copre gli strumenti)",
+    "Renderer comparison": "Confronto rendering",
+    "8 layers": "8 livelli",
+    "1 layer": "1 livello",
+    "Install Cluster Scene Lab from the Store": "Installa Cluster Scene Lab dallo Store",
+    "Show a standalone cluster map to compare": "Mostra la mappa autonoma sul quadro per confrontare",
+    "Renderer acknowledgement": "Conferma del renderer"
   }
 }

@@ -132,6 +132,12 @@
     "Rounded": "圓角",
     "Capsule": "膠囊形",
     "Standalone map": "獨立地圖",
-    "Upper panel (covers gauges)": "上方面板（遮住儀表）"
+    "Upper panel (covers gauges)": "上方面板（遮住儀表）",
+    "Renderer comparison": "比較算繪方式",
+    "8 layers": "8 個圖層",
+    "1 layer": "1 個圖層",
+    "Install Cluster Scene Lab from the Store": "請從商店安裝 Cluster Scene Lab",
+    "Show a standalone cluster map to compare": "請在儀表板顯示獨立地圖以進行比較",
+    "Renderer acknowledgement": "算繪器確認"
   }
 }

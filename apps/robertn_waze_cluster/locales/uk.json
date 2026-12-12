@@ -130,6 +130,12 @@
     "Rounded": "Заокруглені кути",
     "Capsule": "Капсула",
     "Standalone map": "Автономна карта",
-    "Upper panel (covers gauges)": "Верхня панель (закриває прилади)"
+    "Upper panel (covers gauges)": "Верхня панель (закриває прилади)",
+    "Renderer comparison": "Порівняння відтворення",
+    "8 layers": "8 шарів",
+    "1 layer": "1 шар",
+    "Install Cluster Scene Lab from the Store": "Установіть Cluster Scene Lab із магазину",
+    "Show a standalone cluster map to compare": "Для порівняння покажіть окрему карту на панелі приладів",
+    "Renderer acknowledgement": "Підтвердження від засобу відтворення"
   }
 }

@@ -130,6 +130,12 @@
     "Rounded": "Скруглённые углы",
     "Capsule": "Капсула",
     "Standalone map": "Автономная карта",
-    "Upper panel (covers gauges)": "Верхняя панель (закрывает приборы)"
+    "Upper panel (covers gauges)": "Верхняя панель (закрывает приборы)",
+    "Renderer comparison": "Сравнение отрисовки",
+    "8 layers": "8 слоёв",
+    "1 layer": "1 слой",
+    "Install Cluster Scene Lab from the Store": "Установите Cluster Scene Lab из магазина",
+    "Show a standalone cluster map to compare": "Для сравнения выведите отдельную карту на приборную панель",
+    "Renderer acknowledgement": "Подтверждение отрисовщика"
   }
 }

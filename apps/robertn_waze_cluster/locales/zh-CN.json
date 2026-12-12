@@ -132,6 +132,12 @@
     "Rounded": "圆角",
     "Capsule": "胶囊形",
     "Standalone map": "独立地图",
-    "Upper panel (covers gauges)": "上方面板（遮挡仪表）"
+    "Upper panel (covers gauges)": "上方面板（遮挡仪表）",
+    "Renderer comparison": "比较渲染方式",
+    "8 layers": "8 个图层",
+    "1 layer": "1 个图层",
+    "Install Cluster Scene Lab from the Store": "请从商店安装 Cluster Scene Lab",
+    "Show a standalone cluster map to compare": "请在仪表盘显示独立地图以进行比较",
+    "Renderer acknowledgement": "渲染器确认"
   }
 }
