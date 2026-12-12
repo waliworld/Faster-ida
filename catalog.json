@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "c933c33086e3e6aaa6c68dba79e350b7dcd62688",
+  "commit": "b2d7af76d8dbe94671ed349f32a21d21605dfad2",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.17",
+      "version": "1.9.18",
       "artifact": {
-        "name": "cluster-render@1.9.17.tgz",
-        "size": 1183133,
-        "sha256": "ff673d5202737405ec8779a7034287d4f47f5a9cf9b688dbd2a7eeae498311d7",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/5e6080919932dfecd6ca8b65c9a9561a6cd2639e/store-assets/cluster-render@1.9.17.tgz"
+        "name": "cluster-render@1.9.18.tgz",
+        "size": 1183783,
+        "sha256": "db98bd7491bfea0b232be83bc9fe3eb4228b66ccfcca531dfc1114872622a79d",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/cluster-render@1.9.18.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,24 +151,25 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.17"
+      "highest": "1.9.18"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
       "description": "Adjust map size, shape and placement in iDrive. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.17",
+      "version": "1.7.18",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.17.tgz",
-        "size": 224793,
-        "sha256": "e843fc7968f54a77bca15c22195f0844fd74f3155c0125a9f2107b94e03b1ec6",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/3a9e47dca9c088958fe2873b78cfe8f2d99cefba/store-assets/robertn_waze_cluster@1.7.17.tgz"
+        "name": "robertn_waze_cluster@1.7.18.tgz",
+        "size": 224856,
+        "sha256": "85c382a7f41e184e084c6edff5a4c42c75b1a09d839eeefe11b87bf37f326030",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/robertn_waze_cluster@1.7.18.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.17",
-        "waze-on-cluster": "1.16.13"
+        "cluster-render": "1.9.18",
+        "waze-on-cluster": "1.16.13",
+        "maps-runtime-update": "1.0.0"
       },
       "mguHmi": [
         "ID7"
@@ -306,7 +307,7 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.17"
+      "highest": "1.7.18"
     },
     {
       "id": "waze-on-cluster",
@@ -618,20 +619,20 @@
       "title": "Scene renderer preview",
       "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
       "requires": {
-        "cluster-render": "1.9.17",
+        "cluster-render": "1.9.18",
         "mgu-deploy": "0.8.35"
       },
       "mguHmi": [
         "ID7"
       ],
       "uninstallable": true,
-      "version": "0.1.0",
-      "highest": "0.1.0",
+      "version": "0.1.1",
+      "highest": "0.1.1",
       "artifact": {
-        "name": "faster-scene-render@0.1.0.tgz",
-        "size": 1181750,
-        "sha256": "2abe516281e49f8de9564a41418035bf26e8da38559217cb58337cf3816c4aba",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c933c33086e3e6aaa6c68dba79e350b7dcd62688/store-assets/faster-scene-render@0.1.0.tgz"
+        "name": "faster-scene-render@0.1.1.tgz",
+        "size": 1183073,
+        "sha256": "46471c366a5b970b42454fc2e4c25c616e037cefa99f5f5fcabc9016a9781b07",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/faster-scene-render@0.1.1.tgz"
       }
     },
     {
@@ -655,6 +656,28 @@
         "size": 899,
         "sha256": "31c6fa5b5ab4bb41f95491297aab064c9d9e878948f6221b46c11f7826010090",
         "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c933c33086e3e6aaa6c68dba79e350b7dcd62688/store-assets/use-scene-renderer@0.1.0.tgz"
+      }
+    },
+    {
+      "id": "maps-runtime-update",
+      "kind": "tool",
+      "title": "Maps runtime diagnostics",
+      "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "requires": {
+        "waze-on-cluster": "1.16.13",
+        "mgu-deploy": "0.8.35"
+      },
+      "version": "1.0.0",
+      "highest": "1.0.0",
+      "artifact": {
+        "name": "maps-runtime-update@1.0.0.tgz",
+        "size": 314581,
+        "sha256": "6e98bc494cf4ddddef97bcd671491c1505d4efac9d9ed7926e3594e0f2a4653f",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/maps-runtime-update@1.0.0.tgz"
       }
     }
   ]
