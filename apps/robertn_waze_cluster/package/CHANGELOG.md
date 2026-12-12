@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.7.13
+
 - Layout preview is next to Show on. Its diagram now shows the zoom crop, window size, position and map status. Open it to load the graphics.
 - Reset map view restores the current window and shared zoom to 100%. The menu tells you when a style is hosting or hiding the map and how to move a full-size map.
 - Quick changes between menu choices register immediately. The preview accepts closer successive zoom presses.

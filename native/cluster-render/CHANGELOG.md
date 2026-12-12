@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.9.15
+
 - Skip the canvas visibility scan on panels that use only draw-once canvases. Build the layer stack with fewer allocations and check drawn layers in a single pass, retaining the previous order during fades.
 
 ## 1.9.14
