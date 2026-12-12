@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Zemljevidi na armaturi",
     "description": "Prikaže zemljevid CarPlay ali Android Auto na armaturi in po želji na HUD. Na podprtih avtomobilih se vklopi sam po namestitvi in ponovnem zagonu enote."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Primerja dva načina izrisa istega preizkusnega prizora na armaturni plošči. Primerjavo odprite v meniju dnevnikov aplikacije za zemljevide."
   }
 }

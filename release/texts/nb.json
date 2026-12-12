@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Kart i instrumentpanelet",
     "description": "Viser CarPlay- eller Android Auto-kartet i instrumentpanelet og, om du vil, på HUD. På støttede biler slår det seg på av seg selv etter installering og omstart av hovedenheten."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Sammenlign to måter å tegne den samme testscenen på i instrumentpanelet. Åpne sammenligningen fra loggmenyen i kartappen."
   }
 }

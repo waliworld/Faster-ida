@@ -10,6 +10,37 @@ Show a standard standalone cluster map, then open **Maps on cluster → Logs →
 Renderer comparison**. Both choices draw the same sample on the installed
 Cluster renderer. Scene Lab can be uninstalled separately.
 
+### Test the preview with Maps and MGU Styles
+
+From this same Faster-ida Store source, install **Scene renderer preview
+0.1.0** alongside **Cluster renderer 1.9.17** or later. Installing the preview
+alone leaves the usual renderer selected.
+
+1. While parked, install **Use Scene renderer 0.1.0**. At the next normal
+   renderer service start, the preview takes over the existing service and socket.
+2. Use Maps and MGU Styles as usual. In the saved renderer log, look for
+   `active renderer: faster-apps-scene 0.1.0` to confirm which engine ran.
+3. To restore the usual renderer, uninstall **Use Scene renderer**. The change
+   takes effect on the next renderer start. You can keep both engines installed.
+
+The Maps **Logs → Renderer comparison** control selects how the sample is drawn
+on the active renderer. Engine selection happens through the Store.
+
+The preview packages come from development revision `4fca11f`. Their
+[source patch](../store-assets/source/faster-scene-render-0.1.0.patch)
+applies to Faster-ida revision `6d8f98c` in a separate checkout. This reproduces
+the renderer and selector source used by the two Store packages.
+
+### Future MGU Styles bundle
+
+Today's Faster-ida Maps app and background service use the upstream Store IDs
+`robertn_waze_cluster` and `waze-on-cluster`. The Store treats each ID as one
+installed component. Side-by-side installation of the two Maps versions needs
+distinct app and service IDs and separate settings. Before bundling, test that
+selecting Faster-ida releases the original service's phone feed and display
+resources before ours starts. Switching back, uninstalling, or recovering from
+a failed start must restore the previous selection and its settings for other apps.
+
 Open **Maps on cluster → Map controls** in iDrive. **Map shape** groups
 the square, rounded and capsule outlines with the soft-edge settings.
 Standard follows the style. **Size and position** offers 50–100% width

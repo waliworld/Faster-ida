@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Hărți pe bord",
     "description": "Afișează harta CarPlay sau Android Auto pe bord și, dacă alegeți, pe HUD. Pe mașinile compatibile pornește singură după instalare și repornirea unității."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Compară două metode de afișare a aceleiași scene de test pe tabloul de bord. Deschide comparația din meniul de jurnale al aplicației de hărți."
   }
 }

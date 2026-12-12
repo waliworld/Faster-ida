@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Mapas en el cuadro",
     "description": "Muestra el mapa de CarPlay o Android Auto en el cuadro de instrumentos y, si lo eliges, en el HUD. En los coches compatibles se activa solo tras instalarlo y reiniciar la unidad principal."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Compara dos formas de dibujar la misma escena de prueba en el cuadro de instrumentos. Abre la comparación en los registros de la aplicación de mapas."
   }
 }

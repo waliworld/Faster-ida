@@ -1,0 +1,38 @@
+{
+  "id": "use-scene-renderer",
+  "kind": "tool",
+  "version": "0.1.0",
+  "title": "Use Scene renderer",
+  "description": "Select Scene renderer preview on the next renderer start. Remove this selector to return to Faster-ida. Both engines can stay installed.",
+  "files": [
+    {
+      "path": "next-start.js",
+      "mode": "0644",
+      "sha256": "552c94ffdfc51fb41148612cfdb137f6cf483737801cfcafa4f14bf17c60abdd",
+      "from": "files/next-start.js"
+    }
+  ],
+  "units": [],
+  "enable": [],
+  "recmgr": [],
+  "restart": [],
+  "dropins": [
+    {
+      "unit": "cluster-render.service",
+      "name": "70-faster-scene-render.conf",
+      "from": "dropins/cluster-render.service.d/70-faster-scene-render.conf"
+    }
+  ],
+  "mguHmi": [
+    "ID7"
+  ],
+  "activate": [
+    "node",
+    "next-start.js"
+  ],
+  "deactivate": [
+    "node",
+    "next-start.js",
+    "restore"
+  ]
+}

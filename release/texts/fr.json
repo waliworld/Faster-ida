@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Cartes au combiné",
     "description": "Affiche la carte CarPlay ou Android Auto sur le combiné d'instruments et, si vous le souhaitez, sur le HUD. Sur les véhicules pris en charge, elle s'active d'elle-même après l'installation et un redémarrage du système."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Compare deux méthodes de rendu de la même scène sur le combiné. Ouvrez la comparaison depuis le menu des journaux de l’application de cartes."
   }
 }

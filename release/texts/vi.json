@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Bản đồ trên bảng đồng hồ",
     "description": "Hiển thị bản đồ CarPlay hoặc Android Auto trên bảng đồng hồ, và trên HUD nếu bạn chọn. Trên xe được hỗ trợ, tự bật sau khi cài đặt và khởi động lại hệ thống."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "So sánh hai cách vẽ cùng một cảnh thử nghiệm trên cụm đồng hồ. Mở phần so sánh từ mục nhật ký của ứng dụng bản đồ."
   }
 }

@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Térkép a műszerfalon",
     "description": "Megjeleníti a CarPlay vagy Android Auto térképet a műszerfalon, és ha kéri, a HUD-on is. Támogatott autókon a telepítés és a fejegység újraindítása után magától bekapcsol."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Ugyanazon tesztábra két kirajzolási módját hasonlítja össze a műszeregységen. Az összehasonlítás a térképalkalmazás naplómenüjében nyitható meg."
   }
 }

@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Mappe sul quadro",
     "description": "Mostra la mappa di CarPlay o Android Auto sul quadro strumenti e, se vuoi, sull'HUD. Sulle auto supportate si attiva da sola dopo l'installazione e il riavvio del sistema."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Confronta due modi di disegnare la stessa scena di prova sul quadro strumenti. Apri il confronto dal menu dei log dell’app delle mappe."
   }
 }

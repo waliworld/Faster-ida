@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "地圖儀表板顯示",
     "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "比較在儀表板上繪製同一測試場景的兩種方式。可從地圖應用程式的記錄選單開啟比較。"
   }
 }

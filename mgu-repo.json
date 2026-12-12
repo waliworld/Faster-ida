@@ -60,6 +60,37 @@
         "ID7"
       ],
       "path": "store-packages/cluster-scene-lab"
+    },
+    {
+      "id": "faster-scene-render",
+      "kind": "tool",
+      "title": "Scene renderer preview",
+      "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
+      "requires": {
+        "cluster-render": "1.9.17",
+        "mgu-deploy": "0.8.35"
+      },
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "path": "store-packages/faster-scene-render"
+    },
+    {
+      "id": "use-scene-renderer",
+      "kind": "tool",
+      "title": "Use Scene renderer",
+      "description": "Select Scene renderer preview on the next renderer start. Remove this selector to return to Faster-ida. Both engines can stay installed.",
+      "requires": {
+        "faster-scene-render": "0.1.0",
+        "cluster-render": "1.9.17",
+        "mgu-deploy": "0.8.35"
+      },
+      "mguHmi": [
+        "ID7"
+      ],
+      "uninstallable": true,
+      "path": "store-packages/use-scene-renderer"
     }
   ]
 }

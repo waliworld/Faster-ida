@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Mapy na přístrojovém štítu",
     "description": "Zobrazí mapu CarPlay nebo Android Auto na přístrojovém štítu a podle volby i na HUD. U podporovaných vozů se zapne sám po instalaci a restartu hlavní jednotky."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Porovná dva způsoby vykreslení stejné ukázky na přístrojovém štítu. Porovnání otevřete v protokolech mapové aplikace."
   }
 }

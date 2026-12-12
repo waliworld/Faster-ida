@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Kort i instrumentpanelet",
     "description": "Viser CarPlay- eller Android Auto-kortet i instrumentpanelet og, hvis du vælger det, på HUD. På understøttede biler slår det sig selv til, når du har installeret det og genstartet hovedenheden."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Sammenlign to måder at tegne det samme eksempel på i instrumentpanelet. Åbn sammenligningen under logge i kortappen."
   }
 }

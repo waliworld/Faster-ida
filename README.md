@@ -22,6 +22,9 @@ in the app.
 Settings, what to do if the map doesn't show, and how to send logs:
 [Maps on cluster](apps/robertn_waze_cluster/README.md).
 
+The optional Scene Lab sample and native preview renderer are available from
+the same Faster-ida Store source. [Test the renderer and switch back](store-packages/README.md#test-the-preview-with-maps-and-mgu-styles).
+
 ### On the head-up display
 
 Choose **HUD (experimental)** or **Cluster and HUD (experimental)** in the

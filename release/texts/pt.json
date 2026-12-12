@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Mapas no quadrante",
     "description": "Mostra o mapa do CarPlay ou do Android Auto no quadrante e, se quiser, no HUD. Em carros compatíveis, liga-se sozinho depois de o instalar e reiniciar a unidade principal."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Compara duas formas de desenhar a mesma cena de teste no painel de instrumentos. Abra a comparação no menu de registos da aplicação de mapas."
   }
 }

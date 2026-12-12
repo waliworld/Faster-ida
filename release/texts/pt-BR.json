@@ -10,5 +10,9 @@
   "robertn_waze_cluster": {
     "title": "Mapas no painel",
     "description": "Mostra o mapa do CarPlay ou do Android Auto no painel de instrumentos e, se você quiser, no HUD. Em carros compatíveis, liga sozinho depois de instalar e reiniciar a unidade principal."
+  },
+  "cluster-scene-lab": {
+    "title": "Cluster Scene Lab",
+    "description": "Compara duas formas de desenhar a mesma cena de teste no painel de instrumentos. Abra a comparação no menu de registros do aplicativo de mapas."
   }
 }
