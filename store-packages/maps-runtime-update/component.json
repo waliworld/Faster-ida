@@ -1,7 +1,7 @@
 {
   "id": "maps-runtime-update",
   "kind": "tool",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "title": "Maps runtime diagnostics",
   "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
   "files": [
@@ -12,9 +12,15 @@
       "from": "files/receiver"
     },
     {
+      "path": "file-digest.sh",
+      "mode": "0644",
+      "sha256": "67b0207bb821871bfa5891756512ede0f06094a5b079cd0b5ec71c419aae49c8",
+      "from": "files/file-digest.sh"
+    },
+    {
       "path": "receiver.sh",
       "mode": "0755",
-      "sha256": "53f5ee29ca1a6129585fd1cdbce94cf2341b39da1b70dd1106408c85c7a53be0",
+      "sha256": "4161c4e8b1a20f5970aefa58770d0f9dce13f584eb821786bb6612848455177c",
       "from": "files/receiver.sh"
     },
     {
@@ -26,7 +32,7 @@
     {
       "path": "shutdown-queries.sh",
       "mode": "0755",
-      "sha256": "f834b204880442de4f39dc001ddbcd082bc24786121528219bf0a9eff45a6405",
+      "sha256": "11ebd153e2aede7f895c11644f6e299048b3b63673bad9c6edda80b7fc2a2aa8",
       "from": "files/shutdown-queries.sh"
     }
   ],

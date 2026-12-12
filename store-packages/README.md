@@ -3,7 +3,7 @@
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
 Refresh the source and update **Cluster renderer** to 1.9.18 and **Maps on cluster** to 1.7.18.
 The app uses the installed **Waze on Cluster** service 1.16.13 and pulls in
-**Maps runtime diagnostics** 1.0.0. The receiver picks up the extra counters
+**Maps runtime diagnostics** 1.0.1. The receiver picks up the extra counters
 at its next normal start. Open **Maps on cluster → Save logs** to export them.
 
 For the optional renderer comparison, install **Cluster Scene Lab 0.1.0**.

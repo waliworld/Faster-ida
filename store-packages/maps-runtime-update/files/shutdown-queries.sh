@@ -10,9 +10,10 @@ case "$1" in
         mkdir -p "$cache" || exit 0
         rm -f "$cache/carplay.service" "$cache/aapd.service" || exit 0
         base=${FASTER_MAPS_BASE:-/var/opt/waze-on-cluster/current}
+        . "${0%/*}/file-digest.sh"
         expected=56a4ea7934c8e2864a6440274ddb18ba429838e99413672eda54fb9d60457f7f
-        actual=$(sha256sum "$base/shutdown_mark.sh" 2>/dev/null)
-        [ "${actual%% *}" = "$expected" ] || exit 0
+        actual=$(file_digest "$base/shutdown_mark.sh")
+        [ "$actual" = "$expected" ] || exit 0
         WOC_SYSTEMCTL="$real" /bin/sh "${0%/*}/shutdown_mark.sh" --queries "$cache"
         exit 0 ;;
     show)

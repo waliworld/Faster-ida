@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
     base, addon, state, cache = [d / p for p in ("base", "addon", "state", "queries")]
     for folder in (base, addon, state):
         folder.mkdir()
-    for name in ("receiver.sh", "shutdown-queries.sh"):
+    for name in ("receiver.sh", "shutdown-queries.sh", "file-digest.sh"):
         shutil.copy2(source / name, addon / name)
     shutil.copy2(root / "native/waze-on-cluster/patch/shutdown_mark.sh", addon / "shutdown_mark.sh")
     for name in ("shutdown_mark.sh", "waze-on-cluster"):
@@ -46,6 +46,16 @@ print('ActiveState=active\\nResult=success\\nExecMainStartTimestampMonotonic=1')
                WOC_SIN_DIR=str(d / "unused"), COUNT=str(d / "count"), A="0", B="0")
     args = ("-c", "saved.conf", "-s", "src_crop=old")
     assert run(addon / "receiver.sh", *args, env=env, capture_output=True).stdout == b"metrics -c saved.conf -s src_crop=old\n"
+    # Simulate a unit missing the standalone hash command. The installed
+    # Maps Node runtime must still identify both matched files.
+    no_hash = d / "limited"
+    no_hash.mkdir()
+    (no_hash / "sha256sum").write_text("#!/bin/sh\nexit 127\n")
+    (no_hash / "sha256sum").chmod(0o755)
+    limited = dict(env, PATH=str(no_hash) + os.pathsep + env["PATH"])
+    assert run(addon / "receiver.sh", *args, env=limited, capture_output=True).stdout.startswith(b"metrics ")
+    run("sh", addon / "shutdown-queries.sh", "prepare", env=limited)
+    assert (cache / "carplay.service").stat().st_size and (cache / "aapd.service").stat().st_size
     baseline = base / "waze-on-cluster"
     baseline.write_text('#!/bin/sh\nprintf "new base %s\\n" "$*"\n')
     baseline.chmod(0o755)
