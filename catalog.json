@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "952a293f747e882a95d291abdc829f5d4db3bcad",
+  "commit": "cb50d574b05d7455e12556cc83b8ca633b8cbe4a",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.18",
+      "version": "1.9.19",
       "artifact": {
-        "name": "cluster-render@1.9.18.tgz",
-        "size": 1183783,
-        "sha256": "db98bd7491bfea0b232be83bc9fe3eb4228b66ccfcca531dfc1114872622a79d",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/cluster-render@1.9.18.tgz"
+        "name": "cluster-render@1.9.19.tgz",
+        "size": 1184350,
+        "sha256": "2060e7ce03686cfdc8357bb35690579b5002af0042b62cbcf7a368be09ef291e",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/cb50d574b05d7455e12556cc83b8ca633b8cbe4a/store-assets/cluster-render@1.9.19.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -619,20 +619,20 @@
       "title": "Scene renderer preview",
       "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
       "requires": {
-        "cluster-render": "1.9.18",
+        "cluster-render": "1.9.19",
         "mgu-deploy": "0.8.35"
       },
       "mguHmi": [
         "ID7"
       ],
       "uninstallable": true,
-      "version": "0.1.1",
+      "version": "0.1.2",
       "highest": "0.1.1",
       "artifact": {
-        "name": "faster-scene-render@0.1.1.tgz",
-        "size": 1183073,
-        "sha256": "46471c366a5b970b42454fc2e4c25c616e037cefa99f5f5fcabc9016a9781b07",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/faster-scene-render@0.1.1.tgz"
+        "name": "faster-scene-render@0.1.2.tgz",
+        "size": 1183752,
+        "sha256": "834d044d76bfb9ff94fa49b7af842853a9ca6173bb3db126d6f871f9dbe159f5",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/cb50d574b05d7455e12556cc83b8ca633b8cbe4a/store-assets/faster-scene-render@0.1.2.tgz"
       }
     },
     {
@@ -671,13 +671,13 @@
         "waze-on-cluster": "1.16.13",
         "mgu-deploy": "0.8.35"
       },
-      "version": "1.0.1",
+      "version": "1.0.2",
       "highest": "1.0.1",
       "artifact": {
-        "name": "maps-runtime-update@1.0.1.tgz",
-        "size": 315023,
-        "sha256": "1fdf258f043599413a20df45300385b0f5810737dcf7931ec85df00cf8bde336",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/952a293f747e882a95d291abdc829f5d4db3bcad/store-assets/maps-runtime-update@1.0.1.tgz"
+        "name": "maps-runtime-update@1.0.2.tgz",
+        "size": 556420,
+        "sha256": "ef11ae89cb49e9396d80c496d35c0d5eb8b37c2e76ed7fa9606976abc616e314",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/cb50d574b05d7455e12556cc83b8ca633b8cbe4a/store-assets/maps-runtime-update@1.0.2.tgz"
       }
     }
   ]
