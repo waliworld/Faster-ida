@@ -1,0 +1,759 @@
+diff --git a/native/cluster-render/PROTOCOL.md b/native/cluster-render/PROTOCOL.md
+index 7b7aa5ef7ab94c557872cd161a4cf5db77f9dfc3..41570f672500d86e52b869b64ed93653906140c4 100644
+--- a/native/cluster-render/PROTOCOL.md
++++ b/native/cluster-render/PROTOCOL.md
+@@ -1246,3 +1246,19 @@ the fade width as its corner radius when the host provides no mask.
+ An explicit producer shape keeps at least the host's radius and fade.
+ The rectangle, original texture and zoom stay in place. Older producers
+ can continue sending just `px`.
++# Faster Apps extension for compact rectangle geometry
++
++A preview service advertises `solid_rects: 1` and
++`implementation: "faster-apps-scene"` in its hello. On that connection an
++`R` geometry message can replace the ordinary `M` geometry of an owned mesh
++part. Use the normal five-byte message framing. Its body starts with
++little-endian u32 layer ref, u32 part number, u16 viewport width and u16
++viewport height, followed by 1–2048 records. A record is four little-endian
++u16 values (x, y, width, height) followed by three RGB8 bytes. Rectangles
++must have positive area and fit a viewport of at most 1920 × 720.
++
++The service expands the records in order to triangle indices and opaque vertex
++colors. The normal part replacement rate, memory, layer, geometry and upload
++limits apply. Surface ownership, shaders and blending are specified using
++the existing mesh and part operations. The client negotiates the encoding on
++each connection. A producer can always send ordinary mesh geometry.
+diff --git a/native/cluster-render/README.md b/native/cluster-render/README.md
+index fecf0c427f4fa3199259f6d879bb5d2ce4d94c69..9bbd8e2d70be82722bcf9df306308ebdd45faf6c 100644
+--- a/native/cluster-render/README.md
++++ b/native/cluster-render/README.md
+@@ -1,5 +1,9 @@
+ # cluster-render
+ 
++This tree is the Faster Apps preview fork. The [repository guide](../../README.md)
++describes its two Store packages, the active service selection and the Scene Lab API.
++The baseline renderer reference follows below.
++
+ Cluster renderer draws apps' content, such as the
+ [Maps on cluster](../../apps/robertn_waze_cluster) map, on the instrument
+ cluster and the head-up display of a BMW with iDrive 7 or iDrive 8.
+diff --git a/native/cluster-render/client/protocol.cpp b/native/cluster-render/client/protocol.cpp
+index c706dc43af77f75122811487db4999a3d75f7fb5..8337c6dec8a19129387d55e4d66abd3bae8bb603 100644
+--- a/native/cluster-render/client/protocol.cpp
++++ b/native/cluster-render/client/protocol.cpp
+@@ -21,9 +21,6 @@ void put16(std::string *s, uint16_t v)
+     s->push_back((char)(v >> 8));
+ }
+ 
+-uint32_t get32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+-uint16_t get16(const unsigned char *p) { return (uint16_t)(p[0] | p[1] << 8); }
+-
+ void skip_ws(const std::string &s, size_t *i)
+ {
+     while (*i < s.size() && (s[*i] == ' ' || s[*i] == '\t' || s[*i] == '\r' || s[*i] == '\n'))
+diff --git a/native/cluster-render/component.json b/native/cluster-render/component.json
+index c0b0fc92cf9f1a1b7d744fa40e5e1d0adff81902..e6b706a31cd8290e15f5603f3287b1575efa2fed 100644
+--- a/native/cluster-render/component.json
++++ b/native/cluster-render/component.json
+@@ -1,26 +1,55 @@
+ {
+-  "id": "cluster-render",
++  "id": "faster-scene-render",
+   "kind": "tool",
+-  "version": "1.9.19",
+-  "title": "Cluster renderer",
+-  "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
+-  "mguHmi": ["ID7"],
+-  "requires": { "mgu-deploy": "0.4.0" },
++  "version": "0.1.2",
++  "title": "Scene renderer preview",
++  "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
++  "mguHmi": [
++    "ID7"
++  ],
++  "requires": {
++    "cluster-render": "1.9.19",
++    "mgu-deploy": "0.8.35"
++  },
+   "uninstallable": true,
+-  "build": ["make", "target"],
+-  "files": [
+-    { "path": "cluster-render", "from": "build/target/cluster-render", "mode": "0755" },
+-    { "path": "cluster-render-idrive7", "from": "build/target/cluster-render-idrive7", "mode": "0755" },
+-    { "path": "cluster-render-idrive8", "from": "build/target/cluster-render-idrive8", "mode": "0755" },
+-    { "path": "cluster-render.conf", "from": "cluster-render.conf", "mode": "0644" },
+-    { "path": "cluster_render_client.js", "from": "js/cluster_render_client.js", "mode": "0644" },
+-    { "path": "cluster_render_text.js", "from": "js/cluster_render_text.js", "mode": "0644" }
++  "build": [
++    "make",
++    "target"
+   ],
+-  "units": [
+-    { "name": "cluster-render.socket", "from": "systemd/cluster-render.socket" },
+-    { "name": "cluster-render.service", "from": "systemd/cluster-render.service" }
++  "files": [
++    {
++      "path": "cluster-render",
++      "from": "build/target/cluster-render",
++      "mode": "0755"
++    },
++    {
++      "path": "cluster-render-idrive7",
++      "from": "build/target/cluster-render-idrive7",
++      "mode": "0755"
++    },
++    {
++      "path": "cluster-render-idrive8",
++      "from": "build/target/cluster-render-idrive8",
++      "mode": "0755"
++    },
++    {
++      "path": "cluster_render_client.js",
++      "from": "js/cluster_render_client.js",
++      "mode": "0644"
++    },
++    {
++      "path": "cluster_render_text.js",
++      "from": "js/cluster_render_text.js",
++      "mode": "0644"
++    },
++    {
++      "path": "scene.js",
++      "from": "js/scene.js",
++      "mode": "0644"
++    }
+   ],
+-  "enable": [{ "unit": "cluster-render.socket", "target": "sockets.target" }],
+-  "recmgr": ["cluster-render"],
+-  "restart": ["cluster-render.service"]
++  "units": [],
++  "enable": [],
++  "recmgr": [],
++  "restart": []
+ }
+diff --git a/native/cluster-render/include/cluster_render/protocol.h b/native/cluster-render/include/cluster_render/protocol.h
+index 0dae53a9b63befc8a99dd9a5e73cb92dce28f28c..5df49340ef9058869d69b29618d587f57cbf5e7a 100644
+--- a/native/cluster-render/include/cluster_render/protocol.h
++++ b/native/cluster-render/include/cluster_render/protocol.h
+@@ -49,6 +49,10 @@ const unsigned kShmMaxSlots = 4;
+ const uint8_t kJson = 'J';
+ const uint8_t kFrame = 'F';
+ const uint8_t kMesh = 'M';
++inline uint32_t get32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
++inline uint16_t get16(const unsigned char *p) { return (uint16_t)(p[0] | p[1] << 8); }
++
++const uint8_t kRectangles = 'R';
+ const uint8_t kSlot = 'S';
+ 
+ struct FrameRect {
+diff --git a/native/cluster-render/js/cluster_render_client.js b/native/cluster-render/js/cluster_render_client.js
+index ad73e0169a95f8de423f119518ae0759ff157756..230e08bd088f522749718b907e681e7cb5d7ed4b 100644
+--- a/native/cluster-render/js/cluster_render_client.js
++++ b/native/cluster-render/js/cluster_render_client.js
+@@ -149,6 +149,48 @@ function meshMessage(ref, part, g) {
+     return m;
+ }
+ 
++// R stores the source pixel rectangles. Keep that immutable payload for
++// reconnect. A renderer without solid_rects gets the equivalent M message.
++function rectangleMessage(ref, part, width, height, nodes) {
++    const integer = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
++    if (!integer(width, 1, 1920) || !integer(height, 1, 720) ||
++        !Array.isArray(nodes) || !integer(nodes.length, 1, 2048)) return null;
++    const body = Buffer.allocUnsafe(12 + nodes.length * 11);
++    body.writeUInt32LE(ref, 0);
++    body.writeUInt32LE(part, 4);
++    body.writeUInt16LE(width, 8);
++    body.writeUInt16LE(height, 10);
++    for (let i = 0; i < nodes.length; ++i) {
++        const n = nodes[i];
++        if (!n || n.kind !== 'solid' || Object.keys(n).some(k => !['kind','x','y','w','h','rgb'].includes(k)) ||
++            !integer(n.x, 0, width) || !integer(n.y, 0, height) ||
++            !integer(n.w, 1, width - n.x) || !integer(n.h, 1, height - n.y) ||
++            !Array.isArray(n.rgb) || n.rgb.length !== 3 || ![0,1,2].every(k => integer(n.rgb[k], 0, 255))) return null;
++        const off = 12 + i * 11;
++        body.writeUInt16LE(n.x, off);
++        body.writeUInt16LE(n.y, off + 2);
++        body.writeUInt16LE(n.w, off + 4);
++        body.writeUInt16LE(n.h, off + 6);
++        for (let k = 0; k < 3; ++k) body[off + 8 + k] = n.rgb[k];
++    }
++    return message(0x52, body);
++}
++
++function expandedRectangles(packet) {
++    const w = packet.readUInt16LE(13), h = packet.readUInt16LE(15);
++    const g = {positions:[], colors:[], indices:[]};
++    for (let off = 17; off < packet.length; off += 11) {
++        const x = packet.readUInt16LE(off), y = packet.readUInt16LE(off + 2);
++        const left = 2*x/w - 1, right = 2*(x + packet.readUInt16LE(off + 4))/w - 1;
++        const top = 1 - 2*y/h, bottom = 1 - 2*(y + packet.readUInt16LE(off + 6))/h;
++        const i = g.positions.length / 3;
++        g.positions.push(left,bottom,0, right,bottom,0, right,top,0, left,top,0);
++        for (let j=0; j<4; ++j) g.colors.push(packet[off+8]/255, packet[off+9]/255, packet[off+10]/255, 1);
++        g.indices.push(i,i+1,i+2,i,i+2,i+3);
++    }
++    return meshMessage(packet.readUInt32LE(5), packet.readUInt32LE(9), g);
++}
++
+ function flag(v) { return v ? 1 : 0; }
+ 
+ /* A scene edit line's key (../PROTOCOL.md "edit", cr::edit_key): its kind,
+@@ -201,6 +243,8 @@ class ClusterRender extends EventEmitter {
+         this.pendingFrames = new Map();   /* ref -> frame message waiting for the socket */
+         this.blocked = false;
+         this.inbuf = Buffer.alloc(0);
++        this.implementation = '';
++        this.solidRects = false;
+         this.backend = '';
+         this.targets = '';
+         this.fpsCap = 0;        /* another app's others_fps holding this one's videos (fps_cap); 0: none */
+@@ -293,6 +337,7 @@ class ClusterRender extends EventEmitter {
+                 l.parts.forEach((p) => {
+                     this._send(p.msg);
+                     if (p.geometry) this._write(p.geometry);
++                    else if (p.rectangles && this.ready) this._writeRectangles(p);
+                     if (p.transform) this._send(p.transform);
+                 });
+             Object.keys(l.uniforms).forEach((k) => this._send(l.uniforms[k]));
+@@ -327,6 +372,8 @@ class ClusterRender extends EventEmitter {
+ 
+     _event(ev) {
+         if (ev.ev === 'hello') {
++            this.implementation = ev.implementation || '';
++            this.solidRects = ev.solid_rects === 1;
+             this.backend = ev.backend;
+             this.targets = ev.targets;
+             this.hostMask = ev.host_mask === 1;   /* supports a hosted video mask */
+@@ -353,6 +400,11 @@ class ClusterRender extends EventEmitter {
+             /* after the layers, which went at connect */
+             if (this.hostLayers) this.layerHosts.forEach((h) => this._send(h.msg));
+             if (this.cuts) this.cutouts.forEach((m) => this._send(m));
++            // The first replay created normal parts before hello. Their
++            // rectangle encoding can now be selected for this connection.
++            this.layers.forEach(l => {
++                if (!ClusterRender._late(l)) l.parts.forEach(p => { if (p.rectangles) this._writeRectangles(p); });
++            });
+             if (this.canvases || this.texts) this._replay(true);
+             this._pump();
+             this.emit('ready');
+@@ -992,11 +1044,28 @@ class ClusterRender extends EventEmitter {
+             return false;
+         }
+         for (let i = 0; i < g.indices.length; i++) if (!(g.indices[i] < v)) return false;
++        p.rectangles = null;
+         p.geometry = meshMessage(ref, part, g);
+         if (!this._held(ref)) this._write(p.geometry);
+         return true;
+     }
+ 
++    // Replace one part's geometry with a run of ordered, opaque RGB8 rectangles.
++    rectangles(ref, part, w, h, nodes) {
++        const l = this.layers.get(ref);
++        const p = l && l.parts.get(part);
++        if (!p || !Number.isInteger(part) || part < 1 || part > 0xffffffff) return false;
++        const packet = rectangleMessage(ref, part, w, h, nodes);
++        if (!packet) return false;
++        p.rectangles = packet;
++        p.geometry = null;
++        if (this.ready && !this._held(ref)) this._writeRectangles(p);
++        return true;
++    }
++
++    _writeRectangles(p) {
++        this._write(this.solidRects ? p.rectangles : expandedRectangles(p.rectangles));
++    }
+     /* t: tx, ty, tz, rx, ry, rz (degrees, right-handed), sx, sy, sz.
+      * False, and nothing sent, when a value is out of the service's range. */
+     transform(ref, part, t) {
+diff --git a/native/cluster-render/js/scene.js b/native/cluster-render/js/scene.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..2fb496bf3dbc31a2167d9fc85a3f1584871be660
+--- /dev/null
++++ b/native/cluster-render/js/scene.js
+@@ -0,0 +1,147 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++'use strict';
++
++// One local viewport per run of ordered, opaque, fixed-color rectangles.
++// Preserves painter order and keeps all unsupported nodes as barriers.
++// Never combine across a change to target, clipping, blend, z or transform.
++// Caller supplies one such group and reserves its physical layer budget.
++const vs = '#version 100\nattribute vec3 a_position; attribute vec4 a_color; uniform vec4 u_accent; varying mediump vec4 color;' +
++    'void main(){gl_Position=vec4(a_position,1.0);color=mix(a_color,vec4(u_accent.rgb,1.0),u_accent.a);}';
++const fs = '#version 100\nprecision mediump float; varying mediump vec4 color; void main(){gl_FragColor=color;}';
++const MAX_QUADS = 2048;
++function compile(nodes, w, h, layerBudget) {
++    if (![w, h, layerBudget].every(Number.isInteger) || w < 1 || w > 1920 || h < 1 || h > 720 ||
++        layerBudget < 1 || layerBudget > 64 || !Array.isArray(nodes)) throw Error('invalid group');
++    const layers = [];
++    let g;
++    function add(l) {
++        if (layers.length === layerBudget) throw Error('group needs more layers');
++        layers.push(l);
++    }
++    for (const n of nodes) {
++        if (!n || n.kind !== 'solid') {
++            if (!n || n.kind !== 'external') throw Error('unknown node');
++            g = null;
++            add(n);
++            continue;
++        }
++        if (Object.keys(n).some(k => ['kind','x','y','w','h','rgb'].indexOf(k) < 0) ||
++            ![n.x,n.y,n.w,n.h].every(Number.isInteger) || n.x < 0 || n.y < 0 ||
++            n.w < 1 || n.h < 1 || n.x + n.w > w || n.y + n.h > h ||
++            !Array.isArray(n.rgb) || n.rgb.length !== 3 || ![0,1,2].every(i =>
++                Number.isInteger(n.rgb[i]) && n.rgb[i] >= 0 && n.rgb[i] <= 255)) throw Error('unsupported solid');
++        if (!g || g.indices.length === MAX_QUADS * 6) {
++            g = {positions: [], colors: [], indices: []};
++            add({kind:'mesh', geometry:g, w, h});
++        }
++        const i = g.positions.length / 3;
++        const left = 2*n.x/w-1, right = 2*(n.x+n.w)/w-1, top = 1-2*n.y/h, bottom = 1-2*(n.y+n.h)/h;
++        g.positions.push(left,bottom,0, right,bottom,0, right,top,0, left,top,0);
++        for (let v=0; v<4; ++v) g.colors.push(n.rgb[0]/255, n.rgb[1]/255, n.rgb[2]/255, 1);
++        g.indices.push(i, i+1, i+2, i, i+2, i+3);
++    }
++    return layers;
++}
++// Bound submission size where each part covers a disjoint region. The
++// backend needn't resolve cross-part ordering. Fall back to one ordered
++// draw if the candidate parts' bounding boxes touch any shared area.
++function parts(layer) {
++    const g=layer.geometry;
++    const out=[], extents=[];
++    for (let off=0; off<g.indices.length/6; off+=128) {
++        const end=off+128;
++        const p=g.positions.slice(off*12,end*12);
++        let x0=1, x1=-1, y0=1, y1=-1;
++        for (let i=0; i<p.length; i+=3) {
++            x0=Math.min(x0,p[i]); x1=Math.max(x1,p[i]);
++            y0=Math.min(y0,p[i+1]); y1=Math.max(y1,p[i+1]);
++        }
++        if (extents.some(e=>x0<e.x1 && e.x0<x1 && y0<e.y1 && e.y0<y1)) return [g];
++        extents.push({x0,x1,y0,y1});
++        out.push({positions:p,colors:g.colors.slice(off*16,end*16),
++            indices:g.indices.slice(off*6,end*6).map(i=>i-off*4)});
++    }
++    return out;
++}
++function send(client, layer, x, y, z) {
++    if (layer.kind !== 'mesh') throw Error('external layer needs its own renderer');
++    if (![x,y,z].every(Number.isInteger) || x<0 || y<0 || x+layer.w>1920 || y+layer.h>720)
++        throw Error('outside panel');
++    const batches=client.values ? parts(layer) : [layer.geometry];
++    const shared=batches.length>1 ? client.value({target:'panel',type:'vec4',v:[0,0,0,0]}) : 0;
++    if (!shared && batches.length>1) throw Error('value rejected locally');
++    const ref = client.mesh({target:'panel', x, y, w:layer.w, h:layer.h, z});
++    const opts={vs,fs,depth:false,blend:'alpha'};
++    for (let i=0; i<batches.length; ++i) {
++        if (!ref || !client.part(ref, i+1, opts) || !client.geometry(ref, i+1, batches[i]) ||
++            (shared && !client.link(ref,'u_accent',shared,i+1))) {
++            if (ref) client.drop(ref);
++            if (shared) client.drop(shared);
++            throw Error('mesh rejected locally');
++        }
++    }
++    return {ref,shared,count:batches.length};
++}
++// Recolor every part with one message. Null restores the original palette.
++function accent(client, handle, rgb) {
++    if (rgb !== null && (!Array.isArray(rgb) || rgb.length !== 3 ||
++        ![0,1,2].every(i=>Number.isInteger(rgb[i]) && rgb[i]>=0 && rgb[i]<=255)))
++        throw Error('invalid accent');
++    const color=rgb ? [rgb[0]/255,rgb[1]/255,rgb[2]/255,1] : [0,0,0,0];
++    if (handle.shared) {
++        if (!client.setValue(handle.shared,color)) throw Error('value update failed');
++    } else client.uniform(handle.ref, 'u_accent', color, {part:1});
++}
++// Submit a single z/clip/blend/lifetime group. Splitting a mesh into parts is
++// safe only when those parts cover disjoint bounds. Check in source pixels.
++function submitSolids(client, options, nodes) {
++    if (!options || !Array.isArray(nodes) || nodes.length < 1 || nodes.length > MAX_QUADS)
++        throw Error('expected 1 to 2048 rectangles');
++    const w = options.w, h = options.h;
++    if (!Number.isInteger(w) || w < 1 || w > 1920 || !Number.isInteger(h) || h < 1 || h > 720)
++        throw Error('invalid viewport');
++    let chunks = [];
++    if (client.values && nodes.length > 128) {
++        const bounds = [];
++        for (let i = 0; i < nodes.length; i += 128) {
++            const chunk = nodes.slice(i, i + 128);
++            let x0 = w, y0 = h, x1 = 0, y1 = 0;
++            for (const n of chunk) {
++                if (!n) throw Error('missing rectangle');
++                x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y);
++                x1 = Math.max(x1, n.x + n.w); y1 = Math.max(y1, n.y + n.h);
++            }
++            if (bounds.some(b => x0 < b.x1 && b.x0 < x1 && y0 < b.y1 && b.y0 < y1)) {
++                chunks = [];
++                break;
++            }
++            bounds.push({x0, y0, x1, y1});
++            chunks.push(chunk);
++        }
++    }
++    if (!chunks.length) chunks = [nodes];
++    let ref = 0, shared = 0;
++    try {
++        if (chunks.length > 1) {
++            shared = client.value({target: options.target, type:'vec4', v:[0,0,0,0]});
++            if (!shared) throw Error('shared value refused');
++        }
++        ref = client.mesh(options);
++        if (!ref) throw Error('mesh refused');
++        for (let i = 0; i < chunks.length; ++i) {
++            const part = i + 1;
++            if (!client.part(ref, part, {vs, fs, depth:false, blend:'alpha'})) throw Error('part refused');
++            const ok = typeof client.rectangles === 'function'
++                ? client.rectangles(ref, part, w, h, chunks[i])
++                : client.geometry(ref, part, compile(chunks[i], w, h, 1)[0].geometry);
++            if (!ok || (shared && !client.link(ref, 'u_accent', shared, part))) throw Error('rectangle batch refused');
++        }
++        return {ref, shared, count:chunks.length};
++    } catch (e) {
++        if (ref) client.drop(ref);
++        if (shared) client.drop(shared);
++        throw e;
++    }
++}
++
++module.exports = {vs, fs, compile, parts, send, accent, submitSolids};
+diff --git a/native/cluster-render/src/main.cpp b/native/cluster-render/src/main.cpp
+index 68df536beb01e476ada81a17a39a9c683d94d6bd..d2f0f4a1f59ad21222850e40e67763263fdfb1c3 100644
+--- a/native/cluster-render/src/main.cpp
++++ b/native/cluster-render/src/main.cpp
+@@ -75,6 +75,7 @@ bool crs::service_config(const cld::Config &cfg, int generation, ServiceConfig *
+     for (const std::string &line : drop_in_report)
+         cld::log(line.compare(0, 8, "skipped ") ? 'I' : 'W', "drop-in %s", line.c_str());
+     sc.drop_ins = drop_in_report;
++    log_info("active renderer: faster-apps-scene %s", CR_VERSION);
+     if (cfg.has("guard_path"))
+         cld::log('W', "setting guard_path is not used; ignored");
+     if (unlink(kOldStateFile) == 0)
+diff --git a/native/cluster-render/src/rectangle_geometry.h b/native/cluster-render/src/rectangle_geometry.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a6646f566b06aee7b74f3e29595ac9dc548a803
+--- /dev/null
++++ b/native/cluster-render/src/rectangle_geometry.h
+@@ -0,0 +1,46 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++#ifndef CRS_RECTANGLE_GEOMETRY_H
++#define CRS_RECTANGLE_GEOMETRY_H
++
++#include "mesh_layer.h"
++#include "cluster_render/protocol.h"
++
++namespace crs {
++
++// The record keeps integer viewport coordinates and straight RGB8. Validate
++// the whole batch before allocating or exposing geometry to the compositor.
++inline bool rectangle_geometry(const uint8_t *records, size_t bytes, unsigned w, unsigned h, MeshData *mesh)
++{
++    constexpr size_t stride = 11;
++    if (!w || w > 1920 || !h || h > 720 || !bytes || bytes % stride || bytes / stride > 2048)
++        return false;
++    using cr::get16;
++    for (size_t off = 0; off < bytes; off += stride) {
++        const uint8_t *p = records + off;
++        if (!get16(p + 4) || !get16(p + 6) || unsigned(get16(p)) + get16(p + 4) > w || unsigned(get16(p + 2)) + get16(p + 6) > h)
++            return false;
++    }
++    const size_t count = bytes / stride;
++    mesh->vertices = static_cast<uint32_t>(count * 4);
++    mesh->position.reserve(count * 12);
++    mesh->color.reserve(count * 16);
++    mesh->index.reserve(count * 6);
++    for (size_t i = 0; i < count; ++i) {
++        const uint8_t *p = records + stride * i;
++        // Match the JS compiler's binary64 operations and final Float32 storage.
++        auto nx = [w](unsigned x) -> float { return static_cast<float>(2.0 * x / w - 1.0); };
++        auto ny = [h](unsigned y) -> float { return static_cast<float>(1.0 - 2.0 * y / h); };
++        const float left = nx(get16(p)), right = nx(get16(p) + get16(p + 4));
++        const float top = ny(get16(p + 2)), bottom = ny(get16(p + 2) + get16(p + 6));
++        mesh->position.insert(mesh->position.end(), {left,bottom,0, right,bottom,0, right,top,0, left,top,0});
++        const float r = p[8] / 255.0, g = p[9] / 255.0, b = p[10] / 255.0;
++        for (int v = 0; v < 4; ++v)
++            mesh->color.insert(mesh->color.end(), {r,g,b,1});
++        for (int v : {0,1,2,0,2,3})
++            mesh->index.push_back(static_cast<uint16_t>(4 * i + v));
++    }
++    return true;
++}
++
++} // namespace crs
++#endif
+diff --git a/native/cluster-render/src/server.cpp b/native/cluster-render/src/server.cpp
+index 36a8c6a88b7de4b82c9aa5f0e88707c1601c4966..4301bcb24031ee50ab40f1056c0381a15ca7be82 100644
+--- a/native/cluster-render/src/server.cpp
++++ b/native/cluster-render/src/server.cpp
+@@ -3,6 +3,7 @@
+ #include "server.h"
+ 
+ #include "curves.h"
++#include "rectangle_geometry.h"
+ 
+ #include <algorithm>
+ #include <cerrno>
+@@ -1020,6 +1021,8 @@ void Server::read_client(Client &c, int64_t now_ms)
+                 on_frame(c, body, body_len, now_ms);
+             else if (type == cr::kMesh)
+                 on_mesh(c, body, body_len, now_ms);
++            else if (type == cr::kRectangles)
++                on_rectangles(c, body, body_len, now_ms);
+             else if (type == cr::kSlot)
+                 on_slot(c, body, body_len, now_ms);
+             if (c.closing)
+@@ -1386,6 +1389,8 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
+                                  {"backend", cr::json_quote(backend_)},
+                                  {"targets", cr::json_quote(targets)},
+                                  {"repeat", "1"},
++                                 {"implementation", cr::json_quote("faster-apps-scene")},
++                                 {"solid_rects", "1"},
+                                  {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"}, {"video_shape", "1"},
+                                  {"host_edge", "1"},
+                                  {"preload", "1"},
+@@ -2404,6 +2409,32 @@ void floats_le(const uint8_t *src, size_t n, std::vector<float> *out)
+ 
+ }  // namespace
+ 
++void Server::on_rectangles(Client &c, const char *body, size_t n, int64_t now_ms)
++{
++    if (c.parked)
++        return;
++    const uint8_t *p = reinterpret_cast<const uint8_t *>(body);
++    const uint32_t ref = n >= 4 ? cr::get32(p) : 0;
++    if (n < 12) {
++        error(c, "rectangles", ref, "incomplete rectangle header");
++        return;
++    }
++    auto it = c.refs.find(ref);
++    if (it == c.refs.end()) {
++        error(c, "rectangles", ref, "no such layer");
++        return;
++    }
++    MeshData data;
++    if (!rectangle_geometry(p + 12, n - 12, cr::get16(p + 8), cr::get16(p + 10), &data)) {
++        error(c, "rectangles", ref, "invalid rectangle batch");
++        return;
++    }
++    std::string err;
++    ++status_gen_;
++    if (!comp_->geometry(c.id, it->second, cr::get32(p + 4), std::move(data), now_ms, &err))
++        error(c, "rectangles", ref, err);
++}
++
+ void Server::on_mesh(Client &c, const char *body, size_t n, int64_t now_ms)
+ {
+     if (c.parked)
+diff --git a/native/cluster-render/src/server.h b/native/cluster-render/src/server.h
+index b9b7f5343587f294f2e5c4f6fbdadbaf56436227..807fef21e5da979baa19f457aaa3bb78061375e6 100644
+--- a/native/cluster-render/src/server.h
++++ b/native/cluster-render/src/server.h
+@@ -155,6 +155,7 @@ private:
+     void drop_client(size_t i);
+     void on_json(Client &c, const std::string &body, int64_t now_ms);
+     void on_frame(Client &c, const char *body, size_t n, int64_t now_ms);
++    void on_rectangles(Client &c, const char *body, size_t n, int64_t now_ms);
+     void on_mesh(Client &c, const char *body, size_t n, int64_t now_ms);
+     void send(Client &c, const std::string &json);
+     static void log_refusal(Client &c, const std::string &op, uint32_t ref, const std::string &why);
+diff --git a/native/cluster-render/test/rectangle_client.js b/native/cluster-render/test/rectangle_client.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..89aa3838250208cee510fcd01a132fa9bb64df72
+--- /dev/null
++++ b/native/cluster-render/test/rectangle_client.js
+@@ -0,0 +1,96 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++'use strict';
++const assert = require('assert');
++const cp = require('child_process');
++const fs = require('fs');
++const os = require('os');
++const path = require('path');
++const {ClusterRender} = require('../js/cluster_render_client');
++const scene = require('../js/scene');
++const nodes = Array.from({length:2048}, (_, i) => ({kind:'solid', x:i%64*10, y:Math.floor(i/64)*12,
++    w:1+i%10, h:1+i%12, rgb:[i%256,(i*37)%256,(i*131)%256]}));
++const opt = {target:'panel', w:643, h:389, x:100, y:60, z:4};
++
++function capture(compact, list, w, h) {
++    const client = new ClusterRender('geometry-test');
++    client.ready = true; client.solidRects = compact;
++    const packets = [];
++    client._write = p => packets.push(p);
++    const ref = client.mesh(opt);
++    client.part(ref,1,{vs:scene.vs, fs:scene.fs});
++    assert(client.rectangles(ref,1,w,h,list));
++    return {packets, client, ref};
++}
++function compare(dumper) {
++    for (const n of [1,48,128,512,2048]) {
++        const list = nodes.slice(0,n);
++        const a = capture(true, list, opt.w, opt.h);
++        const b = capture(false, list, opt.w, opt.h);
++        const small = a.packets.pop(), fallback = b.packets.pop();
++        assert.strictEqual(small[4], 82); assert.strictEqual(fallback[4], 77);
++        const raw = cp.execFileSync(dumper, [], {input:small});
++        const g = scene.compile(list,opt.w,opt.h,1)[0].geometry;
++        assert(b.client.geometry(b.ref,1,g));
++        assert.deepStrictEqual(fallback,b.packets.pop());
++        assert.deepStrictEqual(raw, fallback.slice(22));
++        if (n === 512) console.log('512 rectangles, one part: compact wire bytes',small.length,'ordinary mesh bytes',fallback.length);
++        assert.strictEqual(b.client.layers.get(b.ref).parts.get(1).rectangles,null);
++        assert(!a.client.rectangles(a.ref,1,opt.w,opt.h,[Object.assign({},list[0],{alpha:0.25})]));
++        for (const bad of [small.slice(0,16),small.slice(0,small.length-1)]) {
++            assert.notStrictEqual(cp.spawnSync(dumper,[],{input:bad}).status,0);
++        }
++    }
++    const overlap = nodes.slice(0,512).map((n,i) => Object.assign({},n,{y:i%2}));
++    const client = new ClusterRender('group-test'); client.values = true;
++    assert.strictEqual(scene.submitSolids(client,opt,nodes.slice(0,512)).count,4);
++    assert.strictEqual(scene.submitSolids(client,opt,overlap).count,1);
++}
++
++const delay = ms => new Promise(resolve => setTimeout(resolve,ms));
++async function waitFor(check) {
++    for (let i = 0; i < 250; ++i) { if (check()) return; await delay(20); }
++    throw Error('timeout: ' + check);
++}
++async function start(binary, socket) {
++    const child = cp.spawn(binary,[socket],{stdio:['pipe','pipe','pipe']});
++    let diag = ''; child.stderr.on('data',d => { diag = (diag+d).slice(-1000); });
++    await new Promise((resolve,reject) => {
++        child.once('error',reject); child.once('exit',() => reject(Error(diag))); child.stdout.once('data',resolve);
++    });
++    child.stdout.resume();
++    return () => new Promise(resolve => { child.once('close',resolve); child.stdin.end(); });
++}
++async function reconnect(newHost, legacyHost) {
++    const dir = fs.mkdtempSync(os.tmpdir()+'/rects-'), socket = path.join(dir,'render.sock');
++    const c = new ClusterRender('style-client',socket);
++    const h = scene.submitSolids(c,opt,nodes.slice(0,512));
++    let shown = false, refusal, close;
++    const wire=[];
++    const write=c._write.bind(c);
++    c._write=p=>{ if(c.connected && (p[4]===82 || p[4]===77)) wire.push(p[4]); write(p); };
++    c.on('refused',(op,id,why)=>{refusal=[op,id,why].join(' ');});
++    c.on('layer',(id,state)=>{if(id===h.ref && state==='shown') shown=true;});
++    try {
++        for(const [bin,compact] of [[newHost,true],[legacyHost,false],[newHost,true]]) {
++            shown=false;wire.length=0;
++            close=await start(bin,socket);
++            if(c.closed) c.connect();
++            await waitFor(()=>shown || refusal);
++            assert.strictEqual(refusal,undefined);
++            assert.strictEqual(c.solidRects,compact);
++            assert.strictEqual(c.implementation,compact?'faster-apps-scene':'');
++            assert.deepStrictEqual(wire,[compact?82:77]);
++            await close();close=null;
++            await waitFor(()=>!c.ready);
++        }
++        console.log('The retained scene reported shown across preview → original → preview, one geometry upload on every connection.');
++    } finally {
++        c.close();
++        if(close) await close();
++        if(fs.existsSync(socket)) fs.unlinkSync(socket);
++        fs.rmdirSync(dir);
++    }
++}
++const args=process.argv.slice(2);
++compare(args[0]);
++if(args[1] && args[2]) reconnect(args[1],args[2]).catch(e=>{console.error(e);process.exitCode=1;});
+diff --git a/native/cluster-render/test/rectangle_geometry_dump.cpp b/native/cluster-render/test/rectangle_geometry_dump.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..807f315e0832d3f700f97a5bb3c0df9e41d8b57b
+--- /dev/null
++++ b/native/cluster-render/test/rectangle_geometry_dump.cpp
+@@ -0,0 +1,23 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++// Byte oracle for the Scene Lab JS integration test on little-endian hosts.
++#include "rectangle_geometry.h"
++#include <iostream>
++#include <iterator>
++
++int main()
++{
++    std::vector<char> packet{std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>()};
++    if (packet.size() < 17 || packet[4] != 'R')
++        return 1;
++    const auto *p = reinterpret_cast<const uint8_t *>(packet.data());
++    crs::MeshData result;
++    if (!crs::rectangle_geometry(p + 17, packet.size() - 17, cr::get16(p + 13), cr::get16(p + 15), &result))
++        return 2;
++    auto emit = [](const auto &v) {
++        std::cout.write(reinterpret_cast<const char *>(v.data()), v.size() * sizeof(v[0]));
++    };
++    emit(result.position);
++    emit(result.color);
++    emit(result.index);
++    return std::cout.good() ? 0 : 1;
++}
+diff --git a/native/use-scene-renderer/70-faster-scene-render.conf b/native/use-scene-renderer/70-faster-scene-render.conf
+new file mode 100644
+index 0000000000000000000000000000000000000000..04e0d31c3c7b196584d9c6c4e18fbaa5e20b917a
+--- /dev/null
++++ b/native/use-scene-renderer/70-faster-scene-render.conf
+@@ -0,0 +1,5 @@
++[Service]
++# The original unit still owns its socket, identity, limits and shutdown.
++# Both alternatives run under that same service and consume the same config.
++ExecStart=
++ExecStart=/bin/sh -c 'if test -x /var/opt/faster-scene-render/current/cluster-render-idrive7 && test -x /var/opt/faster-scene-render/current/cluster-render; then exec /var/opt/faster-scene-render/current/cluster-render -c /var/opt/cluster-render/current/cluster-render.conf; fi; exec /var/opt/cluster-render/current/cluster-render -c /var/opt/cluster-render/current/cluster-render.conf'
+diff --git a/native/use-scene-renderer/component.json b/native/use-scene-renderer/component.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..9dfef2dc0acb993cbfd506ac8f04896cb56ad26e
+--- /dev/null
++++ b/native/use-scene-renderer/component.json
+@@ -0,0 +1,41 @@
++{
++  "kind": "tool",
++  "version": "0.1.0",
++  "mguHmi": [
++    "ID7"
++  ],
++  "uninstallable": true,
++  "activate": [
++    "node",
++    "next-start.js"
++  ],
++  "deactivate": [
++    "node",
++    "next-start.js",
++    "restore"
++  ],
++  "id": "use-scene-renderer",
++  "title": "Use Scene renderer",
++  "description": "Select Scene renderer preview on the next renderer start. Remove this selector to return to Faster-ida. Both engines can stay installed.",
++  "requires": {
++    "faster-scene-render": "0.1.0",
++    "cluster-render": "1.9.17",
++    "mgu-deploy": "0.8.35"
++  },
++  "files": [
++    {
++      "path": "next-start.js",
++      "mode": "0644"
++    }
++  ],
++  "units": [],
++  "enable": [],
++  "restart": [],
++  "dropins": [
++    {
++      "unit": "cluster-render.service",
++      "name": "70-faster-scene-render.conf",
++      "from": "70-faster-scene-render.conf"
++    }
++  ]
++}
+diff --git a/native/use-scene-renderer/next-start.js b/native/use-scene-renderer/next-start.js
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff0eb127d304acd327bf74b597250a61509353e6
+--- /dev/null
++++ b/native/use-scene-renderer/next-start.js
+@@ -0,0 +1,5 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++'use strict';
++// Inform the Store about the next start without disturbing any current client.
++const name = process.argv[2] === 'restore' ? 'Faster-ida' : 'Scene renderer preview';
++console.log(JSON.stringify({reboot: name + ' is selected for the next cluster renderer start.'}));

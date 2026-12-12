@@ -68,7 +68,7 @@
       "title": "Scene renderer preview",
       "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
       "requires": {
-        "cluster-render": "1.9.18",
+        "cluster-render": "1.9.19",
         "mgu-deploy": "0.8.35"
       },
       "mguHmi": [
