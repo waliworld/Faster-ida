@@ -1,0 +1,14 @@
+[Unit]
+Description=Cluster Scene Lab sample client
+RequiresMountsFor=/var/opt
+BindsTo=cluster-scene-lab.socket
+After=cluster-scene-lab.socket
+
+[Service]
+DynamicUser=yes
+User=cluster-scene-lab
+SupplementaryGroups=tm_oap_app
+NoNewPrivileges=yes
+ExecStart=/usr/bin/node /var/opt/cluster-scene-lab/current/server.js
+TimeoutStopSec=3
+LimitCORE=1

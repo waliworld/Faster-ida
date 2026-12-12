@@ -2,8 +2,13 @@
 
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
 Refresh the source and update **Cluster renderer** to 1.9.17, the background
-**Waze on Cluster** service to 1.16.12 and **Maps on cluster** to 1.7.15.
+**Waze on Cluster** service to 1.16.13 and **Maps on cluster** to 1.7.17.
 The app declares both required versions.
+
+For the optional renderer comparison, install **Cluster Scene Lab 0.1.0**.
+Show a standard standalone cluster map, then open **Maps on cluster → Logs →
+Renderer comparison**. Both choices draw the same sample on the installed
+Cluster renderer. Scene Lab can be uninstalled separately.
 
 Open **Maps on cluster → Map controls** in iDrive. **Map shape** groups
 the square, rounded and capsule outlines with the soft-edge settings.

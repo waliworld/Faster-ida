@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "id": "robertn_waze_cluster",
-  "version": "1.7.16",
-  "tree": "robertn_waze_cluster@1.7.16",
+  "version": "1.7.17",
+  "tree": "robertn_waze_cluster@1.7.17",
   "modules": [
     "src/robertn_waze_cluster.js",
     "src/i18n.js",
@@ -13,7 +13,8 @@
     "src/qrcodegen.js",
     "src/profile_sync.js",
     "src/dashboard_server.js",
-    "src/mgu_overview.js"
+    "src/mgu_overview.js",
+    "src/scene_comparison.js"
   ],
   "onDemand": [
     "src/qrcodegen.js"
