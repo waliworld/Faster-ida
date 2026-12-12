@@ -166,6 +166,7 @@ struct FeedStatus {
     unsigned hosted_layout = 0;
     MapStyle style;
     bool feather_supported = false;
+    bool shape_supported = false;
     bool host_allows_card = true;
     int window_x = 0, window_y = 0;
     unsigned window_w = 0, window_h = 0;

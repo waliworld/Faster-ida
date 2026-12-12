@@ -120,6 +120,14 @@
     "Reset map view": "Сбросить вид карты",
     "Reduce size to move": "Уменьшите размер для перемещения",
     "Hidden by style": "Скрыта стилем",
-    "Soft edges": "Мягкие края"
+    "Soft edges": "Мягкие края",
+    "Map controls": "Настройки карты",
+    "All options": "Все параметры",
+    "Map shape": "Форма карты",
+    "Size and position": "Размер и положение",
+    "Map zoom": "Масштаб карты",
+    "Square": "Прямые углы",
+    "Rounded": "Скруглённые углы",
+    "Capsule": "Капсула"
   }
 }

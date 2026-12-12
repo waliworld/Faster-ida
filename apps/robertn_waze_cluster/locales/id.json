@@ -120,6 +120,14 @@
     "Reset map view": "Atur ulang tampilan peta",
     "Reduce size to move": "Perkecil ukuran untuk memindahkan",
     "Hidden by style": "Disembunyikan oleh gaya",
-    "Soft edges": "Tepi halus"
+    "Soft edges": "Tepi halus",
+    "Map controls": "Kontrol peta",
+    "All options": "Semua opsi",
+    "Map shape": "Bentuk peta",
+    "Size and position": "Ukuran dan posisi",
+    "Map zoom": "Zoom peta",
+    "Square": "Sudut siku-siku",
+    "Rounded": "Sudut membulat",
+    "Capsule": "Kapsul"
   }
 }

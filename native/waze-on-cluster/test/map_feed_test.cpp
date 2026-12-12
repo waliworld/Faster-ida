@@ -888,6 +888,26 @@ static void wide_hosting()
     theme.host(host);
     r.pump(350);
     ok("clearing the mask returns to the plain shader on the same atlas", atlas_id() == id && mask().empty());
+    for (unsigned shape = 1; shape <= 3; ++shape) {
+        r.feed->set_style(MapStyle{100, 1, 52, shape});
+        r.pump(100);
+        const float radius[] = {0, 0, 90, 270};
+        ok("driver shape uses the existing map atlas at the original crop and zoom",
+           r.st().shape_supported && r.st().style.shape == shape && atlas_id() == id &&
+           mask() == std::vector<float>{1632, 540, radius[shape], 52} &&
+           r.st().map_zoom == 130 && r.drawing("panel", crop, &pixels) && pixels);
+    }
+    host.mask_radius = 120;
+    host.mask_feather = 84;
+    theme.host(host);
+    r.feed->set_style(MapStyle{100, 1, 36, 1});
+    r.pump(350);
+    ok("a sharper driver setting keeps the style's outer boundary",
+       atlas_id() == id && mask() == std::vector<float>{1632, 540, 120, 84});
+    r.feed->set_style(MapStyle{100, 1, 160, 3});
+    r.pump(100);
+    ok("a softer capsule fits inside the same style boundary",
+       atlas_id() == id && mask() == std::vector<float>{1632, 540, 270, 135});
 }
 
 static void hosted_wake()

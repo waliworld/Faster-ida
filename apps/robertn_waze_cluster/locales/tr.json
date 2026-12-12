@@ -120,6 +120,14 @@
     "Reset map view": "Harita görünümünü sıfırla",
     "Reduce size to move": "Taşımak için boyutu küçültün",
     "Hidden by style": "Stil tarafından gizlendi",
-    "Soft edges": "Yumuşak kenarlar"
+    "Soft edges": "Yumuşak kenarlar",
+    "Map controls": "Harita ayarları",
+    "All options": "Tüm seçenekler",
+    "Map shape": "Harita şekli",
+    "Size and position": "Boyut ve konum",
+    "Map zoom": "Harita yakınlaştırma",
+    "Square": "Dik köşeler",
+    "Rounded": "Yuvarlatılmış köşeler",
+    "Capsule": "Kapsül"
   }
 }

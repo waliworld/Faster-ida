@@ -120,6 +120,14 @@
     "Reset map view": "Przywróć widok mapy",
     "Reduce size to move": "Zmniejsz, aby przesunąć",
     "Hidden by style": "Ukryta przez styl",
-    "Soft edges": "Miękkie krawędzie"
+    "Soft edges": "Miękkie krawędzie",
+    "Map controls": "Ustawienia mapy",
+    "All options": "Wszystkie opcje",
+    "Map shape": "Kształt mapy",
+    "Size and position": "Rozmiar i położenie",
+    "Map zoom": "Powiększenie mapy",
+    "Square": "Proste narożniki",
+    "Rounded": "Zaokrąglone narożniki",
+    "Capsule": "Kapsuła"
   }
 }

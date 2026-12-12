@@ -1386,7 +1386,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"backend", cr::json_quote(backend_)},
                                  {"targets", cr::json_quote(targets)},
                                  {"repeat", "1"},
-                                 {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"},
+                                 {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"}, {"video_shape", "1"},
                                  {"host_edge", "1"},
                                  {"preload", "1"},
                                  {"others_fps", "1"},
@@ -1500,10 +1500,12 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         return;
     }
     if (op == "video_feather") {
-        double px = 0;
+        double px = 0, shape = 0;
         if (!j.count("px") || !num(j, "px", 0, 160, &px, &err) || px != (unsigned)px)
             error(c, op, ref, err.empty() ? "px must be an integer from 0 to 160" : err);
-        else if (!l || !comp_->feather_video(c.id, l->id(), (unsigned)px))
+        else if (!num(j, "shape", 0, 3, &shape, &err) || shape != (unsigned)shape)
+            error(c, op, ref, "shape must be an integer from 0 to 3");
+        else if (!l || !comp_->feather_video(c.id, l->id(), (unsigned)px, (unsigned)shape))
             error(c, op, ref, "video_feather needs a video layer");
         return;
     }

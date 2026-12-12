@@ -120,6 +120,14 @@
     "Reset map view": "Resetează vizualizarea hărții",
     "Reduce size to move": "Micșorează pentru a muta",
     "Hidden by style": "Ascunsă de stil",
-    "Soft edges": "Margini estompate"
+    "Soft edges": "Margini estompate",
+    "Map controls": "Comenzi hartă",
+    "All options": "Toate opțiunile",
+    "Map shape": "Forma hărții",
+    "Size and position": "Dimensiune și poziție",
+    "Map zoom": "Zoom hartă",
+    "Square": "Colțuri drepte",
+    "Rounded": "Colțuri rotunjite",
+    "Capsule": "Capsulă"
   }
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Choose map shape, soft edges, size, position and zoom in the iDrive Map controls menu. The layout preview follows the selected shape. The companion dashboard applies zoom on first connection.
+
 ## 1.7.14
 
 - Use Zoom out and Zoom in directly in the iDrive menu. Choose soft map edges and adjust turn card size and alignment.

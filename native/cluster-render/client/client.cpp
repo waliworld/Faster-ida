@@ -173,7 +173,7 @@ void Client::disconnect(int64_t now_ms)
     }
     for (auto &kv : layers_)
         kv.second.sent = false;
-    video_feather_ = video_zoom_ = host_mask_ = false;
+    video_shape_ = video_feather_ = video_zoom_ = host_mask_ = false;
     repeats_ = always_packed_ = preload_ = others_fps_ = render_state_ = samplers_ = host_layers_ = host_hide_ = fresh_ms_ = canvas_ = curves_ = nodes_ = draw_ = instances_ = cube_ = values_ = shm_frames_ = bin_slot_ = scene_anim_ = over_order_ = text_ = false;
     shm_.clear();
     shm_due_.clear();
@@ -270,6 +270,7 @@ void Client::read_events()
             samplers_ = j["samplers"] == "1";
             host_layers_ = j["host_layers"] == "1";
             video_feather_ = j["video_feather"] == "1";
+            video_shape_ = j["video_shape"] == "1";
             video_zoom_ = j["video_zoom"] == "1";
             host_mask_ = j["host_mask"] == "1";
             host_hide_ = j["host_hide"] == "1";
@@ -1081,12 +1082,15 @@ void Client::edit(uint32_t ref, const std::string &lines)
     send_now();
 }
 
-void Client::video_feather(uint32_t ref, unsigned pixels)
+void Client::video_feather(uint32_t ref, unsigned pixels, unsigned shape)
 {
     auto it = layers_.find(ref);
-    if (!video_feather_ || pixels > 160 || it == layers_.end() || it->second.kind != "video")
+    if (!video_feather_ || pixels > 160 || shape > 3 || it == layers_.end() || it->second.kind != "video")
         return;
-    queue_for(ref, json_object({{"op", json_quote("video_feather")}, {"ref", num(ref)}, {"px", num(pixels)}}));
+    std::vector<std::pair<std::string, std::string>> fields{{"op", json_quote("video_feather")}, {"ref", num(ref)}, {"px", num(pixels)}};
+    if (video_shape_)
+        fields.emplace_back("shape", num(shape));
+    queue_for(ref, json_object(fields));
     send_now();
 }
 

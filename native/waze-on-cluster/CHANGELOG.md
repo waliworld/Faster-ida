@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Apply shape and softness independently on the current map texture. Restore the shared shape preference after reconnect or service restart.
+
 ## 1.16.11
 
 - Apply shared map edge and turn card settings live. Report the applied map window to the local controller.

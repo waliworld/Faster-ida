@@ -120,6 +120,14 @@
     "Reset map view": "地図表示をリセット",
     "Reduce size to move": "サイズを小さくして移動",
     "Hidden by style": "スタイルにより非表示",
-    "Soft edges": "境界のぼかし"
+    "Soft edges": "境界のぼかし",
+    "Map controls": "マップ設定",
+    "All options": "すべての項目",
+    "Map shape": "マップの形状",
+    "Size and position": "サイズと位置",
+    "Map zoom": "マップのズーム",
+    "Square": "直角",
+    "Rounded": "角丸",
+    "Capsule": "カプセル形"
   }
 }

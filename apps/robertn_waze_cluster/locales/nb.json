@@ -120,6 +120,14 @@
     "Reset map view": "Tilbakestill kartvisning",
     "Reduce size to move": "Reduser størrelsen for å flytte",
     "Hidden by style": "Skjult av stilen",
-    "Soft edges": "Myke kanter"
+    "Soft edges": "Myke kanter",
+    "Map controls": "Kartinnstillinger",
+    "All options": "Alle alternativer",
+    "Map shape": "Kartform",
+    "Size and position": "Størrelse og plassering",
+    "Map zoom": "Kartzoom",
+    "Square": "Rette hjørner",
+    "Rounded": "Avrundede hjørner",
+    "Capsule": "Kapselform"
   }
 }

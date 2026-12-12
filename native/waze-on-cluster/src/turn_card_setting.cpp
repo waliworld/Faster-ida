@@ -69,6 +69,8 @@ bool MapStyle::set(const std::string &key, const std::string &value)
         scale = value == "80" ? 80 : value == "100" ? 100 : value == "110" ? 110 : 125;
     else if (key == "align" && (value == "0" || value == "1" || value == "2"))
         align = value[0] - '0';
+    else if (key == "shape" && value.size() == 1 && value[0] >= '0' && value[0] <= '3')
+        shape = value[0] - '0';
     else if (key == "feather" && (value == "0" || value == "36" || value == "52" || value == "84" || value == "160"))
         feather = value == "0" ? 0 : value == "36" ? 36 : value == "52" ? 52 : value == "84" ? 84 : 160;
     else
@@ -81,12 +83,12 @@ bool TurnCardSetting::adjust(const std::string &key, const std::string &value)
     MapStyle next = style_;
     if (!next.set(key, value))
         return false;
-    if (next.scale == style_.scale && next.align == style_.align && next.feather == style_.feather)
+    if (next.scale == style_.scale && next.align == style_.align && next.feather == style_.feather && next.shape == style_.shape)
         return true;
     style_ = next;
     const std::string file = path_ + ".view", tmp = file + ".tmp";
     const std::string text = "scale " + std::to_string(next.scale) + "\nalign " + std::to_string(next.align) +
-                             "\nfeather " + std::to_string(next.feather) + "\n";
+                             "\nfeather " + std::to_string(next.feather) + "\nshape " + std::to_string(next.shape) + "\n";
     const int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     const bool whole = fd >= 0 && write(fd, text.data(), text.size()) == (ssize_t)text.size();
     const bool closed = fd >= 0 && close(fd) == 0;

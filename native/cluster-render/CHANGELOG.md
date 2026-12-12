@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add square, rounded and capsule map outlines to the existing video mask. A shape change keeps the uploaded map texture and honors the style’s outer boundary.
+
 ## 1.9.16
 
 - Complete a visibility swap in the same client read when the replacement is shown before the outgoing layer is hidden at capacity. Skip unchanged visibility messages.

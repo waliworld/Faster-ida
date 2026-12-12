@@ -120,6 +120,14 @@
     "Reset map view": "Återställ kartvyn",
     "Reduce size to move": "Minska storleken för att flytta",
     "Hidden by style": "Dold av stilen",
-    "Soft edges": "Mjuka kanter"
+    "Soft edges": "Mjuka kanter",
+    "Map controls": "Kartinställningar",
+    "All options": "Alla alternativ",
+    "Map shape": "Kartform",
+    "Size and position": "Storlek och placering",
+    "Map zoom": "Kartzoom",
+    "Square": "Raka hörn",
+    "Rounded": "Rundade hörn",
+    "Capsule": "Kapselform"
   }
 }

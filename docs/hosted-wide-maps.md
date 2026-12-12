@@ -94,7 +94,8 @@ reveal at capacity within one read, but separate writes can cross that
 boundary. Keep client-side cache invalidation on reconnect and refusal.
 
 Map edge choices are automatic, 36, 52, 84 and 160 display pixels, capped
-at a quarter of the short side. A style mask takes priority. Turn cards
+at a quarter of the short side. Standard follows the style’s mask. With a
+selected shape, the style’s radius and fade are minimums. Turn cards
 offer 80, 100, 110 and 125 percent size and left, center or right at top
 or bottom, constrained by the available area. These new preferences are
 shared on the head unit. The preview illustrates placement using a sample

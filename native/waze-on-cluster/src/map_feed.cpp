@@ -57,8 +57,8 @@ MapFeed::MapFeed(const FeedConfig &cfg)
         uint32_t tw = 0, th = 0;
         const bool resized = layer_ && target_size(client_.targets, cfg_.target, &tw, &th) &&
                              (tw != made_w_ || th != made_h_);
-        if (layer_ && cfg_.target == "map" && cfg_.style.feather)
-            client_.video_feather(layer_, cfg_.style.feather);
+        if (layer_ && cfg_.target == "map" && (cfg_.style.feather || cfg_.style.shape))
+            client_.video_feather(layer_, cfg_.style.feather, cfg_.style.shape);
         if (resized)
             log_info("render: %s is %ux%u now (was %ux%u): the map's layer made again for it", cfg_.target.c_str(),
                      tw, th, made_w_, made_h_);
@@ -284,8 +284,8 @@ void MapFeed::make_layer()
     lo_.h = q.h;
     lo_.visible = live_ && !frozen_ && picture_ == Picture::Shown;
     layer_ = client_.video(lo_, vo);
-    if (cfg_.target == "map" && cfg_.style.feather)
-        client_.video_feather(layer_, cfg_.style.feather);
+    if (cfg_.target == "map" && (cfg_.style.feather || cfg_.style.shape))
+        client_.video_feather(layer_, cfg_.style.feather, cfg_.style.shape);
     place_cluster_map();
     if (hosted())
         target_size(client_.targets, host_.into, &tw, &th);
@@ -421,8 +421,8 @@ void MapFeed::set_style(const MapStyle &style)
 {
     const MapStyle old = cfg_.style;
     cfg_.style = style;
-    if (layer_ && cfg_.target == "map" && old.feather != style.feather)
-        client_.video_feather(layer_, style.feather);
+    if (layer_ && cfg_.target == "map" && (old.feather != style.feather || old.shape != style.shape))
+        client_.video_feather(layer_, style.feather, style.shape);
     if (old.scale != style.scale || old.align != style.align)
         sync_card();
 }
@@ -973,6 +973,7 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
         s.window_h = lo_.h;
     }
     s.feather_supported = client_.takes_video_feather();
+    s.shape_supported = client_.takes_video_shape();
     s.cluster_layout_limited = cluster_layout_limited_;
     s.hud_offset_x = placed_x_;
     s.hud_keep_shown = cfg_.hud_keep_shown;

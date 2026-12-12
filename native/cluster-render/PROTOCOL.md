@@ -1235,7 +1235,14 @@ and makes its layers again as after any disconnect.
 When hello advertises `video_feather: 1`, a video producer may send
 `{"op":"video_feather","ref":3,"px":52}` for its video. Values are
 integers from 0 to 160. Zero clears the preference. Resend on reconnect.
-An explicit host mask or edge extension has priority. The preference
-applies to eligible independent video textures. The renderer caps the
-fade at one quarter of the short side and rounds the corners with a
-radius twice that distance. Changing the fade keeps the same texture.
+Automatic shape respects an explicit host mask. The preference applies
+to eligible independent video textures without an edge extension. The
+renderer caps a producer's fade at a quarter of the short side. As of
+1.9.17 a hello with `video_shape: 1` also accepts the optional integer
+`shape` in the same operation. The values are 0 for automatic, 1 for
+square corners, 2 for a radius of one sixth of the short side and 3 for
+a capsule with a radius of half the short side. Automatic uses twice
+the fade width as its corner radius when the host provides no mask.
+An explicit producer shape keeps at least the host's radius and fade.
+The rectangle, original texture and zoom stay in place. Older producers
+can continue sending just `px`.

@@ -639,14 +639,15 @@ void Compositor::attach(Entry &e, Target &t)
     t.dirty = true;
 }
 
-bool Compositor::feather_video(uint64_t owner, uint32_t id, unsigned pixels)
+bool Compositor::feather_video(uint64_t owner, uint32_t id, unsigned pixels, unsigned shape)
 {
     Layer *l = layer(owner, id);
-    if (!l || l->layer_kind() != LayerKind::Video || pixels > 160)
+    if (!l || l->layer_kind() != LayerKind::Video || pixels > 160 || shape > 3)
         return false;
     auto *v = static_cast<VideoLayer *>(l);
-    if (v->feather_preference != pixels) {
+    if (v->feather_preference != pixels || v->shape_preference != shape) {
         v->feather_preference = pixels;
+        v->shape_preference = shape;
         mark_arrangement_dirty();
     }
     return true;
@@ -2634,13 +2635,16 @@ void Compositor::arrange(int64_t now_ms)
                 auto *v = static_cast<VideoLayer *>(e.layer.get());
                 const LayerHost *host = layer_host_of((int)ti, e);
                 VideoMask mask = host && host->host.shown ? host->host.mask : VideoMask();
-                // An explicit style mask or extension always wins. Keep the
-                // center half of narrow maps fully opaque for labels.
-                if (v->feather_preference && !mask.on() && !e.composited && !edge_for((int)ti, e).on()) {
+                // The host sets the outer contour. A driver-selected shape can
+                // clip further inside it. Automatic retains the host's exact mask.
+                if ((v->shape_preference || (v->feather_preference && !mask.on())) &&
+                    !e.composited && !edge_for((int)ti, e).on()) {
                     const Rect &box = v->params.rect;
                     const unsigned side = std::min(box.w, box.h);
-                    mask.feather = std::min(v->feather_preference, side / 4);
-                    mask.radius = std::min(side / 2, 2 * mask.feather);
+                    const unsigned fade = std::min(v->feather_preference, side / 4);
+                    const unsigned radii[] = {2 * fade, 0, side / 6, side / 2};
+                    mask.feather = std::max(mask.feather, fade);
+                    mask.radius = std::max(mask.radius, radii[v->shape_preference]);
                 }
                 /* A hosted map can be feathered independently when it has
                  * its own texture and no other video has skipped tiles under it. */

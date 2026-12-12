@@ -120,6 +120,14 @@
     "Reset map view": "איפוס תצוגת המפה",
     "Reduce size to move": "יש להקטין כדי להזיז",
     "Hidden by style": "מוסתרת על ידי הסגנון",
-    "Soft edges": "קצוות רכים"
+    "Soft edges": "קצוות רכים",
+    "Map controls": "פקדי מפה",
+    "All options": "כל האפשרויות",
+    "Map shape": "צורת המפה",
+    "Size and position": "גודל ומיקום",
+    "Map zoom": "הגדלת המפה",
+    "Square": "פינות ישרות",
+    "Rounded": "פינות מעוגלות",
+    "Capsule": "קפסולה"
   }
 }

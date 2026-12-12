@@ -120,6 +120,14 @@
     "Reset map view": "إعادة ضبط عرض الخريطة",
     "Reduce size to move": "صغّر الحجم للتحريك",
     "Hidden by style": "مخفية حسب النمط",
-    "Soft edges": "حواف ناعمة"
+    "Soft edges": "حواف ناعمة",
+    "Map controls": "عناصر تحكم الخريطة",
+    "All options": "كل الخيارات",
+    "Map shape": "شكل الخريطة",
+    "Size and position": "الحجم والموضع",
+    "Map zoom": "تكبير الخريطة",
+    "Square": "زوايا قائمة",
+    "Rounded": "زوايا مستديرة",
+    "Capsule": "كبسولة"
   }
 }

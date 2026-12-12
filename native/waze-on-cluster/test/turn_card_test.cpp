@@ -611,12 +611,12 @@ int main()
     {
         TurnCardSetting prefs("top", path);
         ok("independent appearance controls", prefs.adjust("scale", "125") && prefs.adjust("align", "2") &&
-            prefs.adjust("feather", "52"));
+            prefs.adjust("feather", "52") && prefs.adjust("shape", "3"));
         ok("invalid controls rejected", !prefs.adjust("align", "3") && !prefs.adjust("scale", "-100") &&
-            !prefs.adjust("feather", "52.5") && !prefs.adjust("unknown", "0"));
+            !prefs.adjust("feather", "52.5") && !prefs.adjust("unknown", "0") && !prefs.adjust("shape", "4"));
         TurnCardSetting saved("top", path);
         ok("turn size, position and edges survive a restart without changing mode",
-           saved.style().scale == 125 && saved.style().align == 2 && saved.style().feather == 52 &&
+           saved.style().scale == 125 && saved.style().align == 2 && saved.style().feather == 52 && saved.style().shape == 3 &&
            saved.mode() == TurnCardSetting::Off);
         unlink((path + ".view").c_str());
     }

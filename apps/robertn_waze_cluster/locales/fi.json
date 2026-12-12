@@ -120,6 +120,14 @@
     "Reset map view": "Palauta karttanäkymä",
     "Reduce size to move": "Pienennä siirtääksesi",
     "Hidden by style": "Tyyli piilottaa kartan",
-    "Soft edges": "Pehmeät reunat"
+    "Soft edges": "Pehmeät reunat",
+    "Map controls": "Kartan asetukset",
+    "All options": "Kaikki asetukset",
+    "Map shape": "Kartan muoto",
+    "Size and position": "Koko ja sijainti",
+    "Map zoom": "Kartan zoomaus",
+    "Square": "Suorat kulmat",
+    "Rounded": "Pyöristetyt kulmat",
+    "Capsule": "Kapseli"
   }
 }

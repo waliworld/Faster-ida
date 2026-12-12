@@ -120,6 +120,14 @@
     "Reset map view": "Restablecer vista del mapa",
     "Reduce size to move": "Reduce el tamaño para mover",
     "Hidden by style": "Oculto por el estilo",
-    "Soft edges": "Bordes suaves"
+    "Soft edges": "Bordes suaves",
+    "Map controls": "Controles del mapa",
+    "All options": "Todas las opciones",
+    "Map shape": "Forma del mapa",
+    "Size and position": "Tamaño y posición",
+    "Map zoom": "Zoom del mapa",
+    "Square": "Esquinas rectas",
+    "Rounded": "Esquinas redondeadas",
+    "Capsule": "Cápsula"
   }
 }

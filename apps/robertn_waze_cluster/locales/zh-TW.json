@@ -122,6 +122,14 @@
     "Reset map view": "重設地圖檢視",
     "Reduce size to move": "縮小尺寸後即可移動",
     "Hidden by style": "已被樣式隱藏",
-    "Soft edges": "邊緣柔化"
+    "Soft edges": "邊緣柔化",
+    "Map controls": "地圖設定",
+    "All options": "所有選項",
+    "Map shape": "地圖形狀",
+    "Size and position": "大小與位置",
+    "Map zoom": "地圖縮放",
+    "Square": "直角",
+    "Rounded": "圓角",
+    "Capsule": "膠囊形"
   }
 }

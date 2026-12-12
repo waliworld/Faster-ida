@@ -120,6 +120,14 @@
     "Reset map view": "Скинути вигляд карти",
     "Reduce size to move": "Зменште розмір для переміщення",
     "Hidden by style": "Приховано стилем",
-    "Soft edges": "М’які краї"
+    "Soft edges": "М’які краї",
+    "Map controls": "Налаштування мапи",
+    "All options": "Усі параметри",
+    "Map shape": "Форма мапи",
+    "Size and position": "Розмір і положення",
+    "Map zoom": "Масштаб мапи",
+    "Square": "Прямі кути",
+    "Rounded": "Заокруглені кути",
+    "Capsule": "Капсула"
   }
 }

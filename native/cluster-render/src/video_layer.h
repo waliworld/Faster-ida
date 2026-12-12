@@ -182,6 +182,7 @@ public:
     bool set_mask(const VideoMask &mask, int atlas_effect, int block_effect);
     // Optional preference on this source. The host still owns its own mask.
     unsigned feather_preference = 0;
+    unsigned shape_preference = 0;  // automatic, straight, rounded, capsule
     bool masked() const { return mask_.on(); }
     const VideoEdge &edge() const { return edge_; }
     static const uint32_t kEdgeInset = 2;

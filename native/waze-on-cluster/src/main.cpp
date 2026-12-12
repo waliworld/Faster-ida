@@ -102,6 +102,7 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"card_scale\":" + std::to_string(s.style.scale) +
            ",\"card_align\":" + std::to_string(s.style.align) +
            ",\"host_allows_card\":" + (s.host_allows_card ? "1" : "0") +
+           (s.shape_supported ? ",\"map_shape\":" + std::to_string(s.style.shape) : "") +
            (s.feather_supported ? ",\"map_feather\":" + std::to_string(s.style.feather) : "") +
            /* only while a cluster setting keeps the card's manoeuvres away */
            (*turn_card_blocked ? ",\"turn_card_blocked\":" + json_escape(turn_card_blocked) : std::string()) +

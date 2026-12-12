@@ -22,6 +22,7 @@ struct MapStyle {
     unsigned scale = 100;
     unsigned align = 1;  // left, centre, right
     unsigned feather = 0;
+    unsigned shape = 0;  // automatic, straight, rounded, capsule
     bool set(const std::string &key, const std::string &value);
 };
 

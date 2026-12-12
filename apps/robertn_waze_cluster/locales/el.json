@@ -120,6 +120,14 @@
     "Reset map view": "Επαναφορά προβολής χάρτη",
     "Reduce size to move": "Μειώστε το μέγεθος για μετακίνηση",
     "Hidden by style": "Κρυφό λόγω στυλ",
-    "Soft edges": "Απαλά άκρα"
+    "Soft edges": "Απαλά άκρα",
+    "Map controls": "Ρυθμίσεις χάρτη",
+    "All options": "Όλες οι επιλογές",
+    "Map shape": "Σχήμα χάρτη",
+    "Size and position": "Μέγεθος και θέση",
+    "Map zoom": "Μεγέθυνση χάρτη",
+    "Square": "Ορθές γωνίες",
+    "Rounded": "Στρογγυλεμένες γωνίες",
+    "Capsule": "Κάψουλα"
   }
 }

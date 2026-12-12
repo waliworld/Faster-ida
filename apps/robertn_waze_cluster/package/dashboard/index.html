@@ -58,6 +58,16 @@
         <input type="range" id="map-zoom" min="100" max="160" step="10" value="100">
         <output id="map-zoom-label" for="map-zoom">—</output>
       </div>
+      <div class="appearance-controls">
+        <label>Map shape<select id="map-shape" disabled>
+          <option value="0">Standard</option><option value="1">Square</option>
+          <option value="2">Rounded</option><option value="3">Capsule</option>
+        </select></label>
+        <label>Soft edges<select id="map-feather" disabled>
+          <option value="0">Standard</option><option value="36">36 px</option>
+          <option value="52">52 px</option><option value="84">84 px</option><option value="160">160 px</option>
+        </select></label>
+      </div>
       <div id="hud-settings" hidden>
         <div class="section-title"><h2>HUD</h2><span class="secondary" id="hud-position"></span></div>
         <div class="size-row"><label for="hud-size">Size</label><input type="range" id="hud-size" min="0" max="11" step="1"><output for="hud-size" id="hud-size-label"></output></div>

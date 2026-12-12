@@ -1412,6 +1412,198 @@
               }
             }
           ]
+        },
+        "108": {
+          "type": "dropDownMenu",
+          "name": "wocMapOptions",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Map controls",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "All options",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Map shape",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Size and position",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Map zoom",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "109": {
+          "type": "dropDownMenu",
+          "name": "wocShape",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Map shape",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "Standard",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Square",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Rounded",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "Capsule",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "117": {
+          "type": "dropDownMenu",
+          "name": "wocMapSizeList",
+          "properties": {
+            "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "cells": {
+            "HeaderText": {
+              "value": "Window size",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 10,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "ItemText": {
+                "value": "50 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "55 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "60 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "65 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "70 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "75 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "80 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "85 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "90 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "95 %",
+                "type": "Text"
+              }
+            },
+            {
+              "ItemText": {
+                "value": "100 %",
+                "type": "Text"
+              }
+            }
+          ]
         }
       }
     },

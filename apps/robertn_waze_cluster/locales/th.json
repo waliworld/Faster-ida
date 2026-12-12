@@ -120,6 +120,14 @@
     "Reset map view": "รีเซ็ตมุมมองแผนที่",
     "Reduce size to move": "ลดขนาดเพื่อย้าย",
     "Hidden by style": "ซ่อนตามสไตล์",
-    "Soft edges": "ขอบนุ่ม"
+    "Soft edges": "ขอบนุ่ม",
+    "Map controls": "การตั้งค่าแผนที่",
+    "All options": "ตัวเลือกทั้งหมด",
+    "Map shape": "รูปทรงแผนที่",
+    "Size and position": "ขนาดและตำแหน่ง",
+    "Map zoom": "ซูมแผนที่",
+    "Square": "มุมฉาก",
+    "Rounded": "มุมมน",
+    "Capsule": "ทรงแคปซูล"
   }
 }

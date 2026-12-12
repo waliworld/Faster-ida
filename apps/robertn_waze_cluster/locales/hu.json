@@ -120,6 +120,14 @@
     "Reset map view": "Térképnézet visszaállítása",
     "Reduce size to move": "Mozgatáshoz csökkentse a méretet",
     "Hidden by style": "A stílus elrejti",
-    "Soft edges": "Lágy szélek"
+    "Soft edges": "Lágy szélek",
+    "Map controls": "Térképbeállítások",
+    "All options": "Minden lehetőség",
+    "Map shape": "Térkép alakja",
+    "Size and position": "Méret és helyzet",
+    "Map zoom": "Térkép nagyítása",
+    "Square": "Szögletes",
+    "Rounded": "Lekerekített",
+    "Capsule": "Kapszula"
   }
 }

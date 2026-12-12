@@ -90,7 +90,33 @@ def landscape(line):
         line([(x, y + 18), (x + 33, y + 4)], 24)
 
 
+def map_corners():
+    # Four orientations avoid depending on flipped texture coordinates
+    # in the iDrive drawing service. Bake the preview masks only once.
+    n = 40
+    for level, ratio in enumerate((0, 0.25, 0.5, 1, 2)):
+        radius = n / max(1, ratio)
+        fade = max(1, radius * ratio)
+        corner = Image.new('L', (n, n))
+        values = []
+        for y in range(n):
+            for x in range(n):
+                dx, dy = radius - x - 0.5, radius - y - 0.5
+                distance = radius - math.hypot(max(dx, 0), max(dy, 0)) - min(max(dx, dy), 0)
+                t = min(1, max(0, distance / fade))
+                values.append(round(255 * (1 - t * t * (3 - 2 * t))))
+        corner.putdata(values)
+        horizontal = corner.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        for name, img in [('tl', corner), ('tr', horizontal),
+                          ('bl', corner.transpose(Image.Transpose.FLIP_TOP_BOTTOM)),
+                          ('br', horizontal.transpose(Image.Transpose.FLIP_TOP_BOTTOM))]:
+            images['corner' + str(level) + name] = img
+
+
 def build():
+    map_corners()
+    for name in ('Standard', 'Square', 'Rounded', 'Capsule'):
+        caption(name, 21)
     for digit in '0123456789%':
         caption(digit, 55)
     for label in ('Map active', 'Connecting', 'Map off', 'Map frozen', 'Unavailable', 'Paused for media',

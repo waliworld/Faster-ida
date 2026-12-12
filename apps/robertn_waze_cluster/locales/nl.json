@@ -122,6 +122,14 @@
     "Reset map view": "Kaartweergave herstellen",
     "Reduce size to move": "Verklein om te verplaatsen",
     "Hidden by style": "Verborgen door stijl",
-    "Soft edges": "Zachte randen"
+    "Soft edges": "Zachte randen",
+    "Map controls": "Kaartinstellingen",
+    "All options": "Alle opties",
+    "Map shape": "Kaartvorm",
+    "Size and position": "Grootte en positie",
+    "Map zoom": "Kaartzoom",
+    "Square": "Rechte hoeken",
+    "Rounded": "Afgeronde hoeken",
+    "Capsule": "Capsulevorm"
   }
 }

@@ -120,6 +120,14 @@
     "Reset map view": "지도 보기 초기화",
     "Reduce size to move": "크기를 줄여 이동",
     "Hidden by style": "스타일에서 숨김",
-    "Soft edges": "부드러운 가장자리"
+    "Soft edges": "부드러운 가장자리",
+    "Map controls": "지도 설정",
+    "All options": "모든 옵션",
+    "Map shape": "지도 모양",
+    "Size and position": "크기 및 위치",
+    "Map zoom": "지도 확대/축소",
+    "Square": "직각 모서리",
+    "Rounded": "둥근 모서리",
+    "Capsule": "캡슐형"
   }
 }

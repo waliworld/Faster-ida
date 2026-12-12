@@ -120,6 +120,14 @@
     "Reset map view": "Đặt lại chế độ xem bản đồ",
     "Reduce size to move": "Giảm kích thước để di chuyển",
     "Hidden by style": "Bị ẩn theo kiểu hiển thị",
-    "Soft edges": "Viền mềm"
+    "Soft edges": "Viền mềm",
+    "Map controls": "Điều khiển bản đồ",
+    "All options": "Tất cả tùy chọn",
+    "Map shape": "Hình dạng bản đồ",
+    "Size and position": "Kích thước và vị trí",
+    "Map zoom": "Thu phóng bản đồ",
+    "Square": "Góc vuông",
+    "Rounded": "Góc bo tròn",
+    "Capsule": "Hình viên nang"
   }
 }

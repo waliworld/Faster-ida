@@ -287,9 +287,9 @@ async function main() {
     const main = xmlIds('1').map(([id]) => [id, components[id].type, components[id].name, shipped(components[id])]);
     assert.deepStrictEqual(main.map(([id, type, name, text]) => (type === 'title' ? name : `${name} ${text}`)), [
         'wocTitle',
-        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocOverview Layout preview', 'wocClusterLayout Cluster map layout: Standard',
-        'wocClusterSize Size: 100 %', 'wocClusterPosition Position: Centre', 'wocClusterZoom Map zoom: 100 %',
-        'wocMapOut Zoom out', 'wocMapIn Zoom in', 'wocFeather Soft edges: Standard',
+        'wocHeadDisplay Map display', 'wocShowOn Show on: Cluster', 'wocOverview Layout preview', 'wocMapOptions Map controls: All options', 'wocClusterLayout Cluster map layout: Standard',
+        'wocClusterSize Size: 100 %', 'wocMapSizeList Window size: 100 %', 'wocClusterPosition Position: Centre', 'wocClusterZoom Map zoom: 100 %',
+        'wocMapOut Zoom out', 'wocMapIn Zoom in', 'wocShape Map shape: Standard', 'wocFeather Soft edges: Standard',
         'wocClusterLayoutStatus Cluster map layout: Connecting…', 'wocMap Cluster map: Off', 'wocResetView Reset map view',
         'wocHeadHud HUD', 'wocHud HUD map: \u2014', "wocHudKeep Keep HUD map over BMW's pop-ups", 'wocHudSize Size: \u2014', 'wocHudPos Position: \u2014', 'wocHudLeft Move left',
         'wocHudRight Move right', 'wocHudUp Move up', 'wocHudDown Move down', 'wocHudCentre Centre',
@@ -327,7 +327,7 @@ async function main() {
         .every(([, , , text]) => /^[A-Z][A-Za-z ]+: [A-Z\u2014]/.test(text)), 'info rows as Name: Value');
     const hidden = Object.values(components).filter((d) => d.properties.Visible.value !== 1).map((d) => d.name);
     assert.deepStrictEqual(hidden.sort(), ['wocWifi', 'wocWifiHint', 'wocRestart', 'wocRestartStatus', 'wocProfileStatus', 'wocTurnCardHint',
-        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocMapOut', 'wocMapIn', 'wocFeather', 'wocCardSize', 'wocCardAlign', 'wocResetView', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
+        'wocClusterLayout', 'wocClusterSize', 'wocClusterPosition', 'wocClusterZoom', 'wocMapOut', 'wocMapIn', 'wocMapOptions', 'wocMapSizeList', 'wocShape', 'wocFeather', 'wocCardSize', 'wocCardAlign', 'wocResetView', 'wocHeadHud', 'wocHud', 'wocHudKeep', 'wocHudSize', 'wocHudPos', 'wocHudLeft', 'wocHudRight',
         'wocHudUp', 'wocHudDown', 'wocHudCentre'].sort(), 'conditional controls start hidden');
     assert(/<component id="34" type="button" widget="LT_Button_1Row">\s*<property id="2" value="0"\/>/.test(XML), 'application.xml: the restart, hidden');
     ['29', '30', '64', '94'].forEach((id) => assert(new RegExp(`<component id="${id}" type="label" widget="LT_Label_1Row">\\s*<property id="2" value="0"\\/>\\s*` +
@@ -537,9 +537,26 @@ async function main() {
         await until('zoom available at full size', () => zoom.enabled && !reset.enabled);
         assert(!byName.wocFeather.visible && !byName.wocCardSize.visible);
         assert(byName.wocMapOut.visible && !byName.wocMapOut.enabled && byName.wocMapIn.enabled);
-        render.style = { card_scale: 100, card_align: 1, map_feather: 0, host_allows_card: 1 };
+        render.style = { card_scale: 100, card_align: 1, map_shape: 0, map_feather: 0, host_allows_card: 1 };
         render.announce(render.state, render.reason);
         await until('appearance controls loaded', () => byName.wocFeather.visible && byName.wocCardAlign.visible);
+        byName.wocMapOptions.emit('action', { row: 1 });
+        await until('appearance menu exposes shape and edge controls together', () =>
+            byName.wocShape.visible && byName.wocFeather.visible && !clusterPosition.visible && !zoom.visible);
+        byName.wocShape.emit('action', { row: 3 });
+        await until('capsule preference reaches the map service', () => render.style.map_shape === 3);
+        byName.wocMapOptions.emit('action', { row: 2 });
+        await until('placement menu exposes size and position', () =>
+            byName.wocMapSizeList.visible && !clusterSize.visible && clusterPosition.visible && !byName.wocFeather.visible);
+        byName.wocMapSizeList.emit('action', { row: 7 });
+        await until('85 percent fits the style and allows movement', () =>
+            render.hostedLayout === 1 && byName.wocMapSizeList.cells.SelectedItem === 7 && clusterPosition.enabled);
+        clusterPosition.emit('action', { row: 8 });
+        await until('lower right placement at 85 percent', () => render.hostedLayout === 77);
+        byName.wocMapSizeList.emit('action', { row: 10 });
+        await until('full size via dropdown', () => render.hostedLayout === 0 && !clusterPosition.enabled);
+        byName.wocMapOptions.emit('action', { row: 0 });
+        await until('all controls restored', () => byName.wocFeather.visible && zoom.visible);
         byName.wocFeather.emit('action', { row: 2 });
         byName.wocCardSize.emit('action', { row: 3 });
         byName.wocCardAlign.emit('action', { row: 2 });

@@ -120,6 +120,14 @@
     "Reset map view": "Obnoviť zobrazenie mapy",
     "Reduce size to move": "Na presun zmenšite veľkosť",
     "Hidden by style": "Skryté štýlom",
-    "Soft edges": "Mäkké okraje"
+    "Soft edges": "Mäkké okraje",
+    "Map controls": "Ovládanie mapy",
+    "All options": "Všetky možnosti",
+    "Map shape": "Tvar mapy",
+    "Size and position": "Veľkosť a poloha",
+    "Map zoom": "Priblíženie mapy",
+    "Square": "Pravouhlý",
+    "Rounded": "Zaoblený",
+    "Capsule": "Kapsula"
   }
 }

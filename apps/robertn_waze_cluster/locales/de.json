@@ -120,6 +120,14 @@
     "Reset map view": "Kartenansicht zurücksetzen",
     "Reduce size to move": "Zum Verschieben verkleinern",
     "Hidden by style": "Vom Stil ausgeblendet",
-    "Soft edges": "Weiche Ränder"
+    "Soft edges": "Weiche Ränder",
+    "Map controls": "Karteneinstellungen",
+    "All options": "Alle Optionen",
+    "Map shape": "Kartenform",
+    "Size and position": "Größe und Position",
+    "Map zoom": "Kartenzoom",
+    "Square": "Eckig",
+    "Rounded": "Abgerundet",
+    "Capsule": "Kapselform"
   }
 }
