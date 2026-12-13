@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54",
+  "commit": "45dc69d01af04b41ddbfbdc3d9142aa7b0229f7c",
   "components": [
     {
       "id": "cluster-render",
@@ -12,7 +12,7 @@
         "name": "cluster-render@1.9.20.tgz",
         "size": 1194318,
         "sha256": "d21ae9707cba73ad37109ef52c88b1073a2ccd9bd0085c6e74aee98bea4daa11",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/cluster-render@1.9.20.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/45dc69d01af04b41ddbfbdc3d9142aa7b0229f7c/store-assets/cluster-render@1.9.20.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -158,17 +158,17 @@
       "kind": "app",
       "title": "Maps on cluster",
       "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.20",
+      "version": "1.7.21",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.20.tgz",
-        "size": 971696,
-        "sha256": "ae0a6e711f8ffe4c520cface886fabf3b935c664dd8d638c97bbedc4498d8caa",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/robertn_waze_cluster@1.7.20.tgz"
+        "name": "robertn_waze_cluster@1.7.21.tgz",
+        "size": 1327244,
+        "sha256": "603e4d35591cf69483985af7f52cdcdefb112ef1a8173a066d1a642fea723a4d",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/45dc69d01af04b41ddbfbdc3d9142aa7b0229f7c/store-assets/robertn_waze_cluster@1.7.21.tgz"
       },
       "build": "unit",
       "requires": {
         "cluster-render": "1.9.20",
-        "waze-on-cluster": "1.16.14"
+        "waze-on-cluster": "1.16.15"
       },
       "mguHmi": [
         "ID7"
@@ -304,21 +304,21 @@
           "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
         }
       },
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/robertn_waze_cluster.png",
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/45dc69d01af04b41ddbfbdc3d9142aa7b0229f7c/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.20"
+      "highest": "1.7.21"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Phone map service",
       "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
-      "version": "1.16.14",
+      "version": "1.16.15",
       "artifact": {
-        "name": "waze-on-cluster@1.16.14.tgz",
-        "size": 4211768,
-        "sha256": "924be3da8e7e0e109458c1da3e1284ecbaf67ca204c91a1c9c85144ce348a5d4",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/waze-on-cluster@1.16.14.tgz"
+        "name": "waze-on-cluster@1.16.15.tgz",
+        "size": 4214386,
+        "sha256": "ee6ddf5fe9ec5160bc2603532b84e57b4c8c185dff4d18b7b68cc692bff1eab9",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/45dc69d01af04b41ddbfbdc3d9142aa7b0229f7c/store-assets/waze-on-cluster@1.16.15.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
@@ -458,7 +458,7 @@
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.14"
+      "highest": "1.16.15"
     }
   ]
 }
