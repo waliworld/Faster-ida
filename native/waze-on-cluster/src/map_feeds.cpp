@@ -105,11 +105,11 @@ void MapFeeds::set_cluster(bool on)
     follow();
 }
 
-void MapFeeds::set_style(const MapStyle &style)
+void MapFeeds::set_style(const MapStyle &style, bool request_panel)
 {
     base_.style = style;
     if (cluster_)
-        cluster_->set_style(style);
+        cluster_->set_style(style, request_panel);
 }
 
 void MapFeeds::set_map_zoom(unsigned zoom)

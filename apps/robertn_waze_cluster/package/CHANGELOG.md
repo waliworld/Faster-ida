@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.23
+
+- All options opens an in-app page with centered 70%, 85% and 100% presets. The iDrive settings list is still available there.
+- For sizes below 100%, use four arrows to adjust placement or use the original nine anchors. Fit style window resets the hosted view. Full screen follows the actual standalone destination and can retry after a refusal.
+- General explains both CarPlay sizes and marks the resolution actually received. Beem-Net Video releases the map control connection and shows the steps in Beem-Net. The player still chooses eligible video and owns playback.
+- Keep repeated taps and delayed setting replies from switching views or losing the last choice. Recover after repeated display closes. Improve controller handling on touch-only starts.
+
 ## 1.7.22
 
 - Open the full-screen page with touch while the iDrive controller is busy. Maps retries the controller in the background and keeps the selected tab.

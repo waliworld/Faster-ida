@@ -26,7 +26,13 @@ Android Auto. The app's **Status** for each tells you.
 
 On iDrive 7 the **Maps on cluster** tile opens a full-screen page when the head unit offers 1920 × 720, touch routing and foreground control. If the knob is busy, use touch. Maps checks for the knob up to three times while the page is visible and in front. Back and Menu stay with iDrive.
 
-**Cluster** is the one choice of what the cluster shows: **Phone map**, **Full screen** (the upper panel, over the gauges) or **Off**, with the HUD beside it and a preview that follows every change: where the map's window sits on the cluster's glass, its shape, soft edges and turn card. The preview draws no gauges. The page has MGU Styles' look: dark panels, a red accent. **Map display** and **Turn card** hold the map's zoom, size, soft edges, shape and position and the turn card's settings. **General** has what is set once: CarPlay's and Android Auto's patch with its state, a driver's own settings, the restart a change waits for, and **Logs**. Touch a control, or turn, push and press the controller. **All options** on General opens the iDrive settings list for the few things the page leaves there (the HUD's size and place, Android Auto's zoom and turn card, the capture); **Layout preview** in that list opens the page again. Where the renderer cannot run the page, the tile opens the settings list, as before.
+**Cluster** shows the actual destination. With MGU Styles, **Fit style window** restores the entire opening at 100% zoom. The style owns the outer bounds. Without a host, **Full screen** fits the whole picture above the lower strip and can cover BMW gauges. Test that option only while parked. A refused request shows **Unavailable** and can be retried. The lower strip stays visible.
+
+**Cluster → All options** or **General → All options** opens the preset page. Pick 70%, 85% or 100% to center the map and return its zoom to 100%. These shortcuts leave edge softness, shape, phone resolution and turn guidance alone. Open **iDrive · All options** there for the original list, including HUD placement, Android Auto zoom and capture. Choose **Layout preview** in the list to come back.
+
+**Map display** adjusts the window separately from zoom. Below 100% use the arrows to move by one twentieth of the spare space in any direction. The original nine quick positions remain. The app saves the style and standalone layouts separately. **Turn card** controls guidance.
+
+**General** explains the two CarPlay resolutions on compatible installations. Red marks your request and a green dot marks the incoming resolution while the map is visible. The standard input saves work. The larger input has 2.25 times the pixels and can sharpen text in large windows. Coverage depends on the phone app. Follow the restart prompt if present. Placement controls do not renegotiate the feed.
 
 | | |
 |---|---|
@@ -36,8 +42,10 @@ On iDrive 7 the **Maps on cluster** tile opens a full-screen page when the head 
 | Map display | ![](docs/page-map.png) |
 | Turn card | ![](docs/page-card.png) |
 | General | ![](docs/page-general.png) |
+| Presets | ![](docs/page-options.png) |
+| Beem-Net handoff | ![](docs/page-beem.png) |
 
-A **Video** row shows on the page only while a media source holds the map's outputs ([`docs/beem-net-media.md`](../../docs/beem-net-media.md)); the page does not start a player.
+**General → Beem-Net Video** hands off a live placement while parked. The instructions open in Maps. Start the video in Beem-Net as described in the [handoff guide](../../docs/beem-net-media.md). Maps never forwards video frames. A **Paused for media** status indicates released map outputs only.
 
 In the settings list, under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Choose **Layout preview** directly below **Show on** to open the full-screen page, where the preview shows how the window fits and how zoom crops the example map. If the full-screen page cannot open, the row changes to **Retry page** with a short reason. Select it while parked to try again without restarting the head unit.
 

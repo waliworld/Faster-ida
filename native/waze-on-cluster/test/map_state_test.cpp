@@ -63,7 +63,7 @@ int main()
     load_map_state(&c, path);
     ok("the state file's, over the configuration's", settings(c) == "0 3 95 140 1 85 -40 800 1");
     std::ofstream(path) << "cluster = 2\nhud = 1\nhud_width_pct = 10\n\nhud_offset_x = 900\nhud_offset_y = -20\n"
-                           "hud_fps = 30\ntarget = panel\ngarbage\nhud = yes\nhud_keep_shown = 2\ncluster_layout = 96\nhosted_layout = -1\nmap_zoom = 161\n";
+                           "hud_fps = 30\ntarget = panel\ngarbage\nhud = yes\nhud_keep_shown = 2\ncluster_layout = 4506\nhosted_layout = -1\nmap_zoom = 161\n";
     c = conf();
     c.define("hud_fps", "10");
     c.define("target", "map");

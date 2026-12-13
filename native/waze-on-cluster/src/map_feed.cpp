@@ -46,7 +46,7 @@ crk::QuadRect upper_rect(uint32_t sw, uint32_t sh, unsigned layout)
     const bool use_height = uint64_t(sw) * max_h <= uint64_t(sh) * max_w;
     const uint32_t w = use_height ? std::max(1u, uint32_t((uint64_t(sw) * max_h + sh / 2) / sh)) : max_w;
     const uint32_t h = use_height ? max_h : std::max(1u, uint32_t((uint64_t(sh) * max_w + sw / 2) / sw));
-    return {(kPanelWidth - w) * p.x_quarters / 4, (kStripTop - h) * p.y_quarters / 4, w, h};
+    return {(kPanelWidth - w) * p.x20 / 20, (kStripTop - h) * p.y20 / 20, w, h};
 }
 
 /* Why always_packed does not apply to a layer (MapFeed::unpacked_why_). */
@@ -490,11 +490,14 @@ void MapFeed::sync_card()
     }
 }
 
-void MapFeed::set_style(const MapStyle &style)
+void MapFeed::set_style(const MapStyle &style, bool request_panel)
 {
     const MapStyle old = cfg_.style;
     cfg_.style = style;
-    if (old.upper_panel != style.upper_panel) {
+    // A refused layer falls back to the map slot without erasing the
+    // preference. Only an explicit tap may retry it on this connection.
+    // use_upper still checks for a host, a compatible panel and disablement.
+    if (old.upper_panel != style.upper_panel || (request_panel && style.upper_panel && upper_refused_)) {
         upper_refused_ = false;
         if (upper_active_ != use_upper()) {
             remake_layer();
@@ -548,8 +551,8 @@ void MapFeed::place_cluster_map()
         q.w = (q.w * placement.size / 100) & ~3u;
         q.h = (q.h * placement.size / 100) & ~3u;
         const unsigned dx = cluster_area_.w - q.w, dy = cluster_area_.h - q.h;
-        q.x += (dx * placement.x_quarters / 4) & ~1u;
-        q.y += (dy * placement.y_quarters / 4) & ~1u;
+        q.x += (dx * placement.x20 / 20) & ~1u;
+        q.y += (dy * placement.y20 / 20) & ~1u;
     } else if (compact)
         cluster_layout_limited_ = true;
     if (lo_.x == (int)q.x && lo_.y == (int)q.y && lo_.w == q.w && lo_.h == q.h)
@@ -1067,6 +1070,8 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
         s.map_zoom = cfg_.map_zoom;
     s.style = cfg_.style;
     s.upper_supported = upper_supported_ && client_.connected();
+    s.upper_unavailable = s.upper_supported && cfg_.style.upper_panel && !s.hosted &&
+                          (!upper_active_ || upper_refused_);
     s.host_allows_card = !hosted() || host_.turn_card;
     if (layer_ && client_.connected() && !disabled() && cfg_.target == "map" &&
         (!hosted() || host_.shown) && !remake_ && refused_.empty()) {

@@ -79,6 +79,10 @@ const char kUnreadLocalConf[] = "/var/opt/waze-on-cluster/waze-on-cluster.local.
 std::string status_line(const FeedStatus &s, const char *turn_card, const char *turn_card_blocked,
                         const MapSource &source, bool live)
 {
+    // The original media client understands only 0..95. For a precise
+    // upper window give it the actual box, without a second layout pass.
+    const bool precise = s.cluster_layout >= kFineLayout;
+    const bool fine_upper = precise && s.style.upper_panel && !s.hosted;
     return "{\"ev\":\"status\",\"state\":" + json_escape(s.state) + ",\"target\":" + json_escape(s.target) +
            ",\"service_version\":" + json_escape(WOC_VERSION) + source.fields(live) +
            ",\"page\":" + json_escape(s.page) + ",\"reason\":" + json_escape(s.reason) +
@@ -88,7 +92,9 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
            ",\"guide_disabled\":" + (s.guide_disabled ? "1" : "0") +
            ",\"cluster\":" + (s.cluster ? "1" : "0") +
            ",\"map_held\":" + (s.map_held ? "1" : "0") +
-           ",\"cluster_layout\":" + std::to_string(s.cluster_layout) +
+           ",\"cluster_layout\":" + std::to_string(precise ? 0u : s.cluster_layout) +
+           (precise ? ",\"fine_layout\":" + std::to_string(s.cluster_layout) : "") +
+           (fine_upper ? ",\"fine_upper\":1" : "") +
            ",\"hosted_layout\":" + std::to_string(s.hosted_layout) +
            (s.map_zoom ? ",\"map_zoom\":" + std::to_string(s.map_zoom) : "") +
            ",\"layout_max\":" + std::to_string(kClusterLayoutMax) +
@@ -102,7 +108,8 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
                 ? ",\"map_window\":{\"x\":" + std::to_string(s.window_x) + ",\"y\":" + std::to_string(s.window_y) +
                       ",\"w\":" + std::to_string(s.window_w) + ",\"h\":" + std::to_string(s.window_h) + "}"
                 : "") +
-           (s.upper_supported ? std::string(",\"upper_panel\":") + (s.style.upper_panel ? "1" : "0") : "") +
+           (s.upper_supported ? std::string(",\"upper_panel\":") + (s.style.upper_panel && !fine_upper ? "1" : "0") : "") +
+           (s.upper_unavailable ? ",\"upper_unavailable\":1" : "") +
            ",\"card_scale\":" + std::to_string(s.style.scale) +
            ",\"card_align\":" + std::to_string(s.style.align) +
            ",\"host_allows_card\":" + (s.host_allows_card ? "1" : "0") +
@@ -134,7 +141,7 @@ public:
             feeds_->set_guide_hold(guide_->hide());
         } else if (cmd == "map-style" && msg.count("key") && msg.count("value")) {
             if (card_->adjust(msg.at("key"), msg.at("value")))
-                feeds_->set_style(card_->style());
+                feeds_->set_style(card_->style(), msg.at("key") == "upper_panel");
         } else if (cmd == "turn_card" && msg.count("mode") && card_->set(msg.at("mode"))) {
             /* the turn card over the map off, or where it goes (turn_card_setting.h) */
             log_info("turn card: %s", card_->name());
@@ -169,7 +176,7 @@ public:
             }
         } else if ((cmd == "cluster-layout" || cmd == "hosted-layout") && msg.count("layout")) {
             const std::string &layout = msg.at("layout");
-            if (!layout.empty() && layout.size() <= 2 &&
+            if (!layout.empty() && layout.size() <= 4 &&
                 std::all_of(layout.begin(), layout.end(), [](char c) { return c >= '0' && c <= '9'; })) {
                 const unsigned value = (unsigned)std::strtoul(layout.c_str(), nullptr, 10);
                 if (value <= kClusterLayoutMax)

@@ -8,7 +8,7 @@
  *   node tools/page_shot.js <out.png> [state] [tab] [language] [focus id]
  *
  * state: one of tools/page_fixtures.js (map, hosted, full, video, off,
- * connecting, hudError, cardBlocked); tab: cluster, map, card or general.
+ * fine, handoff, connecting, hudError, cardBlocked). Tabs include options.
  */
 const fs = require('fs');
 const zlib = require('zlib');

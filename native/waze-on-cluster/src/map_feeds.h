@@ -63,7 +63,7 @@ public:
     void set_cluster_layout(unsigned layout, bool for_host = false);
     void set_map_zoom(unsigned zoom);
     void set_canvas(uint32_t w, uint32_t h, bool gpu);
-    void set_style(const MapStyle &style);
+    void set_style(const MapStyle &style, bool request_panel = false);
     void set_hud(bool on);
     /* A feed takes frames: the cluster's, or the HUD's with its layer made
      * and not disabled. */

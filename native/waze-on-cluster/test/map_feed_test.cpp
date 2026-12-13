@@ -800,6 +800,10 @@ static void standalone_upper()
            s.upper_supported && !s.hosted && s.target == "panel" && s.window_x == (panoramic ? 0 : 228) && s.window_y == 0 &&
            s.window_w == (panoramic ? 1920u : 1464u) && s.window_h == 646 && r.drawing("panel", f, &pixels) && pixels);
         const auto *original = r.map_layer();
+        r.feed->set_style(style, true);
+        r.pump(100);
+        ok("a second upper request keeps the live layer", original && original == r.map_layer() &&
+           !r.st().upper_unavailable && r.st().target == "panel");
         bool inside = true;
         for (unsigned layout = 1; layout <= 95; ++layout) {
             r.feed->set_cluster_layout(layout, false);
@@ -809,6 +813,18 @@ static void standalone_upper()
                      b.window_y + b.window_h <= 646 && (panoramic || r.map_layer() == original);
         }
         ok("all 95 live placements stay above the strip", inside);
+        // All sizes, both extremes and rows between. Placement never
+        // resizes the source or extends through the protected strip.
+        for (unsigned layout = 96; layout <= 4505; ++layout) {
+            r.feed->set_cluster_layout(layout, false);
+            const auto b = r.st();
+            const unsigned x = (layout - 96) % 21, y = ((layout - 96) / 21) % 21;
+            inside = inside && b.window_w && b.window_h &&
+                     b.window_x == int((1920u - b.window_w) * x / 20) &&
+                     b.window_y == int((646u - b.window_h) * y / 20);
+            if (layout % 20 == 0) r.pump(10);
+        }
+        ok("4410 fine placements reach both edges and stop at the strip", inside);
         r.feed->set_cluster_layout(0, false);
         r.feed->set_map_zoom(150);
         r.pump(100);
@@ -825,10 +841,24 @@ static void standalone_upper()
         theme.host(host);
         r.pump(1500, &f);
         ok("style takes over standalone placement", r.st().hosted && r.st().window_w == 800 && r.st().window_h <= 400);
+        r.feed->set_cluster_layout(96, true);
+        r.pump(100, &f);
+        const auto start = r.st();
+        r.feed->set_cluster_layout(536, true);
+        r.pump(100, &f);
+        const auto end = r.st();
+        ok("fine placement moves inside the host and leaves the independent layout intact",
+           start.hosted && end.hosted && start.window_x < end.window_x && start.window_y < end.window_y &&
+           start.window_w == end.window_w && start.window_h == end.window_h &&
+           end.window_x + end.window_w <= 1200 && end.window_y + end.window_h <= 550 && end.cluster_layout == 0);
+        r.feed->set_cluster_layout(0, true);
         host.shown = false; host.hide = true;
         theme.host(host);
         r.pump(100);
-        ok("hidden style suppresses standalone output", r.st().hosted && !r.st().window_w);
+        r.feed->set_style(style, true);
+        r.pump(100);
+        ok("hidden style suppresses standalone output even during a retry",
+           r.st().hosted && !r.st().window_w && !r.st().upper_unavailable);
         theme.unhost("map");
         r.pump(1500, &f);
         ok("host release restores upper placement", !r.st().hosted && r.st().window_h == 646);

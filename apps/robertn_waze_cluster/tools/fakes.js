@@ -184,7 +184,11 @@ class FakeRender extends LineServer {
         if (this.clusterLayout !== null) s.cluster_layout = this.clusterLayout;
         if (this.hostedLayout !== null) s.hosted_layout = this.hostedLayout;
         if (this.mapZoom !== null) s.map_zoom = this.mapZoom;
-        if (this.style) Object.assign(s, this.style);
+        if (this.style) {
+            if (this.style.upper_panel != null)
+                s.target = this.hosted || (this.style.upper_panel && !this.style.upper_unavailable) ? 'panel' : 'map';
+            Object.assign(s, this.style);
+        }
         if (this.layoutMax !== undefined) s.layout_max = this.layoutMax;
         if (this.clusterLayoutLimited) s.cluster_layout_limited = 1;
         if (this.hosted) s.hosted = 1;

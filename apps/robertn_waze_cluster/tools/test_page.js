@@ -7,6 +7,7 @@
  * sockets pointed at tools/fakes.js.
  *
  *   node tools/build.js && node tools/test_page.js
+ *   node tools/test_page.js --input    # page, display and services connected
  *
  * Covers: XML and metadata order, first-screen layout states, HUD controls,
  * profile and phone controls, CarPlay and Android Auto states, and the
@@ -274,6 +275,195 @@ function runSource() {
         return FAKE_MODULES[request] || load.call(this, request, parent, isMain);
     };
     require(path.join(__dirname, '..', MANIFEST.modules[0]));
+}
+
+/* Run the actual entry point, controller, page and command sockets together.
+ * The two socket peers stand in for the head unit and the phone service. */
+async function inputTest() {
+    const render = new FakeRender(RSOCK), patch = new FakePatch(PSOCK);
+    const display = '/tmp/woc-display-' + process.pid + '.sock';
+    const caps = 5;
+    let peer, frames = 0;
+    const send = (type, values) => {
+        const b = Buffer.alloc(8 + 4 * values.length);
+        b.writeUInt32LE(type, 0); b.writeUInt32LE(4 * values.length, 4);
+        values.forEach((v, i) => b.writeUInt32LE(v, i * 4 + 8));
+        peer.write(b);
+    };
+    const server = net.createServer((s) => {
+        peer = s;
+        s.on('error', () => {});
+        let input = Buffer.alloc(0);
+        s.on('data', (chunk) => {
+            input = Buffer.concat([input, chunk]);
+            while (input.length >= 8 && input.readUInt32LE(4) + 8 <= input.length) {
+                const type = input.readUInt32LE(0), n = input.readUInt32LE(4);
+                input = input.slice(8 + n);
+                if (type === 1) {
+                    send(0x4d520101, [1, 1, caps, 0, 0, 0, 0, 108, 82, 1790, 638, 4096, 60000]);
+                    send(101, [4, 1920, 720, 1]);
+                    send(0x4d520102, [1, 0, 0]);
+                } else if (type === 3) send(0x4d520102, [1, 1, 1]);
+                else if (type === 7) { frames++; send(102, [frames, 10]); }
+            }
+        });
+    });
+    await new Promise((resolve, reject) => server.once('error', reject).listen(display, resolve));
+    await render.listen();
+    await patch.listen();
+    patch.res = SIZE;
+    patch.safe = null;
+    patch.announce('patched', 'high', null);
+    render.style = { upper_panel: 0, map_shape: 0, map_feather: 36, card_scale: 100, card_align: 1 };
+    render.mapZoom = 100;
+    render.layoutMax = 4505;
+    render.mapHeld = false;
+    render.hostedLayout = 0;
+    render.style.map_window = {x: 0, y: 0, w: 1088, h: 480};
+    render.stream(true);
+    runSource();
+    const app = OnlineApp.instance, page = app._page;
+    page.paths = [display];
+    const overview = byName.ST_OnlineApps_WazeClusterOverview;
+    const touch = (id) => {
+        const hit = typeof id === 'object' ? id : page.targets.find((r) => r.id === id);
+        assert(hit, 'missing target ' + id);
+        const pair = [1, 3].map((phase) => {
+            const m = Buffer.alloc(20);
+            m.writeUInt32LE(105, 0); m.writeUInt32LE(12, 4); m.writeUInt32LE(phase, 8);
+            m.writeFloatLE(hit.x + hit.w / 2, 12); m.writeFloatLE(hit.y + hit.h / 2, 16);
+            return m;
+        });
+        peer.write(Buffer.concat(pair));
+    };
+    try {
+        await until('entry ready', () => app._initialized && app._entryPage);
+        app.emit('entryPointExecute', APP_JSON.application.entryPoints[0].uuid);
+        await until('tile', () => rhmi.entries.length);
+        overview.emit('visible', { visible: true });
+        await until('interactive display', () => frames && page.front && page.model.canChoose && page.model.state === 'Showing');
+        touch('tab:general');
+        await until('full General page', () => page.ui.tab === 'general' && page.targets.some((r) => r.id === 'list'));
+        assert(page.model.general.carplay.state === 'Patched' && page.model.general.aa.state);
+        assert(page.last.length > 1024);
+        const options = page.targets.find((r) => r.id === 'list');
+        const opened = rhmi.opened.length;
+        touch(options);
+        await until('in-page presets', () => page.ui.tab === 'options');
+        touch(options);
+        await sleep(40);
+        assert.strictEqual(rhmi.opened.length, opened, 'no double tap through to the old list');
+        touch('preset:85');
+        await until('85% confirmed', () => render.clusterLayout === 1 && patch.map.cluster_layout === 1);
+        touch('go:map');
+        await until('map tab', () => page.ui.tab === 'map');
+        touch('move:right');
+        await until('fine placement right', () => render.clusterLayout === 96 + 441 * 7 + 21 * 10 + 11);
+        touch('move:up');
+        await until('fine placement up', () => render.clusterLayout === 96 + 441 * 7 + 21 * 9 + 11 &&
+            patch.map.cluster_layout === render.clusterLayout);
+        const independent = render.clusterLayout;
+        render.hosted = true;
+        render.hostedLayout = 1;
+        render.announce('showing', null);
+        await until('hosted position', () => page.model.hosted && page.model.map.fine);
+        touch('move:down');
+        await until('independent hosted control', () => render.hostedLayout === 96 + 441 * 7 + 21 * 11 + 10);
+        touch('tab:cluster');
+        await until('style only', () => page.targets.some(t => t.id === 'source:fit'));
+        touch('source:fit');
+        await until('fit style window', () => render.hostedLayout === 0 && patch.map.hosted_layout === 0);
+        assert.strictEqual(render.clusterLayout, independent);
+        assert.strictEqual(render.style.upper_panel, 0);
+        render.hosted = false;
+        render.announce('showing', null);
+        await until('standalone', () => page.targets.some(t => t.id === 'source:full'));
+        const relay = render._broadcast.bind(render);
+        render._broadcast = () => {};
+        touch('source:full');
+        await until('full requested', () => render.style.upper_panel === 1);
+        assert.notStrictEqual(page.model.source, 'full', 'preference is not a confirmed target');
+        touch('source:map');
+        await until('reversal before ack', () => render.style.upper_panel === 0);
+        render._broadcast = relay;
+        render.style.upper_panel = 1;
+        render.style.upper_unavailable = 1;
+        render.announce('showing', null);
+        await until('refusal visible', () => page.model.full === 'failed' && page.model.source === 'map');
+        const previous = render.count('map-style');
+        touch('source:full');
+        await until('retry from fallback', () => render.count('map-style') === previous + 1);
+        delete render.style.upper_unavailable;
+        render.announce('showing', null);
+        await until('standalone target', () => page.model.source === 'full');
+        touch('source:map');
+        await until('ordinary map back', () => page.model.source === 'map' && page.model.canHandoff);
+        touch('tab:general');
+        await until('Beem-Net button', () => page.targets.some(t => t.id === 'beem'));
+        touch('beem');
+        await until('Maps yields the control socket', () => page.model.handoff && !render._clients.size);
+        assert.strictEqual(render.count('hold-map'), 0);
+        assert(page.targets.some(t => t.id === 'resume'));
+        await sleep(470);
+        touch('resume');
+        await until('controls restored', () => page.model.canHandoff && render._clients.size === 1);
+        console.log('ok   presets, fine movement, independent host, refusal retry, Beem-Net handoff and return');
+        touch('tab:map');
+        await until('map control', () => page.ui.tab === 'map');
+        touch('zoom:up');
+        await until('zoom confirmed', () => render.mapZoom === 110 && patch.received.some((m) => m.cmd === 'map-zoom'));
+        console.log('ok   real touch -> General, map zoom -> both service sockets');
+        const publish = render._broadcast.bind(render);
+        render._broadcast = () => {};
+        touch('shape:2');
+        await until('first shape', () => render.style.map_shape === 2);
+        touch('shape:0');
+        await sleep(60);
+        touch('tab:card');
+        await until('card controls', () => page.ui.tab === 'card');
+        touch('card:bottom');
+        await until('bottom', () => render.turnCard === 'bottom');
+        touch('card:top');
+        await until('return to top without waiting', () => render.turnCard === 'top');
+        const beforeGuide = render.hide;
+        touch('guide');
+        await until('first guide change', () => render.hide !== beforeGuide);
+        await sleep(140);
+        touch('guide');
+        await until('reverse guide before service status', () => render.hide === beforeGuide);
+        render._broadcast = publish;
+        assert.strictEqual(render.style.map_shape, 0, 'return to Standard before the first service acknowledgement');
+        render.announce('showing', null);
+        console.log('ok   reselect the old shape and turn placement before acknowledgement');
+        const list = UI.containers['1'].name;
+        const opens = () => rhmi.opened.filter((name) => name === list).length;
+        const was = opens();
+        byName.wocZoomUp.emit('action');
+        app.emit('entryPointExecute', APP_JSON.application.entryPoints[0].uuid);
+        await sleep(40);
+        rhmi.emit('userEvent', { eventType: 'ACTION', sourceId: byName.wocZoomUp.id });
+        await sleep(20);
+        assert.strictEqual(opens(), was, 'underlying events and repeat tile actions never open the native list');
+        assert(page.visible && page.ui.tab === 'card');
+        assert.strictEqual(render.mapZoom, 110, 'an unseen control cannot alter zoom');
+        for (let i = 0; i < 6; i++) send(106, []);
+        await until('close received', () => !page.visible);
+        byName.wocZoomUp.emit('action');
+        await until('automatic return to same display', () => page.visible && page.ui.tab === 'card');
+        assert.strictEqual(opens(), was);
+        const count = opens();
+        send(103, [0]);
+        await until('refused frame opens the settings list', () => !page.visible && opens() > count);
+        assert.strictEqual(page.status, 'refused');
+        console.log('ok   knob recovery, no hidden command, renderer refusal falls back to native settings');
+    } finally {
+        page.close();
+        app._setVisible(false);
+        if (peer) peer.destroy();
+        server.close();
+        await render.close();
+        await patch.close();
+    }
 }
 
 /* ---- scenario ----------------------------------------------------------------- */
@@ -1391,7 +1581,7 @@ async function main() {
 }
 
 /* The app's sockets keep retrying, so the run ends here. */
-main().then(() => {
+(process.argv.includes('--input') ? inputTest() : main()).then(() => {
     console.log('all passed');
     exit(0);
 }, (err) => {

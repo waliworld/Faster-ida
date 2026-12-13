@@ -57,7 +57,7 @@
  *                                   collection at a time; the asker closing
  *                                   or patchd stopping kills it
  *                  {"cmd":"cluster","on":0|1}
- *                  {"cmd":"cluster-layout","cluster_layout":0..95}
+ *                  {"cmd":"cluster-layout","cluster_layout":0..4505}
  *                  {"cmd":"hud","on":0|1}
  *                  {"cmd":"hud-size","hud_width_pct":0|20..100}   (over 85 saved as 85)
  *                  {"cmd":"hud-pos","hud_x":-800..800,"hud_y":-800..800}
@@ -326,7 +326,7 @@ function rewriteConf(file, set, drop) {
 function mapValueOk(k, v) {
     var n = Number(v);
     if (k === 'map_zoom') return /^\d{3}$/.test(v) && n >= 100 && n <= 160;
-    if (k === 'cluster_layout' || k === 'hosted_layout') return /^\d{1,2}$/.test(v) && n <= 95;
+    if (k === 'cluster_layout' || k === 'hosted_layout') return /^\d{1,4}$/.test(v) && n <= 4505;
     return /^-?\d+$/.test(v) && (k === 'hud_width_pct' ? n === 0 || (n >= 20 && n <= 100)
         : /^hud_offset_/.test(k) ? n >= -800 && n <= 800 : n === 0 || n === 1);
 }
@@ -2659,7 +2659,7 @@ function handle(line, sock) {
         var layout = msg[key];
         var event = msg.cmd + '-reply';
         if (typeof layout !== 'number' || !mapValueOk(key, String(layout))) {
-            reply(sock, { ev: event, ok: false, reason: 'cluster layout must be a whole number from 0 to 95' });
+            reply(sock, { ev: event, ok: false, reason: 'cluster layout must be a whole number from 0 to 4505' });
             return;
         }
         var layoutSettings = {};

@@ -39,3 +39,34 @@ assert.deepStrictEqual(c.mediaWindow(200, 46), { target: 'panel', x: 550, y: 600
 c._onRender(Object.assign({}, s, { map_held: 1 }));
 assert.strictEqual(c.mediaWindow(1920, 646), null);
 c.close();
+
+// All legacy anchors round trip. Fine endpoints keep their exact offsets
+// through size changes and use the applied rectangle for the media fit.
+const fine = new WazeClusterControl({ log: { info() {}, warn() {}, error() {} } });
+fine.canChooseShownOn = () => true;
+const state = Object.assign({}, s, { target: 'panel', hosted: 0, hud: 0, layout_max: 4505,
+    cluster_layout: 0, upper_panel: 0, fine_upper: 1, map_window: {x: 540, y: 200, w: 860, h: 380} });
+for (let layout = 96; layout <= 4505; ++layout) {
+    const msg = Object.assign({}, state, { fine_layout: layout });
+    fine._onRender(msg);
+    assert.strictEqual(fine.clusterLayout(), layout);
+    assert.strictEqual(msg.upper_panel, 1);
+    const n = layout - 96;
+    assert.deepStrictEqual(fine.finePosition(), {x: n % 21, y: Math.floor(n / 21) % 21});
+    assert.strictEqual(fine.clusterPlacement().step, Math.floor(n / 441));
+}
+const media = fine.mediaWindow(320, 180);
+assert.deepStrictEqual(media, { target: 'panel', x: 632, y: 200, w: 676, h: 380 });
+const changes = [];
+fine.setClusterLayout = code => changes.push(code);
+fine.moveMap('down');
+fine.moveMap('right');
+fine.moveMap('left');
+fine.setClusterSizeStep(0);
+fine.setClusterSizeStep(10);
+assert.deepStrictEqual(changes, [4504, 536, 0]);
+fine._onRender(Object.assign({}, s, { layout_max: 95, cluster_layout: 1 }));
+fine.moveMap('down');
+assert.strictEqual(changes.length, 3, 'no fine commands for old services');
+fine.close();
+console.log('All 4410 precise placements and fine media fit passed');

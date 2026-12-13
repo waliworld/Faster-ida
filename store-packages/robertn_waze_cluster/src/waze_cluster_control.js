@@ -118,7 +118,10 @@ const HUD_SIZE_STEPS = (HUD_MAX_PCT - HUD_MIN_PCT) / HUD_STEP_PCT;
 const SHOWN_ON = ['cluster', 'hud', 'both', 'off'];
 const CLUSTER_MIN_SIZE = 50, CLUSTER_SIZE_STEPS = 10, CLUSTER_POSITION_COUNT = 9;
 const CLUSTER_LAYOUT_MAX = 5 + CLUSTER_POSITION_COUNT * CLUSTER_SIZE_STEPS;
-const validClusterLayout = (v) => Number.isInteger(v) && v >= 0 && v <= CLUSTER_LAYOUT_MAX;
+const FINE_LAYOUT = CLUSTER_LAYOUT_MAX + 1;
+const FINE_MAX = FINE_LAYOUT + 10 * 441 - 1;
+const X_ANCHOR = [10, 5, 15, 10, 10, 5, 15, 5, 15], Y_ANCHOR = [10, 10, 10, 5, 15, 5, 5, 15, 15];
+const validClusterLayout = (v) => Number.isInteger(v) && v >= 0 && v <= FINE_MAX;
 
 function layoutSupported(v, status) {
     return validClusterLayout(v) && (!status || v <= (status.layout_max || 5));
@@ -127,6 +130,13 @@ function layoutSupported(v, status) {
 /* Match cluster_layout.h and keep the installed 85% positions. */
 function clusterPlacement(v) {
     if (!validClusterLayout(v) || v === 0) return { step: CLUSTER_SIZE_STEPS, position: 0 };
+    if (v >= FINE_LAYOUT) {
+        const n = v - FINE_LAYOUT, x = n % 21, y = Math.floor(n / 21) % 21;
+        // Native dropdown uses the nearest anchor. The new page uses x and y.
+        const ax = x < 8 ? 5 : x > 12 ? 15 : 10, ay = y < 8 ? 5 : y > 12 ? 15 : 10;
+        const position = X_ANCHOR.findIndex((v, i) => v === ax && Y_ANCHOR[i] === ay);
+        return { step: Math.floor(n / 441), position, x, y };
+    }
     if (v <= 5) return { step: 7, position: v - 1 };
     return { step: Math.floor((v - 6) / CLUSTER_POSITION_COUNT), position: (v - 6) % CLUSTER_POSITION_COUNT };
 }
@@ -135,6 +145,12 @@ function layoutCode(step, position) {
     if (step === CLUSTER_SIZE_STEPS) return 0;
     if (step === 7 && position < 5) return 1 + position;
     return 6 + step * CLUSTER_POSITION_COUNT + position;
+}
+
+function fineCode(step, x, y) {
+    const anchor = X_ANCHOR.findIndex((v, i) => v === x && Y_ANCHOR[i] === y);
+    if (step === CLUSTER_SIZE_STEPS || anchor >= 0) return layoutCode(step, anchor);
+    return FINE_LAYOUT + step * 441 + y * 21 + x;
 }
 
 function sameWindow(a, b) {
@@ -786,7 +802,32 @@ class WazeClusterControl extends EventEmitter {
 
     setClusterSizeStep(step) {
         if (!this.customClusterLayout() || !Number.isInteger(step) || step < 0 || step > CLUSTER_SIZE_STEPS) return;
-        this.setClusterLayout(layoutCode(step, this.clusterPlacement().position));
+        const p = this.clusterPlacement();
+        this.setClusterLayout(p.x == null ? layoutCode(step, p.position) : fineCode(step, p.x, p.y));
+    }
+
+    finePosition() {
+        const p = this.clusterPlacement();
+        if (!this.canSetClusterLayout() || p.step === CLUSTER_SIZE_STEPS ||
+            !(this.renderStatus.layout_max >= FINE_MAX) || this.renderStatus.cluster_layout_limited) return null;
+        return { x: p.x == null ? X_ANCHOR[p.position] : p.x, y: p.y == null ? Y_ANCHOR[p.position] : p.y };
+    }
+
+    moveMap(direction) {
+        const at = this.finePosition();
+        if (!at) return;
+        if (direction === 'left') at.x--;
+        else if (direction === 'right') at.x++;
+        else if (direction === 'up') at.y--;
+        else if (direction === 'down') at.y++;
+        else return;
+        if (Math.min(at.x, at.y) < 0 || Math.max(at.x, at.y) > 20) return;
+        this.setClusterLayout(fineCode(this.clusterPlacement().step, at.x, at.y));
+    }
+
+    preset(percent) {
+        if (![70, 85, 100].includes(percent) || !this.customClusterLayout() || !this.canSetClusterLayout()) return;
+        this._setMapView(layoutCode((percent - 50) / 5, 0), 100);
     }
 
     setClusterPosition(position) {
@@ -851,12 +892,13 @@ class WazeClusterControl extends EventEmitter {
         return !this._loading() && validMapZoom(zoom) ? this._askedZoom || zoom : null;
     }
 
-    setMapStyle(key, value) {
+    setMapStyle(key, value, reverse = false) {
         const s = this.renderStatus;
         if (!s || this.clusterOn() !== true || this.render.link !== 'up') return;
         if (key === 'upper_panel') {
             if (s.upper_panel == null || s.hosted || !this.canChooseShownOn() ||
-                (value !== 0 && value !== 1) || value === s.upper_panel) return;
+                (value !== 0 && value !== 1) ||
+                (value === s.upper_panel && !reverse && !(value && s.upper_unavailable))) return;
             // Start with the whole source in the largest available window.
             if (value) this.resetMapView();
             this.render.send({ cmd: 'map-style', key, value: String(value) });
@@ -891,7 +933,7 @@ class WazeClusterControl extends EventEmitter {
         let areaW = Math.min(box.w, (panel ? 1920 : 1088) - x);
         let areaH = Math.min(box.h, (panel ? 646 : 480) - y);
         let pct = 100;
-        if (s && !s.hosted && s.upper_panel === 1 && panel) {
+        if (s && !s.hosted && s.upper_panel === 1 && panel && s.cluster_layout < FINE_LAYOUT) {
             // Use the whole upper area for this source and the confirmed placement.
             const p = clusterPlacement(s.cluster_layout_limited ? 0 : s.cluster_layout);
             pct = 50 + 5 * p.step;
@@ -919,6 +961,27 @@ class WazeClusterControl extends EventEmitter {
         if (sameWindow(this.mapWindow(), next)) return;
         this._window = next;
         this.emit('map-window', next);
+    }
+
+    // Beem-Net is a native map-control peer. It must acquire the sole
+    // writer itself after checking the foreground video and vehicle state.
+    canReleaseForMedia() {
+        const s = this.renderStatus;
+        return !!(this._isOpen && this.render.connected() && s && s.map_held === 0 && s.cluster === 1 &&
+            this.clusterOn() === true && this.mediaWindow(320, 180) && !this.hiddenByStyle() &&
+            !this._askedClusterLayout && !this._askedZoom && !this._askedShownOn);
+    }
+
+    releaseForMedia() {
+        if (!this.canReleaseForMedia()) return false;
+        this.render.close();
+        this.renderStatus = null;
+        this._noticeWindow(null);
+        return true;
+    }
+
+    resumeMaps() {
+        if (this._isOpen) this.render.open();
     }
 
     // Temporary ownership for a media adapter. Never save it in the driver's profile.
@@ -1234,8 +1297,8 @@ class WazeClusterControl extends EventEmitter {
 
     /* The card's mode by name (the full-screen page's three choices); the
      * render's next status shows it. */
-    setTurnCard(mode) {
-        if (this.canSetTurnCard() && TURN_CARD_MODES.indexOf(mode) >= 0 && mode !== this.turnCard()) {
+    setTurnCard(mode, current = this.turnCard()) {
+        if (this.canSetTurnCard() && TURN_CARD_MODES.indexOf(mode) >= 0 && mode !== current) {
             this.render.send({ cmd: 'turn_card', mode });
         }
     }
@@ -1276,9 +1339,8 @@ class WazeClusterControl extends EventEmitter {
 
     /* Flips the turn box's setting; the render's next status shows it.
      * Nothing while it is unavailable. */
-    toggleGuidance() {
-        const hide = this.hideGuidance();
-        if (hide !== null && !this.guidanceUnavailable()) {
+    toggleGuidance(hide = this.hideGuidance()) {
+        if (typeof hide === 'boolean' && this.hideGuidance() !== null && !this.guidanceUnavailable()) {
             this.render.send({ cmd: 'guide', hide: hide ? 0 : 1 });
         }
     }
@@ -1627,6 +1689,10 @@ class WazeClusterControl extends EventEmitter {
 
     _onRender(msg) {
         if (msg.ev === 'status') {
+            if (msg.fine_layout >= FINE_LAYOUT && layoutSupported(msg.fine_layout, msg)) {
+                msg.cluster_layout = msg.fine_layout;
+                if (msg.fine_upper && msg.upper_panel != null) msg.upper_panel = 1;
+            }
             const countersOnly = renderCountersOnly(this.renderStatus, msg);
             this.renderStatus = msg;
             if (!countersOnly) this._noticeWindow(msg);

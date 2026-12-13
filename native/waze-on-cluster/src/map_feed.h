@@ -167,6 +167,7 @@ struct FeedStatus {
     MapStyle style;
     bool feather_supported = false;
     bool upper_supported = false;
+    bool upper_unavailable = false;  /* saved upper preference fell back to the map slot */
     bool shape_supported = false;
     bool host_allows_card = true;
     int window_x = 0, window_y = 0;
@@ -231,7 +232,7 @@ public:
     void set_cluster_layout(unsigned layout, bool for_host = false);
     void set_map_zoom(unsigned zoom);
     void set_canvas(uint32_t w, uint32_t h, bool gpu);
-    void set_style(const MapStyle &style);
+    void set_style(const MapStyle &style, bool request_panel = false);
     /* The HUD map's size (FeedConfig::hud_width_pct), applied at once to a
      * map on the HUD. */
     void set_hud_width(unsigned pct);

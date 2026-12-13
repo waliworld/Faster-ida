@@ -3,6 +3,7 @@
 """Bakes the full-screen page's atlas for every language.
 
   python3 tools/page_atlas.py [--font <code>=<file> ...] [--only <code>]
+  python3 tools/page_atlas.py --guide-only  # reuse the other baked labels
 
 Writes package/config/page/shapes.bin and one <code>.bin per language ("en"
 is English). Each is an ASCII JSON line {"width", "height", "scale",
@@ -57,7 +58,7 @@ FONTS = {
     'zh-TW': '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
 }
 RTL = {'ar', 'he'}
-CORNER, LEVELS = 96, (0, 0.25, 0.5, 1, 2)
+CORNER, LEVELS = 96, (0, 0.25, 0.5, 1)
 
 
 def ease(t):
@@ -82,7 +83,7 @@ def shapes(face):
     # outside a corner of radius r whose edge fades in over f. level is f / r:
     # the page picks the nearest (src/mgu_page.js preview).
     for n, level in enumerate(LEVELS):
-        r, f = (CORNER, level * CORNER) if level <= 1 else (CORNER / level, CORNER)
+        r, f = CORNER, level * CORNER
 
         def hidden(x, y, r=r, f=f):
             d = r - ((r - x) ** 2 + (r - y) ** 2) ** 0.5 if x < r and y < r else min(x, y)
@@ -115,13 +116,24 @@ def shapes(face):
     out['s:arrow'] = icon(40, arrow)
     out['s:play'] = icon(40, play)
     out['s:turn'] = icon(40, turn)
+    out['s:times'] = icon(12, times)
     # the turn card's sample figures, in the page's own face
     font = face.at(round(30 * SCALE))
-    for text in ('200 m', '14:08'):
+    for text in ('200 m', '14:08', 'Beem-Net'):
         box = font.getbbox(text)
         im = Image.new('L', (box[2] - box[0] + 2, box[3] - box[1] + 2), 0)
         ImageDraw.Draw(im).text((1 - box[0], 1 - box[1]), text, font=font, fill=255)
         out['s:' + text] = im
+    # Beem-Net's own menu path. The picture stays in its foreground player.
+    for k, text in {
+        'classic': 'iDrive',
+        'media1': 'Open Beem-Net in Park',
+        'media2': 'Media & streaming  ›  Cluster',
+        'media3': 'Video in the Maps on Cluster layout',
+        'media4': 'Play a YouTube video in full screen'
+    }.items():
+        line = bake(face, text, 26, False, 'en', None)
+        out['s:' + k] = line.crop(line.getbbox())
     return out
 
 
@@ -132,6 +144,11 @@ def icon(size, paint):
     d = ImageDraw.Draw(big)
     paint(d, px * 4)
     return big.resize((px, px), Image.LANCZOS)
+
+
+def times(d, n):
+    for a, b in ((0.16, 0.84), (0.84, 0.16)):
+        stroke(d, n, [(a, 0.16), (b, 0.84)], 0.2)
 
 
 def stroke(d, n, points, width):
@@ -174,7 +191,13 @@ def icons():
                   width=round(0.07 * n))
         d.polygon([(0.5 * n, 0.38 * n), (0.6 * n, 0.62 * n), (0.5 * n, 0.56 * n), (0.4 * n, 0.62 * n)], fill=255)
 
-    return {'i:back': icon(24, back), 'i:check': icon(24, check), 'i:map': icon(44, phone), 'i:full': icon(44, full),
+    def up(d, n):
+        stroke(d, n, [(0.14, 0.48), (0.50, 0.12), (0.86, 0.48)], 0.10)
+        stroke(d, n, [(0.50, 0.16), (0.50, 0.92)], 0.10)
+
+    arrow = icon(26, up)
+    return {'i:up': arrow, 'i:left': arrow.rotate(90), 'i:down': arrow.rotate(180), 'i:right': arrow.rotate(270),
+            'i:back': icon(24, back), 'i:check': icon(24, check), 'i:map': icon(44, phone), 'i:full': icon(44, full),
             'i:video': icon(44, video), 'i:off': icon(44, off), 'i:hud': icon(32, hud)}
 
 
@@ -260,19 +283,52 @@ def trim(sprites):
     return {k: (im.crop((0, top, im.width, bottom)) if im.height == high else im) for k, im in sprites.items()}
 
 
+def pack_shapes(sprites):
+    """Fill gaps between the preview's square masks and wide captions.
+    Track the height of each column including a clear filtering margin.
+    Language sheets use shelves since their text has uniform heights.
+    """
+    top = [PAD] * WIDTH
+    edges = {PAD, WIDTH}
+    boxes = {}
+    # Place wide labels first, then squares by descending size, then thin strips.
+    def order(k):
+        w, h = sprites[k].size
+        return h - w, -h, k
+
+    for key in sorted(sprites, key=order):
+        w, h = sprites[key].size
+        span = w + PAD
+        candidates = edges | {x - span for x in edges}
+        y, x = min((max(top[x:x+span]), x) for x in candidates if PAD <= x <= WIDTH - span)
+        boxes[key] = [x, y, w, h]
+        top[x:x+span] = [y + h + PAD] * span
+        edges.update((x, x + span))
+    if max(top) > MAX_HEIGHT:
+        raise SystemExit('preview shapes exceed the page atlas')
+    sheet = Image.new('L', (WIDTH, max(top)), 0)
+    for key, im in sprites.items():
+        sheet.paste(im, tuple(boxes[key][:2]))
+    return boxes, sheet
+
+
 def pack(sprites):
     """Shelves, tallest first; None when they need more than MAX_HEIGHT rows."""
     order = sorted(sprites.items(), key=lambda kv: (-kv[1].height, -kv[1].width, kv[0]))
-    boxes, x, y, shelf = {}, PAD, PAD, 0
+    boxes, shelves, height = {}, [], PAD
     for key, im in order:
         if im.width + 2 * PAD > WIDTH:
             raise SystemExit('%r is %d px wide' % (key, im.width))
-        if x + im.width + PAD > WIDTH:
-            x, y, shelf = PAD, y + shelf + PAD, 0
+        # Reuse earlier gaps before starting another shelf.
+        for index, (x, y) in enumerate(shelves):
+            if x + im.width + PAD <= WIDTH:
+                break
+        else:
+            x, y, index = PAD, height, len(shelves)
+            shelves.append((x, y))
+            height += im.height + PAD
         boxes[key] = [x, y, im.width, im.height]
-        x += im.width + PAD
-        shelf = max(shelf, im.height)
-    height = y + shelf + PAD
+        shelves[index] = (x + im.width + PAD, y)
     if height > MAX_HEIGHT:
         return None
     sheet = Image.new('L', (WIDTH, height), 0)
@@ -287,6 +343,37 @@ def translate(words, key, derived):
         return words.get(key, key)
     text = words.get(source, source).replace('{0}', '').strip()
     return text.rstrip(':：').strip()
+
+
+def guide(code, face):
+    """One quad per line. Keep help separate from the native settings strings."""
+    with open(os.path.join(HERE, 'tools', 'page_guide.json'), encoding='utf-8') as f:
+        table = json.load(f)
+    items = table[code]
+    if isinstance(items, str):
+        items = table[items]
+    assert len(items) == len(table['keys'])
+    result = {}
+    for key, text in zip(table['keys'], items):
+        assert not (set(map(ord, face.lacks(text))) - FACES[''].cmap), (code, text)
+        px = 27 if key in ('quality', 'fit') else 23
+        im = bake(face, text, px, code in RTL, code.split('-')[0], None)
+        result['guide:' + key] = im.crop(im.getbbox())
+    return result
+
+
+def update_guide(code, face):
+    """Preserve all existing glyphs, even on a build host with different fonts."""
+    with open(os.path.join(OUT, code + '.bin'), 'rb') as f:
+        head = json.loads(f.readline())
+        page = Image.frombytes('L', (head['width'], head['height']), zlib.decompress(f.read()))
+    sprites = {k: page.crop((x, y, x+w, y+h)) for k, (x, y, w, h) in head['boxes'].items()
+               if not k.startswith('guide:')}
+    sprites.update(guide(code, face))
+    packed = pack(sprites)
+    if not packed:
+        raise SystemExit(code + ': guide exceeds the page atlas')
+    return packed, 1.0
 
 
 def build(code, words, spec, face):
@@ -309,6 +396,7 @@ def build(code, words, spec, face):
             px = round(spec['styles'][style] * SCALE)
             latin = FACES['']
             sprites.update(trim({'%s:%s' % (style, c): bake(latin, c, px, False, 'en', None) for c in chars}))
+        sprites.update(guide(code, face))
         packed = pack(sprites)
         if packed:
             return packed, fit
@@ -332,6 +420,9 @@ def main(argv):
         raise SystemExit('Pillow without libraqm: Arabic, Hebrew and Thai would not be set properly')
     fonts, only = dict(FONTS), None
     args = list(argv)
+    guide_only = '--guide-only' in args
+    if guide_only:
+        args.remove('--guide-only')
     while args:
         a = args.pop(0)
         if a == '--font':
@@ -345,10 +436,10 @@ def main(argv):
         spec = json.load(f)
     FACES[''] = Face(fonts[''])
     os.makedirs(OUT, exist_ok=True)
-    if not only:
+    if not only and not guide_only:
         fixed = shapes(FACES[''])
         fixed.update(icons())
-        boxes, sheet = pack(fixed)
+        boxes, sheet = pack_shapes(fixed)
         print('%-6s %4d rows  %6d bytes' % ('shapes', sheet.height, write('shapes', boxes, sheet)))
     codes = ['en'] + sorted(n[:-5] for n in os.listdir(os.path.join(HERE, 'locales')) if n.endswith('.json'))
     for code in codes:
@@ -360,7 +451,7 @@ def main(argv):
                 words = json.load(f)['words']
         path = fonts.get(code, fonts[''])
         face = FACES.setdefault(path, Face(path))
-        (boxes, sheet), fit = build(code, words, spec, face)
+        (boxes, sheet), fit = update_guide(code, face) if guide_only else build(code, words, spec, face)
         print('%-6s %4d rows  %6d bytes%s' % (code, sheet.height, write(code, boxes, sheet),
                                               '' if fit == 1 else '  (words at %d %%)' % round(fit * 100)))
 

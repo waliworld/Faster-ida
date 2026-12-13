@@ -12,9 +12,9 @@
  * glass. The preview draws no instrument: a glass, a light at each side where
  * the dials are, and the map's window. "General" has what is set once:
  * CarPlay's and Android Auto's patch with its state, a driver's own settings,
- * the restart a change waits for, and the way to the logs and to the settings
- * list ("All options": the HUD's size and place, Android Auto's zoom, the
- * capture). Colours and controls are MGU Styles' page's.
+ * the restart a change waits for, the media handoff and the logs.
+ * All options leads to the presets and the iDrive list (HUD, Android Auto
+ * zoom and other settings).
  *
  * The screen, touch routing and foreground gate are required. A missing
  * controller leaves touch available while Maps tries again in the background.
@@ -28,7 +28,7 @@
  *
  *   const page = new MguPage(log);
  *   page.on('action', (id, value) => ...);   // a choice was made (see ACTIONS)
- *   page.on('back', () => ...);              // "All options": the settings list
+ *   page.on('back', () => ...);              // explicit iDrive settings link
  *   page.on('logs', () => ...);              // "Logs"
  *   page.on('ready', (ok) => ...);           // false: the renderer went away
  *   if (await page.probe(appId)) page.show(model);
@@ -57,7 +57,7 @@ const REASONS = {
     'touch-routing': 'Touch unavailable', foreground: 'Foreground gate missing',
     assets: 'Page graphics unavailable', refused: 'Display request refused', 'bad-reply': 'Invalid display reply'
 };
-const PROBE_MS = 1500, SHOW_MS = 1500, GRAB_MS = 500, REOPEN_MS = 700, TAP_MS = 120;
+const PROBE_MS = 1500, KEEPALIVE_MS = 900, GRAB_MS = 500, REOPEN_MS = 300, TAP_MS = 120;
 /* the controller's push directions (its deflection byte) */
 const BODY_TOP = 88;     // below the top bar
 const TILT = { 1: 'N', 2: 'N', 4: 'E', 5: 'E', 7: 'S', 8: 'S', 10: 'W', 11: 'W' };
@@ -78,7 +78,8 @@ const ALIGNS = ['Move left', 'Centre', 'Move right'];
 const POSITIONS = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]];
 /**
  * What 'action' carries:
- *   'source' 'map' | 'full' | 'off'      'hud' (toggle)
+ *   'source' 'map' | 'full' | 'off' | 'fit'      'hud' (toggle)
+ *   'preset' 70 | 85 | 100    'moveMap' left | right | up | down    'handoff' | 'resume'
  *   'zoom' -1 | 1    'size' -1 | 1    'feather' -1 | 1    'shape' 0..3    'position' 0..8    'reset'
  *   'card' 'off' | 'bottom' | 'top'    'cardSize' -1 | 1    'cardAlign' 0..2    'example'    'guide' (toggle)
  *   'patch' 'carplay' | 'aa'    'unpatch' 'carplay' | 'aa'    'own' (toggle)    'restart'
@@ -326,7 +327,9 @@ function preview(p, s, ox, oy, k) {
     const corner = Math.max(radius, fade);
     if (corner > 0) {
         if (radius > 0) {
-            const levels = [0, 0.25, 0.5, 1, 2], ratio = fade / radius;
+            // fade <= h/4. For rounded corners the ratio is at most
+            // 1.5 (ties go to 1), for the other curves at most 0.5.
+            const levels = [0, 0.25, 0.5, 1], ratio = fade / radius;
             const level = levels.reduce((best, v, i) => (Math.abs(v - ratio) < Math.abs(levels[best] - ratio) ? i : best), 0);
             const tile = 's:corner' + level;
             S(tile + 'tl', x, y, corner, corner, under);
@@ -410,6 +413,10 @@ function compose(model, ui, atlas) {
             p.sprite(key, cx - size / 2, cy - size / 2, size, size, color);
         }
     };
+    const caption = (key, x, y, color, max) => {
+        const ratio = p.aspect('s:' + key), h = Math.min(20, max / ratio);
+        p.sprite('s:' + key, x, y - h / 2, h * ratio, h, color);
+    };
     const focused = (id) => ui.showFocus && ui.focus === id;
     /* something to touch: listed when enabled, ringed when the controller is on it */
     const target = (id, x, y, w, h, r, under, enabled, action, value) => {
@@ -426,16 +433,13 @@ function compose(model, ui, atlas) {
         /* (chosen: the one red, whole - as the tab in use on MGU Styles' page) */
         const fill = o.selected ? ACCENT : down ? PRESSED : o.enabled === false ? o.under : RAISED;
         d.rect(x, y, w, h, h / 2, fill);
-        const color = o.enabled === false && !o.selected ? DIM : o.selected ? WHITE : MUTED;
+        const color = o.enabled === false && !o.selected ? DIM : o.selected || down || o.action === 'back' ? WHITE : MUTED;
         if (o.resolution) {
             const cx = x + w / 2, cy = y + h / 2;
             p.number(o.resolution[0], cx - 32, cy, color);
             p.number(o.resolution[1], cx + 42, cy, color);
-            // Multiplication sign made of the same rounded strokes at every locale.
-            for (let j = -4; j <= 4; j += 2) {
-                d.rect(cx + 7 + j, cy - 1.5 + j, 3, 3, 1.5, color);
-                if (j) d.rect(cx + 7 + j, cy - 1.5 - j, 3, 3, 1.5, color);
-            }
+            // The two size choices reuse a single atlas glyph.
+            p.sprite('s:times', cx + 1, cy - 6, 12, 12, color);
             if (o.received) d.rect(x + 14, cy - 5, 10, 10, 5, OK);
         } else if (o.icon) {
             const tw = p.size('label', o.label, w - 76)[0];
@@ -481,12 +485,54 @@ function compose(model, ui, atlas) {
     tabRects.forEach((r) => pill('tab:' + r.id, r.x, 16, r.w, 56,
         { label: r.label, selected: ui.tab === r.id, under: INK, action: 'tab', value: r.id }));
     const light = model.light === 'ok' ? OK : model.light === 'warn' ? GOLD : MUTED;
-    const stateW = p.text('small', model.state, 1576, 44, light, 'r', 262);
+    const stateW = p.text(model.handoff ? 'label' : 'small', model.handoff ? 'Video' : model.state, 1576, 44, light, 'r', 262);
     d.rect(1576 - stateW - 24, 37, 14, 14, 7, light);
 
     /* ---- the choices, on the left ---- */
     const top = BODY_TOP, bottom = 584;
-    if (ui.tab === 'map') {
+    if (model.handoff) {
+        // Only the Beem-Net player knows when a video may be displayed.
+        // This screen acknowledges release of the Maps control connection.
+        d.rect(24, top, 760, bottom - top, 26, PANEL);
+        p.icon('i:video', 81, 146, 44, ROUTE);
+        caption('Beem-Net', 123, 146, WHITE, 256);
+        for (let i = 0; i < 4; i++) {
+            const cy = 221 + 74 * i;
+            d.rect(58, cy - 22, 44, 44, 22, RAISED);
+            p.number(i + 1, 80, cy, ROUTE);
+            caption('media' + (i + 1), 126, cy, WHITE, 608);
+        }
+        d.rect(808, top, 768, 376, 26, PANEL);
+        preview(p, Object.assign({}, model.sketch, {mode: 'video'}), 824, 150, 736 / 1096);
+        pill('resume', 808, 484, 768, 100, {label: 'Phone map', under: INK, action: 'resume'});
+        return { frame: d.frame(), targets };
+    }
+    if (ui.tab === 'options') {
+        // Presets only touch size, anchor and zoom for the current view.
+        d.rect(24, top, 760, bottom - top, 26, PANEL);
+        p.text('label', 'All options', 52, 134, WHITE, 'l', 460);
+        p.text('small', model.hosted ? 'Style window' : 'Cluster', 756, 134, MUTED, 'r', 220);
+        const m = model.map, can = m.size.can;
+        [70, 85, 100].forEach((v, i) => {
+            const x = 48 + i * 241, id = 'preset:' + v;
+            const chosen = m.size.v === v && (m.zoom.v === 100 || m.zoom.v == null) && m.position.i === 0;
+            const down = target(id, x, 179, 229, 159, 20, PANEL, can, 'preset', v);
+            d.rect(x, 179, 229, 159, 20, chosen ? CHOSEN : down ? PRESSED : RAISED);
+            d.rect(x + 29, 203, 171, 69, 10, BLACK);
+            d.rect(x + 114.5 - 74 * v / 100, 237.5 - 28 * v / 100, 148 * v / 100, 56 * v / 100, 6,
+                !can ? DIM : chosen ? ACCENT : 0x265276ff);
+            p.icon('i:map', x + 114.5, 237, 28, can ? WHITE : MUTED);
+            p.number(v + '%', x + 114.5, 303, can ? WHITE : DIM);
+        });
+        [['map', 'Map display'], ['card', 'Turn card'], ['general', 'General']].forEach(([key, label], i) =>
+            pill('go:' + key, 48 + i * 241, 366, 229, 70, {label, under: PANEL, action: 'tab', value: key}));
+        d.rect(48, 460, 712, 1, 0, LINE);
+        pill('optionsLogs', 48, 485, 218, 70, {label: 'Logs', under: PANEL, action: 'logs'});
+        const down = target('classic', 280, 485, 480, 70, 35, PANEL, true, 'back');
+        d.rect(280, 485, 480, 70, 35, down ? PRESSED : RAISED);
+        caption('classic', 312, 520, WHITE, 86);
+        p.text('label', 'All options', 573, 520, MUTED, 'c', 311);
+    } else if (ui.tab === 'map') {
         d.rect(24, top, 760, bottom - top, 26, PANEL);
         const m = model.map;
         stepper('zoom', top + 44, 'Map zoom', { down: m.zoom.can && m.zoom.v > 100, up: m.zoom.can && m.zoom.v < 160 },
@@ -502,7 +548,19 @@ function compose(model, ui, atlas) {
         SHAPES.forEach((label, i) => pill('shape:' + i, 48 + i * 181, top + 288, 169, 52,
             { label, selected: m.shape.i === i, enabled: m.shape.can, under: PANEL, action: 'shape', value: i }));
         d.rect(48, top + 358, 712, 1, 0, LINE);
-        p.text('label', 'Position', 52, top + 400, m.position.can ? WHITE : MUTED, 'l', 420);
+        p.text('label', 'Position', 52, top + 400, m.position.can ? WHITE : MUTED, 'l', m.fine ? 176 : 420);
+        if (m.fine) {
+            // Repeated taps advance one step. The nine original anchors
+            // remain absolute shortcuts, including centre.
+            const at = m.fine;
+            const dirs = [['left', at.x > 0], ['up', at.y > 0], ['down', at.y < 20], ['right', at.x < 20]];
+            dirs.forEach(([dir, can], i) => {
+                const x = 238 + 76 * i, y = top + 393;
+                const down = target('move:' + dir, x, y, 66, 68, 18, PANEL, can, 'moveMap', dir);
+                d.rect(x, y, 66, 68, 18, down ? PRESSED : RAISED);
+                p.icon('i:' + dir, x + 33, y + 34, 26, can ? WHITE : DIM);
+            });
+        }
         if (m.positionNote) p.text('small', m.positionNote, 52, top + 432, MUTED, 'l', 440);
         // row by row, so the knob walks the grid as it reads
         POSITIONS.map((at, i) => [at, i]).sort((u, v) => u[0][1] - v[0][1] || u[0][0] - v[0][0]).forEach(([[dx, dy], i]) => {
@@ -571,25 +629,31 @@ function compose(model, ui, atlas) {
         /* the last row: the restart a change waits for (only then), the logs, and the settings list */
         const last = [g.restart && { id: 'restart', label: 'Restart head unit', enabled: g.restart.can, action: 'restart' },
             { id: 'logs', label: 'Logs', action: 'logs' },
-            { id: 'list', label: 'All options', action: 'back' }].filter(Boolean);
+            { id: 'list', label: 'All options', action: 'tab', value: 'options' }].filter(Boolean);
         const lw = (712 - 12 * (last.length - 1)) / last.length;
         last.forEach((b, i) => pill(b.id, 48 + i * (lw + 12), bottom - 76, lw, 56,
-            { label: b.label, enabled: b.enabled, under: PANEL, action: b.action }));
+            { label: b.label, enabled: b.enabled, under: PANEL, action: b.action, value: b.value }));
     } else {
         const rows = [
             { id: 'map', icon: 'i:map', title: 'Phone map', sub: model.hosted ? 'Style window' : 'Standard', enabled: model.canChoose },
-            model.full && { id: 'full', icon: 'i:full', title: 'Full screen',
-                sub: model.full === 'style' ? 'Set by cluster style' : 'Upper panel (covers gauges)',
-                enabled: model.canChoose && model.full === 'ok' },
+            model.full === 'style'
+                ? { id: 'fit', icon: 'i:full', title: 'fit', sub: 'Set by cluster style',
+                    enabled: model.canChoose && model.canFit, shown: true }
+                : model.full && { id: 'full', icon: 'i:full', title: 'Full screen',
+                    sub: model.full === 'failed' ? 'Unavailable' : 'Upper panel (covers gauges)',
+                    enabled: model.canChoose },
             model.video && { id: 'video', icon: 'i:video', title: 'Video', sub: 'Paused for media', enabled: false, shown: true },
             { id: 'off', icon: 'i:off', title: 'Off', enabled: model.canChoose }
         ].filter(Boolean);
         const rowH = Math.min(150, (bottom - top - 16 * (rows.length - 1)) / rows.length);
         rows.forEach((row, i) => {
             const y = top + i * (rowH + 16), chosen = model.source === row.id, id = 'source:' + row.id;
-            const down = target(id, 24, y, 760, rowH, 24, INK, row.enabled && !chosen, 'source', row.id);
+            const pending = model.pendingSource === row.id;
+            const reverse = chosen && model.pendingSource && !pending;
+            if (pending) row.sub = 'Starting…';
+            const down = target(id, 24, y, 760, rowH, 24, INK, row.enabled && !pending && (!chosen || reverse), 'source', row.id);
             // the chosen row stays a place the controller can rest on
-            if (row.enabled && chosen) target(id, 24, y, 760, rowH, 24, INK, true, null);
+            if (row.enabled && (pending || (chosen && !reverse))) target(id, 24, y, 760, rowH, 24, INK, true, null);
             if (chosen) d.rect(24, y, 760, rowH, 24, ACCENT);
             d.rect(chosen ? 26 : 24, chosen ? y + 2 : y, chosen ? 756 : 760, chosen ? rowH - 4 : rowH, chosen ? 22 : 24,
                 chosen ? CHOSEN : down ? PRESSED : PANEL);
@@ -598,11 +662,13 @@ function compose(model, ui, atlas) {
             d.rect(48, cy - side / 2, side, side, 20, chosen ? ACCENT : RAISED);
             p.icon(row.icon, 48 + side / 2, cy, 44, chosen ? WHITE : live ? MUTED : DIM);
             const tx = 48 + side + 26;
-            p.text('label', row.title, tx, row.sub ? cy - 15 : cy, live ? WHITE : DIM, 'l', 500);
+            p.text(row.id === 'fit' ? 'guide' : 'label', row.title, tx, row.sub ? cy - 15 : cy, live ? WHITE : DIM, 'l', 500);
             if (row.sub) p.text('small', row.sub, tx, cy + 17, live ? MUTED : DIM, 'l', 520);
             if (chosen) {
                 d.rect(716, cy - 20, 40, 40, 20, ACCENT);
                 p.icon('i:check', 736, cy, 24, WHITE);
+            } else if (row.id === 'fit' && model.fitted) {
+                p.number('100%', 706, cy, OK);
             } else if (row.enabled) {
                 d.rect(716, cy - 20, 40, 40, 20, EDGE);
                 d.rect(719, cy - 17, 34, 34, 17, down ? PRESSED : PANEL);
@@ -613,21 +679,57 @@ function compose(model, ui, atlas) {
     /* ---- the cluster, on the right, and the tab's one more control under it ---- */
     const extra = ui.tab === 'map' ? { id: 'reset', label: 'Reset map view', enabled: model.map.reset }
         : ui.tab === 'card' ? { id: 'example', label: 'Show an example', enabled: model.card.example }
-        : ui.tab === 'cluster' && model.hud ? { id: 'hud' } : null;
-    const cardBottom = extra ? 464 : bottom;
+        : ui.tab === 'cluster' ? { id: 'cluster' } : { id: 'media' };
+    const cardBottom = 464;
     d.rect(808, top, 768, cardBottom - top, 26, PANEL);
-    p.text('small', model.hosted ? 'Style window' : 'Cluster', 836, top + 27, MUTED, 'l', 400);
-    const k = 736 / 1096;
-    preview(p, model.sketch, 824, top + 48 + Math.max(0, (cardBottom - top - 64 - 366 * k) / 2), k);
-    if (extra && extra.id === 'hud') {
+    if (ui.tab === 'general' && model.general.phoneSize) {
+        // The requested size and the live feed can differ after a change.
+        // Match the selection and receipt indicators on the left.
+        const size = model.general.phoneSize;
+        p.text('guide', 'quality', 840, 130, WHITE, 'l', 694);
+        [1088, 1632].forEach((width, i) => {
+            const y = 196 + i * 82, chosen = size.large === !!i;
+            d.rect(836, y - 32, 712, 64, 16, chosen ? CHOSEN : RAISED);
+            if (chosen) d.rect(836, y - 19, 5, 38, 2, ACCENT);
+            p.number(width, 901, y, chosen ? WHITE : MUTED);
+            p.text('guide', i ? 'large' : 'standard', 963, y, WHITE, 'l', 562);
+        });
+        d.rect(840, 339, 704, 1, 0, LINE);
+        d.rect(844, 369, 12, 12, 6, OK);
+        p.text('guide', 'live', 875, 375, WHITE, 'l', 663);
+        p.text('guide', 'zoom', 844, 421, MUTED, 'l', 698);
+    } else {
+        p.text('small', model.hosted ? 'Style window' : 'Cluster', 836, top + 27, MUTED, 'l', 400);
+        const k = 736 / 1096;
+        preview(p, model.sketch, 824, top + 48 + Math.max(0, (cardBottom - top - 64 - 366 * k) / 2), k);
+    }
+    if (extra.id === 'cluster') {
+        // The native list must be reachable even when the service is missing
+        // or the General page cannot open. It owns the same settings.
         const h = model.hud;
-        const down = target('hud', 808, 484, 768, 100, 26, INK, h.can, 'hud');
-        d.rect(808, 484, 768, 100, 26, down ? PRESSED : PANEL);
-        p.icon('i:hud', 852, 534, 32, h.can ? MUTED : DIM);
-        p.text('label', 'HUD (experimental)', 888, h.note ? 520 : 534, h.can ? WHITE : MUTED, 'l', 540);
-        if (h.note) p.text('small', h.note, 888, 550, MUTED, 'l', 540);
-        toggle(1464, 512, h.on, h.can);
-    } else if (extra) {
+        if (h) {
+            const down = target('hud', 808, 484, 472, 100, 26, INK, h.can, 'hud');
+            d.rect(808, 484, 472, 100, 26, down ? PRESSED : PANEL);
+            p.icon('i:hud', 844, 534, 32, h.can ? MUTED : DIM);
+            p.text('label', 'HUD (experimental)', 876, h.note ? 518 : 534, h.can ? WHITE : MUTED, 'l', 280);
+            if (h.note) p.text('small', h.note, 876, 553, MUTED, 'l', 280);
+            toggle(1172, 512, h.on, h.can);
+        }
+        pill('options', h ? 1296 : 808, 484, h ? 280 : 768, 100,
+            { label: 'All options', under: INK, action: 'tab', value: 'options' });
+    } else if (extra.id === 'media') {
+        const can = model.canHandoff && !model.video;
+        const pressed = target('beem', 808, 484, 768, 100, 26, INK, can, 'handoff');
+        d.rect(808, 484, 768, 100, 26, pressed ? PRESSED : can ? RAISED : PANEL);
+        p.icon('i:video', 856, 534, 42, can ? ROUTE : MUTED);
+        caption('Beem-Net', 900, 534, WHITE, 174);
+        p.text('label', 'Video', 1090, 534, can ? WHITE : MUTED, 'l', 188);
+        if (can) {
+            p.text('label', 'Cluster', 1486, 534, WHITE, 'r', 183);
+            p.icon('i:right', 1526, 534, 26, WHITE);
+        } else p.text('small', model.video ? 'Paused for media' : 'Unavailable', 1548, 534,
+            model.video ? GOLD : MUTED, 'r', 260);
+    } else {
         pill(extra.id, 808, 484, 768, 100, { label: extra.label, enabled: extra.enabled, under: INK, action: extra.id });
     }
     return { frame: d.frame(), targets };
@@ -802,6 +904,7 @@ class MguPage extends EventEmitter {
                             this.visible = false;
                             this.last = null;
                             this.ccu = null;
+                            this.ui.pressed = null;
                             this._paint();
                             prior.destroy();
                         }
@@ -887,7 +990,7 @@ class MguPage extends EventEmitter {
     }
 
     _paint() {
-        if (!this.ready || !this.wanted || !this.model) return;
+        if (this.acting || !this.ready || !this.wanted || !this.model) return;
         let made = compose(this.model, this.ui, this.atlas);
         this.targets = made.targets;
         if (this._settle()) {
@@ -910,7 +1013,12 @@ class MguPage extends EventEmitter {
         const show = packet(M.SHOW, words(1));
         this.socket.write(Buffer.concat([packet(M.CLAIM, claim), show]));
         clearInterval(this.showTimer);
-        this.showTimer = setInterval(() => this.socket && this.socket.write(show), SHOW_MS);
+        // SHOW also raises a layer. A quiet touch-only page keeps its
+        // connection alive without taking focus back from another app.
+        const idle = packet(M.GRAB, words(0));
+        this.showTimer = setInterval(() => {
+            if (this.socket && !this.grabbing && !this.socket.destroyed) this.socket.write(idle);
+        }, KEEPALIVE_MS);
         this.showTimer.unref();
         this._grab(this.front && this.controller);
         this._retryController();
@@ -946,6 +1054,7 @@ class MguPage extends EventEmitter {
         this.ccu = null;
         this.ui.pressed = null;
         this.ui.showFocus = false;
+        this.pageTouch = null;
     }
 
     _lost() {
@@ -979,27 +1088,38 @@ class MguPage extends EventEmitter {
         } else if (type === M.STATE && body.length >= 12) {
             this._front(!!body.readUInt32LE(8));
         } else if (type === M.CLOSED) {
+            // A burst of close notifications must not postpone the same
+            // recovery indefinitely, or show the page after the user left.
+            if (!this.visible || !this.wanted) return;
             // hidden by the renderer (a touch it gave to the HMI): shown again unless the page was left
             this._stopRetry();
             this._grab(false);
             this.visible = false;
+            this.ccu = null;
+            this.ui.pressed = null;
             this.last = null;
             clearInterval(this.showTimer);
             clearTimeout(this.reopenTimer);
             this.reopenTimer = setTimeout(() => this._paint(), REOPEN_MS);
         } else if (type === M.ERROR) {
+            // A refused atlas or frame can leave the previous image on
+            // screen while the app is already using another set of targets.
             this.log.warn('Maps page renderer: ' + body.toString('utf8').replace(/\0+$/, ''));
+            this.status = 'refused';
+            this._lost();
         }
     }
 
     _front(front) {
         if (this.front === front) return;
+        const release = this.ui.pressed !== null;
         this.front = front;
         this.ccu = null;
         this.ui.pressed = null;
         if (!front) this._stopRetry();
         if (this.visible) this._grab(front && this.controller);
         if (front) this._retryController();
+        if (release && this.visible) this._paint();
     }
 
     _at(x, y) {
@@ -1011,6 +1131,13 @@ class MguPage extends EventEmitter {
         const hit = this._at(x, y);
         const before = this.ui.pressed, shown = this.ui.showFocus;
         if (phase === 1) {
+            // All options and a different action can occupy the same
+            // coordinates. Don't pass a second tap on to the new page.
+            const last = this.pageTouch;
+            if (last && Date.now() - last.time < 450 && Math.abs(x - last.x) < 48 && Math.abs(y - last.y) < 36) {
+                this.ui.pressed = null;
+                return;
+            }
             this.ui.pressed = hit ? hit.id : null;
             this.ui.showFocus = false;
         } else if (phase === 2) {
@@ -1019,7 +1146,10 @@ class MguPage extends EventEmitter {
             this.ui.pressed = null;
             if (hit && hit.id === before) {
                 this.ui.focus = hit.id;
+                if (hit.action === 'handoff' || (hit.action === 'tab' && hit.value === 'options'))
+                    this.pageTouch = { x, y, time: Date.now() };
                 this._act(hit);
+                return;
             }
         }
         if (this.ui.pressed !== before || this.ui.showFocus !== shown) this._paint();
@@ -1027,14 +1157,20 @@ class MguPage extends EventEmitter {
 
     /* The knob, its press and its pushes (rotary counter, push button, deflection). */
     _controller(knob, push, tilt) {
+        if (!this.visible) return;
+        // A report can carry a valid rotary count without push/tilt data.
+        // Missing fields neither cancel a held button nor start a new one.
         const last = this.ccu;
-        this.ccu = { knob, push, tilt };
-        if (!this.visible || (push === 15 && tilt === 15)) return;
-        let turn = last ? ((knob - last.knob + 32768) & 0xffff) - 32768 : 0;
+        const previous = last && last.knob;
+        const count = knob === 0xffff ? previous : knob;
+        const down = push === 1 || push === 2;
+        const direction = TILT[tilt];
+        this.ccu = { knob: count, down: down || (push !== 0 && !!(last && last.down)),
+            dir: direction || (tilt === 0 ? null : last && last.dir) };
+        let turn = previous != null && count != null ? ((count - previous + 32768) & 0xffff) - 32768 : 0;
         if (Math.abs(turn) > 64) turn = 0;
-        const down = (v) => v === 1 || v === 2;
-        const pressed = down(push) && !(last && down(last.push));
-        const pushed = TILT[tilt] && !(last && TILT[last.tilt] === TILT[tilt]) ? TILT[tilt] : null;
+        const pressed = down && !(last && last.down);
+        const pushed = direction && !(last && last.dir === direction) ? direction : null;
         if (!turn && !pressed && !pushed) return;
         if (!this.ui.showFocus) {
             // the first touch of the controller shows where it is
@@ -1053,7 +1189,7 @@ class MguPage extends EventEmitter {
         }
         if (pressed) {
             const hit = this.targets.find((r) => r.id === this.ui.focus);
-            if (hit) this._act(hit);
+            if (hit) return this._act(hit);
         }
         this._paint();
     }
@@ -1084,14 +1220,25 @@ class MguPage extends EventEmitter {
     }
 
     _act(hit) {
+        // One action may emit several synchronous model updates. Paint
+        // only once, after the command and the new focus have settled.
+        this.acting = true;
+        try { this._dispatch(hit); }
+        finally {
+            this.acting = false;
+            this._paint();
+        }
+    }
+
+    _dispatch(hit) {
         const now = Date.now();
         if (hit.id === this.tapped.id && now >= this.tapped.at && now - this.tapped.at < TAP_MS) return;
         this.tapped = { id: hit.id, at: now };
         if (!hit.action) return;
         if (hit.action === 'tab') {
             this.ui.tab = hit.value;
+            if (this.model.handoff) this.emit('action', 'resume');
             this.ui.focus = hit.id;
-            this._paint();
         } else if (hit.action === 'back' || hit.action === 'logs') {
             this.emit(hit.action);
         } else {

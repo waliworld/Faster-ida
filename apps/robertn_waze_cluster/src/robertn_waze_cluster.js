@@ -211,6 +211,10 @@ class WazeClusterApp extends OnlineApp {
         this._pageWish = null;
         this._page.on('ready', (ready) => {
             if (!ready && this._page.why && this._visible && !this._shutdownPromise) {
+                if (this._handoff) {
+                    this._handoff = false;
+                    this._control.resumeMaps();
+                }
                 this._pageUnfit = true;
                 this._pageWhy = this._page.why;
                 this._render();
@@ -523,7 +527,12 @@ class WazeClusterApp extends OnlineApp {
     _press(name, handler, row) {
         // A touch-only session leaves the knob with BMW. Never run an
         // action from the invisible four-button state underneath the page.
-        if (this._page.visible && [OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS].includes(name)) return;
+        if (this._page.visible || this._page.wanted ||
+            (!this._pages.overview && [OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS].includes(name))) {
+            // A second event from the covered menu is never permission
+            // to switch the screen. All options has its own touch target.
+            return;
+        }
         const now = Date.now();
         const last = this._lastPress[name];
         // A different menu choice is a new action, even in the duplicate delivery window.
@@ -594,6 +603,9 @@ class WazeClusterApp extends OnlineApp {
         if (this._shutdownPromise || !this.rhmiApplication || !uuid) {
             return Promise.resolve();
         }
+        // Repeated selection of the tile already in front must not tear
+        // down the display, re-register the state or reopen the old menu.
+        if (this._visible && this._pages.overview && this._page.visible && this._page.front) return Promise.resolve();
         this._sawForeground = true;
         /* the tile opens the first page, whichever page the app was left on;
          * its stack change may have come first and opened the Logs page's socket */
@@ -701,6 +713,10 @@ class WazeClusterApp extends OnlineApp {
         if (visible) {
             this._shownPage = page;
         }
+        if (visible && page !== 'overview' && this._handoff) {
+            this._handoff = false;
+            this._control.resumeMaps();
+        }
         if (page === 'overview') {
             if (visible) this._showPage();
             else this._page.hide();
@@ -744,6 +760,12 @@ class WazeClusterApp extends OnlineApp {
             this._page.close();
             this._pageUnfit = false;
             this._bounced = false;
+            this._pageAsked = {};
+            this._pageWish = null;
+            clearTimeout(this._pageAskedTimer);
+            clearTimeout(this._panelTimer);
+            this._hadPanel = false;
+            this._handoff = false;
         }
         if (this._shutdownPromise || this._visible === visible) {
             return;
@@ -838,7 +860,7 @@ class WazeClusterApp extends OnlineApp {
     /* A choice the page made that the service confirms in its status: shown at once, until the
      * status says the same or PAGE_ASKED_MS passed. */
     _pageAsk(field, value) {
-        this._pageAsked[field] = { value, until: Date.now() + PAGE_ASKED_MS };
+        this._pageAsked[field] = { value, sentFrom: this._control.renderStatus, until: Date.now() + PAGE_ASKED_MS };
         clearTimeout(this._pageAskedTimer);
         this._pageAskedTimer = setTimeout(() => this._renderPage(), PAGE_ASKED_MS + 50);
         if (this._pageAskedTimer.unref) this._pageAskedTimer.unref();
@@ -847,45 +869,74 @@ class WazeClusterApp extends OnlineApp {
     _pageSaid(field, value) {
         const asked = this._pageAsked[field];
         if (!asked) return value;
-        if (asked.value === value || Date.now() > asked.until) {
+        // A quick A -> B -> A can match the old A still on screen. Only
+        // a subsequent status can acknowledge the new request.
+        if ((asked.sentFrom !== this._control.renderStatus && asked.value === value) || Date.now() > asked.until) {
             delete this._pageAsked[field];
             return value;
         }
         return asked.value;
     }
 
-    /* "Phone map" or "Full screen" was chosen: the cluster on first, then the panel the choice
-     * names once the service shows the map there (it takes the panel only while the map is on). */
+    // While Off the service has no cluster feed to report panel support.
+    // Wait for its first connected status. Never carry a request into a host.
     _pagePanel() {
-        const wish = this._pageWish, rs = this._control.renderStatus || {};
+        const wish = this._pageWish, c = this._control, rs = c.renderStatus;
         if (!wish) return;
-        if (Date.now() > wish.until || !Number.isInteger(rs.upper_panel) || rs.hosted || this._control.clusterOn() === false) {
+        if (!rs || rs.hosted || rs.map_held || c.clusterOn() === false || Date.now() >= wish.until) {
             this._pageWish = null;
-        } else if (rs.cluster === 1 && rs.upper_panel === wish.panel) {
-            this._pageWish = null;
-        } else if (rs.cluster === 1 && Date.now() - wish.sent > 1500) {
-            wish.sent = Date.now();
-            this._control.setMapStyle('upper_panel', wish.panel);
+        } else if (rs.cluster === 1 && Number.isInteger(rs.upper_panel)) {
+            if (!wish.sent && c.canChooseShownOn()) {
+                if (wish.reverse || rs.upper_panel !== wish.panel || (wish.panel && rs.upper_unavailable)) {
+                    wish.sent = rs;
+                    c.setMapStyle('upper_panel', wish.panel, wish.reverse);
+                } else this._pageWish = null;
+            } else if (wish.sent && wish.sent !== rs && rs.upper_panel === wish.panel) {
+                this._pageWish = null;
+            }
         }
+        if (!this._pageWish) clearTimeout(this._panelTimer);
     }
 
     _pageAction(name, value) {
         const c = this._control, rs = c.renderStatus || {};
         logger.info(`PAGE ACTION ${name}${value === undefined ? '' : ' ' + value}`);
         const style = (key, field, v) => {
-            if (v === undefined || v === rs[field]) return;
+            if (v === undefined || v === this._pageSaid(field, rs[field])) return;
             this._pageAsk(field, v);
             c.setMapStyle(key, v);
         };
         try {
-            if (name === 'source' && c.canChooseShownOn()) {
+            if (name === 'handoff') {
+                // Beem-Net already has the renderer client and Park checks.
+                // Release only our control connection. No frame forwarding,
+                // map hold, auto-start or background task in Maps.
+                if (!this._handoff && this._pageModel().canHandoff) {
+                    this._handoff = c.releaseForMedia();
+                }
+            } else if (name === 'resume') {
+                if (this._handoff) {
+                    this._handoff = false;
+                    c.resumeMaps();
+                }
+            } else if (this._handoff) {
+                return;
+            } else if (name === 'source' && c.canChooseShownOn()) {
                 const hud = c.hudOn() === true;
-                if (value === 'off') {
+                if (value === 'fit') {
+                    if (rs.hosted && !rs.map_held && !c.hiddenByStyle() && c.canResetMapView()) c.resetMapView();
+                } else if (value === 'off') {
+                    clearTimeout(this._panelTimer);
                     this._pageWish = null;
                     c.showOn(hud ? 'hud' : 'off');
                 } else if (value === 'map' || value === 'full') {
-                    if (Number.isInteger(rs.upper_panel) && !rs.hosted) {
-                        this._pageWish = { panel: value === 'full' ? 1 : 0, until: Date.now() + 6000, sent: 0 };
+                    if (!rs.hosted && !rs.map_held && (Number.isInteger(rs.upper_panel) || rs.cluster === 0)) {
+                        const panel = value === 'full' ? 1 : 0, old = this._pageWish;
+                        const reverse = !!(old && old.sent && old.panel !== panel);
+                        this._pageWish = { panel, reverse, until: Date.now() + 6000, sent: null };
+                        clearTimeout(this._panelTimer);
+                        this._panelTimer = setTimeout(() => this._renderPage(), 6050);
+                        this._panelTimer.unref();
                     }
                     if (c.clusterOn() !== true) c.showOn(hud ? 'both' : 'cluster');
                     this._pagePanel();
@@ -897,6 +948,10 @@ class WazeClusterApp extends OnlineApp {
                 c.zoomMap(10 * value);
             } else if (name === 'size') {
                 c.setClusterSizeStep(c.clusterPlacement().step + value);
+            } else if (name === 'moveMap') {
+                c.moveMap(value);
+            } else if (name === 'preset') {
+                c.preset(value);
             } else if (name === 'position') {
                 c.setClusterPosition(value);
             } else if (name === 'shape') {
@@ -906,9 +961,10 @@ class WazeClusterApp extends OnlineApp {
             } else if (name === 'reset') {
                 c.resetMapView();
             } else if (name === 'card') {
-                if (c.canSetTurnCard() && value !== c.turnCard()) {
+                const current = this._pageSaid('turn_card', c.turnCard());
+                if (rs.host_allows_card !== 0 && c.canSetTurnCard() && value !== current) {
                     this._pageAsk('turn_card', value);
-                    c.setTurnCard(value);
+                    c.setTurnCard(value, current);
                 }
             } else if (name === 'cardSize') {
                 style('scale', 'card_scale', CARD_SCALES[CARD_SCALES.indexOf(this._pageSaid('card_scale', rs.card_scale)) + value]);
@@ -933,8 +989,9 @@ class WazeClusterApp extends OnlineApp {
             } else if (name === 'guide') {
                 const hide = c.hideGuidance();
                 if (hide !== null && !c.guidanceUnavailable()) {
-                    this._pageAsk('hide_bmw_guidance', hide ? 0 : 1);
-                    c.toggleGuidance();
+                    const current = this._pageSaid('hide_bmw_guidance', hide ? 1 : 0);
+                    this._pageAsk('hide_bmw_guidance', current ? 0 : 1);
+                    c.toggleGuidance(current === 1);
                 }
             }
         } catch (err) {
@@ -948,12 +1005,15 @@ class WazeClusterApp extends OnlineApp {
         const c = this._control, rs = c.renderStatus || {};
         const clusterOn = c.clusterOn(), hudOn = c.hudOn(), canChoose = c.canChooseShownOn();
         const hosted = !!rs.hosted, held = !!rs.map_held, on = clusterOn === true;
-        const panelKnown = Number.isInteger(rs.upper_panel);
-        const panel = !panelKnown || hosted ? 0 : this._pageWish ? this._pageWish.panel : rs.upper_panel;
+        if (rs.cluster === 1 && !held && rs.state !== 'starting') this._hadPanel = Number.isInteger(rs.upper_panel);
+        const panelKnown = Number.isInteger(rs.upper_panel) || (!on && this._hadPanel);
+        const failed = !hosted && rs.upper_unavailable === 1;
+        // A saved preference alone says nothing about the actual destination.
+        const panel = !hosted && !failed && rs.upper_panel === 1 && rs.target === 'panel' ? 1 : 0;
         const source = clusterOn === null ? null : !on ? 'off' : held ? 'video' : panel === 1 ? 'full' : 'map';
         const state = clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
             : held ? 'Paused for media' : c.hiddenByStyle() ? 'Hidden by style'
-            : rs.state === 'showing' ? 'Showing' : rs.state === 'starting' ? 'Starting…' : rs.state === 'frozen' ? 'Frozen'
+            : this._pageWish ? 'Starting…' : rs.state === 'showing' ? 'Showing' : rs.state === 'starting' ? 'Starting…' : rs.state === 'frozen' ? 'Frozen'
             : rs.state === 'error' || rs.state === 'unsupported' ? 'Unavailable' : 'Waiting for the phone';
         const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' ? 'warn' : 'idle';
 
@@ -979,7 +1039,7 @@ class WazeClusterApp extends OnlineApp {
         const states = PATCH_STATES();
         const patchRow = (text, patch, remove) => {
             const said = states.find((pair) => pair[0] === text);
-            const key = said ? said[1] : null;
+            const key = said ? said[1] : 'Unavailable';
             return { state: key, patch, remove,
                 light: key === 'Patched' ? 'ok' : /^(Failed|Update needed|Partly patched|Changed by another tool)/.test(key || '') ? 'warn' : 'idle' };
         };
@@ -994,15 +1054,21 @@ class WazeClusterApp extends OnlineApp {
         };
         return {
             general,
+            handoff: !!this._handoff,
+            canHandoff: !this._handoff && !this._pageWish && on && c.canReleaseForMedia(),
             state, light, canChoose, source, hosted, video: held && on,
-            full: !panelKnown ? null : hosted ? 'style' : 'ok',
+            full: hosted ? 'style' : !panelKnown ? null : failed ? 'failed' : 'ok',
+            fitted: hosted && on && !held && !c.hiddenByStyle() && layout === 0 && zoom === 100,
+            canFit: hosted && !held && !c.hiddenByStyle() && c.canResetMapView(),
+            pendingSource: this._pageWish ? (this._pageWish.panel ? 'full' : 'map') : null,
             hud: hudOn === null ? null : { on: hudOn, can: canChoose, note: hudOn && c.hudDisabled() ? 'Disabled after errors' : null },
             map: {
                 zoom: { v: on ? zoom : null, can: c.canSetMapZoom() },
                 size: { v: adjustable ? size : null, can: adjustable && canLayout }, note: sizeNote,
                 feather: { i: featherValue === null ? null : FEATHERS.indexOf(featherValue), v: featherValue, can: featherValue !== null },
                 shape: { i: shape, can: shape !== null },
-                position: { i: adjustable ? (limited ? 0 : placement.position) : null, can: adjustable && canLayout && layout !== 0 },
+                fine: c.finePosition(),
+                position: { i: adjustable ? (limited ? 0 : placement.x != null ? null : placement.position) : null, can: adjustable && canLayout && layout !== 0 },
                 positionNote: adjustable && canLayout && layout === 0 ? 'Reduce size to move' : null,
                 reset: c.canResetMapView()
             },
@@ -1014,7 +1080,9 @@ class WazeClusterApp extends OnlineApp {
             guide: hide === null ? null : { on: this._pageSaid('hide_bmw_guidance', hide ? 1 : 0) === 1 && !guideOff, can: !guideOff && clusterOn !== false },
             sketch: {
                 mode: !on ? 'off' : held ? 'video' : c.hiddenByStyle() ? 'hidden' : panel === 1 ? 'full' : 'map',
-                zoom: zoom || 100, size, dx, dy, hosted,
+                zoom: zoom || 100, size, hosted,
+                dx: limited || placement.x == null ? dx : placement.x / 5 - 2,
+                dy: limited || placement.y == null ? dy : placement.y / 5 - 2,
                 window: panel === 1 && rs.target === 'panel' ? c.mapWindow() : null,
                 shape: shape || 0, feather: featherValue || 0,
                 card: mode, cardScale: scale || 100, align: align === null ? 1 : align,
@@ -1365,6 +1433,7 @@ class WazeClusterApp extends OnlineApp {
         this._pages.overview = false;
         this._page.close();
         clearTimeout(this._pageAskedTimer);
+        clearTimeout(this._panelTimer);
         this._profiles.stop();
         this._shutdownPromise = this._qr.chain
             .then(() => {

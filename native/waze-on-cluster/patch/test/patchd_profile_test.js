@@ -498,9 +498,11 @@ var A = 'a1b2c3d4-0000-4000-8000-000000000001', B = 'a1b2c3d4-0000-4000-8000-000
     r = await ask({ cmd: 'profile', id: A });
     ok('back to A: kept shown, changed', r.ok && r.own && r.changed && r.settings.hud_keep_shown === 1 &&
         await when(function () { return state().hud_keep_shown === 1; }), JSON.stringify(r));
+    r = await ask({ cmd: 'cluster-layout', cluster_layout: 4505, profile: A, own: 1 });
+    ok('furthest fine position persists', r.ok && state().cluster_layout === 4505 && profiles().own[A].cluster_layout === 4505);
     r = await ask({ cmd: 'cluster-layout', cluster_layout: 3, profile: A, own: 1 });
     ok('layout saved for A with no projection action', r.ok && state().cluster_layout === 3 && profiles().own[A].cluster_layout === 3);
-    r = await ask({ cmd: 'cluster-layout', cluster_layout: 96, profile: A, own: 1 });
+    r = await ask({ cmd: 'cluster-layout', cluster_layout: 4506, profile: A, own: 1 });
     ok('invalid layout leaves A’s setting intact', !r.ok && state().cluster_layout === 3);
     r = await ask({ cmd: 'hosted-layout', hosted_layout: 79, profile: A, own: 1 });
     ok('hosted layout saves separately for A', r.ok && state().hosted_layout === 79 && state().cluster_layout === 3 &&

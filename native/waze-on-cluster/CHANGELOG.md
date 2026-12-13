@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.16.18
+
+- Add 21 positions on each axis for each compact size, saved separately for the style and standalone layouts. Existing placements keep the same coordinates. The Beem-Net player can fit the video to a precise upper window using its existing protocol.
+
+- Report a fallback to the normal map slot separately from a saved Full screen preference. A fresh Full screen request can retry after a refusal, while a live or hosted layer stays in place.
+
 ## 1.16.17
 
 - Save logs can include the Maps page startup result, display handshake time and number of controller retries. Older apps can still save logs.

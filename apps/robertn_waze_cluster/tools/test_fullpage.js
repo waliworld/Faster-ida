@@ -48,6 +48,14 @@ codes.concat('shapes').forEach((code) => {
     const a = MguPage.readAtlas(fs.readFileSync(path.join(PAGE_DIR, code + '.bin')));
     ok(a.width === 1024 && a.height <= 512 && a.pixels.length === a.width * a.height, `${code}: 1024 wide, at most 512 rows`);
     ok(a.id % 2 === 1 && a.id !== 1, `${code}: an id of its own (not 1, the removed Layout preview's, which a renderer may still hold)`);
+    if (code === 'shapes') {
+        const boxes = Object.values(a.boxes);
+        boxes.forEach(([x, y, w, h], i) => {
+            boxes.slice(i + 1).forEach(([l, t, sw, sh]) =>
+                ok(l >= x + w + 2 || x >= l + sw + 2 || t >= y + h + 2 || y >= t + sh + 2,
+                    'clear filtering margin between preview sprites'));
+        });
+    }
     ids.add(a.id);
     Object.keys(a.boxes).forEach((k) => {
         const [x, y, w, h] = a.boxes[k];
@@ -92,7 +100,7 @@ codes.forEach((code) => {
     const asked = new Set();
     const seen = { boxes: new Proxy(atlas.boxes, { get: (boxes, k) => { if (typeof k === 'string' && !boxes[k]) asked.add(k); return boxes[k]; } }),
         ids: atlas.ids, scale: atlas.scale, parts: atlas.parts };
-    Object.keys(fixtures.STATES).forEach((state) => TABS.forEach((tab) => {
+    Object.keys(fixtures.STATES).forEach((state) => TABS.concat('options').forEach((tab) => {
         const where = `${code} ${state} ${tab}`;
         const made = MguPage.compose(fixtures.STATES[state](), { tab, focus: 'tab:' + tab, showFocus: true, pressed: null }, seen);
         ok(made.frame.length < 8192, `${where}: a small draw list (${made.frame.length} bytes)`);
@@ -109,7 +117,7 @@ codes.forEach((code) => {
                 `${where}: ${r.id} and ${q.id} do not overlap`));
         });
         ok(TABS.every((x) => made.targets.some((r) => r.id === 'tab:' + x)), `${where}: the tabs`);
-        ok(made.targets.some((r) => r.id === 'list') === (tab === 'general'),
+        ok(made.targets.some((r) => r.id === 'list') === (tab === 'general' && state !== 'handoff'),
             `${where}: the settings list is one button on "General", and on no other tab`);
     }));
     eq(Array.from(asked), [], `${code}: nothing asked of the atlas that it lacks`);
@@ -121,15 +129,18 @@ codes.forEach((code) => {
     const targets = (state, tab) => MguPage.compose(fixtures.STATES[state](), { tab, focus: null, showFocus: false, pressed: null }, atlas)
         .targets.filter((r) => r.action).map((r) => r.id);
     const pageWide = ['tab:cluster', 'tab:map', 'tab:card', 'tab:general'];
-    eq(targets('map', 'cluster'), pageWide.concat(['source:full', 'source:off', 'hud']), 'the map shows: the whole panel, off and the HUD can be chosen');
-    eq(targets('hosted', 'cluster'), pageWide.concat(['source:off', 'hud']), 'in a style\'s window the whole panel is not on offer');
-    eq(targets('video', 'cluster'), pageWide.concat(['source:map', 'source:full', 'source:off', 'hud']), 'a media source holds the map: its row shows, and is no button');
-    eq(targets('connecting', 'cluster'), pageWide, 'before the service has spoken nothing can be chosen');
+    eq(targets('map', 'cluster'), pageWide.concat(['source:full', 'source:off', 'hud', 'options']), 'the map shows: the whole panel, off and the HUD can be chosen');
+    eq(targets('hosted', 'cluster'), pageWide.concat(['source:off', 'hud', 'options']), 'in a style\'s window the whole panel is not on offer');
+    eq(targets('video', 'cluster'), pageWide.concat(['source:map', 'source:full', 'source:off', 'hud', 'options']), 'a media source holds the map: its row shows, and is no button');
+    eq(targets('connecting', 'cluster'), pageWide.concat(['options']), 'native controls are available before the service has spoken');
     eq(targets('off', 'map'), pageWide, 'off: nothing of the map to set');
-    eq(targets('hudError', 'cluster'), pageWide.concat(['source:full', 'source:off']), 'the HUD disabled after errors is no switch');
+    eq(targets('hudError', 'cluster'), pageWide.concat(['source:full', 'source:off', 'options']), 'the HUD disabled after errors is no switch');
     ok(targets('map', 'map').indexOf('position:4') >= 0 && targets('full', 'map').indexOf('position:4') < 0, 'at full size the map cannot be moved');
     eq(targets('map', 'general'), pageWide.concat(['unpatch:carplay', 'phoneSize:1', 'patch:aa', 'own', 'logs', 'list']),
         'General: only what a patch\'s state allows, a driver\'s own settings, the logs and the list');
+    eq(targets('fine', 'map').filter(id => id.startsWith('move:')), ['move:left', 'move:up', 'move:down', 'move:right'], 'all four fine actions');
+    eq(targets('fine', 'options').filter(id => id.startsWith('preset:')), ['preset:70', 'preset:85', 'preset:100'], 'three complete presets');
+    ok(targets('fine', 'options').includes('beem') && targets('fine', 'cluster').includes('source:fit'), 'handoff and fit are usable');
     const large = fixtures.merge(fixtures.base(), { general: { phoneSize: { large: true, can: true, received: 1632 } } });
     const sizeActions = () => MguPage.compose(large, {tab: 'general'}, atlas).targets.filter(r => r.action === 'phoneSize').map(r => r.value);
     eq(sizeActions(), [false], 'Native Large can return to the standard size');
@@ -264,6 +275,10 @@ async function main() {
         const primary = page.socket;
         await until('unsuccessful controller retry', () => page.retries === 1 && !page.pending && page.retryTimer);
         ok(page.visible && page.socket === primary, 'a failed retry keeps the touch page');
+        const heartbeats = received.filter((m) => m.type === 0x4d520002);
+        ok(heartbeats.length && heartbeats.every((m) => !m.body.readUInt32LE(0)),
+            'touch-only sends the idle heartbeat without ever requesting the controller');
+        eq(received.filter((m) => m.type === 3).length, 1, 'idle does not raise the app again');
         page.hide();
         ok(!page.retryTimer && !page.grabbing, 'a hidden page stops retries');
         page.close();
@@ -370,6 +385,11 @@ async function main() {
         await tap('own');
         await tap('logs');
         await tap('list');
+        eq(page.ui.tab, 'options', 'All options stays in the app');
+        const oldList = page.targets.find((r) => r.id === 'classic');
+        ok(oldList, 'a separate native list link remains');
+        await sleep(460);
+        await tap('classic');
         eq(events, [['hud', undefined], ['phoneSize', true], ['unpatch', 'carplay'], ['patch', 'aa'], ['own', undefined], ['logs'], ['back']],
             'the HUD switch; General: the patches, a driver\'s own settings, the logs and the way to the list');
         await tap('tab:cluster');
@@ -416,6 +436,17 @@ async function main() {
         await sleep(20);
         eq(events.length, 1, 'no controller behind the message: nothing');
 
+        const index = page.targets.findIndex((r) => r.id === edge);
+        controller(1, 15, 15);
+        await until('valid knob step with no press or tilt reading', () => page.ui.focus === page.targets[index + 1].id);
+        const focus = page.ui.focus;
+        const counter = knob;
+        knob = 0xffff;
+        controller(0, 15, 15);
+        knob = counter;
+        controller(0, 0, 0);
+        await sleep(30);
+        eq(page.ui.focus, focus, 'invalid counter is ignored');
         /* a finger hides the controller's ring again */
         touchAt(1, 5, 590);
         await until('the ring gone', () => !page.ui.showFocus);

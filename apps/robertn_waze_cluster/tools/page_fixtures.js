@@ -41,6 +41,9 @@ const merge = (a, b) => {
 
 const STATES = {
     map: () => base(),
+    fine: () => merge(base(), { canHandoff: true, canFit: true, hosted: true, full: 'style',
+        map: {fine: {x: 10, y: 10}}, sketch: {hosted: true} }),
+    handoff: () => merge(base(), {handoff: true, light: 'idle'}),
     /* inside MGU Styles (or another style): its window, the whole panel not on offer */
     hosted: () => merge(base(), { hosted: true, full: 'style', map: { size: { v: 100, can: false }, note: 'Set by cluster style',
         position: { can: false }, positionNote: 'Set by cluster style' }, sketch: { hosted: true, size: 100 } }),
