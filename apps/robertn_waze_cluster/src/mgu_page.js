@@ -4,19 +4,22 @@
  * The app's own page over the whole screen, drawn by the head unit's GPU
  * renderer (mgu-render/1) and worked by touch and by the iDrive controller.
  *
- * It is the app's first page: what goes on the cluster as one choice (the
- * phone's map in its window, the map over the whole upper panel, off; the
- * video row shows while a media source holds the map), the HUD switch, the
- * map's zoom, size, place, shape and soft edges, the turn card, and a preview
- * beside them of where the map sits on the cluster's glass. The preview draws
- * no instrument: a glass, a light at each side where the dials are, and the
- * map's window. The settings list stays for the patch, the phone and the logs
- * ("All options"). Colours and controls are MGU Styles' page's.
+ * It is the app's first page, and what the tile opens: what goes on the
+ * cluster as one choice (the phone's map in its window, the map over the whole
+ * upper panel, off; the video row shows while a media source holds the map),
+ * the HUD switch, the map's zoom, size, place, shape and soft edges, the turn
+ * card, and a preview beside them of where the map sits on the cluster's
+ * glass. The preview draws no instrument: a glass, a light at each side where
+ * the dials are, and the map's window. "General" has what is set once:
+ * CarPlay's and Android Auto's patch with its state, a driver's own settings,
+ * the restart a change waits for, and the way to the logs and to the settings
+ * list ("All options": the HUD's size and place, Android Auto's zoom, the
+ * capture). Colours and controls are MGU Styles' page's.
  *
  * Only where the renderer says all of: an iDrive 7 screen (1920x720), touch
  * routed to apps, the controller gate (so the knob can be held while the page
  * shows) and the foreground gate. Anywhere else probe() answers false and
- * nothing is sent: the app keeps its list, without the row that opens this page.
+ * nothing is sent: the app opens its list, without the row that opens this page.
  *
  * The page is 1600x600 logical px (1.2 screen px each, as MGU Styles' page).
  * A frame is one small draw list (three operations: clear, rounded rectangles
@@ -27,7 +30,8 @@
  *
  *   const page = new MguPage(log);
  *   page.on('action', (id, value) => ...);   // a choice was made (see ACTIONS)
- *   page.on('back', () => ...);              // "All options", or pushed left at the edge
+ *   page.on('back', () => ...);              // "All options": the settings list
+ *   page.on('logs', () => ...);              // "Logs"
  *   page.on('ready', (ok) => ...);           // false: the renderer went away
  *   if (await page.probe(appId)) page.show(model);
  *   page.update(model);                      // whenever the app's state changed
@@ -57,7 +61,9 @@ const INK = 0x070b11ff, PANEL = 0x121b25ff, RAISED = 0x1c2835ff, PRESSED = 0x2b3
 const WHITE = 0xe8f0f6ff, MUTED = 0x8d9aa6ff, DIM = 0x55626eff, LINE = 0x1e2a36ff, EDGE = 0x2a3846ff;
 const OK = 0x3ddc84ff, ACCENT = 0xff263dff, GOLD = 0xffb020ff, CHOSEN = 0x1f1319ff, ROUTE = 0x62b4eaff;
 
-const TABS = [['cluster', 'Cluster'], ['map', 'Map display'], ['card', 'Turn card']];
+const TABS = [['cluster', 'Cluster'], ['map', 'Map display'], ['card', 'Turn card'], ['general', 'General']];
+/* the patch's rows on "General": the model's key, and the name (a product's, the same in every language) */
+const PATCHES = [['carplay', 'CarPlay'], ['aa', 'Android Auto']];
 const SHAPES = ['Standard', 'Square', 'Rounded', 'Capsule'];
 const CARD_MODES = [['off', 'Off'], ['bottom', 'Below the arrow'], ['top', 'At the top']];
 const ALIGNS = ['Move left', 'Centre', 'Move right'];
@@ -68,6 +74,7 @@ const POSITIONS = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], 
  *   'source' 'map' | 'full' | 'off'      'hud' (toggle)
  *   'zoom' -1 | 1    'size' -1 | 1    'feather' -1 | 1    'shape' 0..3    'position' 0..8    'reset'
  *   'card' 'off' | 'bottom' | 'top'    'cardSize' -1 | 1    'cardAlign' 0..2    'example'    'guide' (toggle)
+ *   'patch' 'carplay' | 'aa'    'unpatch' 'carplay' | 'aa'    'own' (toggle)    'restart'
  */
 
 /* The page's own words, in the atlas by their English (tools/page_words.json);
@@ -432,17 +439,15 @@ function compose(model, ui, atlas) {
     d.clear(INK);
 
     /* ---- the top bar ---- */
-    const listW = Math.min(250, p.size('label', 'All options')[0] + 78);
-    pill('list', 24, 16, listW, 56, { label: 'All options', icon: 'i:back', under: INK, action: 'back' });
     let tabX = 1256;
     const tabRects = TABS.slice().reverse().map(([id, label]) => {
-        const w = Math.min(230, p.size('label', label)[0] + 56);
+        const w = Math.min(214, p.size('label', label)[0] + 52);
         tabX -= w;
         const rect = { id, label, x: tabX, w };
         tabX -= 12;
         return rect;
     }).reverse();
-    p.text('title', 'Maps on cluster', 24 + listW + 28, 44, WHITE, 'l', tabRects[0].x - (24 + listW + 28) - 28);
+    p.text('title', 'Maps on cluster', 32, 44, WHITE, 'l', tabRects[0].x - 32 - 28);
     tabRects.forEach((r) => pill('tab:' + r.id, r.x, 16, r.w, 56,
         { label: r.label, selected: ui.tab === r.id, under: INK, action: 'tab', value: r.id }));
     const light = model.light === 'ok' ? OK : model.light === 'warn' ? GOLD : MUTED;
@@ -497,6 +502,38 @@ function compose(model, ui, atlas) {
             toggle(676, top + 372, g.on, g.can);
         }
         if (c.note) p.text('small', c.note, 52, top + 462, MUTED, 'l', 700);
+    } else if (ui.tab === 'general') {
+        d.rect(24, top, 760, bottom - top, 26, PANEL);
+        const g = model.general;
+        /* a patch: its name, Patch and Remove patch beside it, its state under them */
+        PATCHES.forEach(([key, name], i) => {
+            const y = top + 16 + i * 118, row = g[key];
+            p.text('label', name, 52, y + 30, WHITE, 'l', 250);
+            pill('patch:' + key, 320, y + 4, 212, 52,
+                { label: 'Patch', enabled: row.patch, under: PANEL, action: 'patch', value: key });
+            pill('unpatch:' + key, 544, y + 4, 216, 52,
+                { label: 'Remove patch', enabled: row.remove, under: PANEL, action: 'unpatch', value: key });
+            if (row.state) {
+                const c = row.light === 'ok' ? OK : row.light === 'warn' ? GOLD : MUTED;
+                d.rect(52, y + 76, 12, 12, 6, c);
+                p.text('small', row.state, 76, y + 82, row.light === 'idle' ? MUTED : c, 'l', 680);
+            }
+            d.rect(48, y + 108, 712, 1, 0, LINE);
+        });
+        const oy = top + 252;
+        const down = target('own', 36, oy, 736, 68, 18, PANEL, g.own.can, 'own');
+        if (down) d.rect(36, oy, 736, 68, 18, PRESSED);
+        p.text('label', 'Own settings for this driver', 52, oy + (g.own.note ? 22 : 34), g.own.can ? WHITE : MUTED, 'l', 590);
+        if (g.own.note) p.text('small', g.own.note, 52, oy + 50, GOLD, 'l', 590);
+        toggle(676, oy + 12, g.own.on, g.own.can);
+        d.rect(48, oy + 80, 712, 1, 0, LINE);
+        /* the last row: the restart a change waits for (only then), the logs, and the settings list */
+        const last = [g.restart && { id: 'restart', label: 'Restart head unit', enabled: g.restart.can, action: 'restart' },
+            { id: 'logs', label: 'Logs', action: 'logs' },
+            { id: 'list', label: 'All options', action: 'back' }].filter(Boolean);
+        const lw = (712 - 12 * (last.length - 1)) / last.length;
+        last.forEach((b, i) => pill(b.id, 48 + i * (lw + 12), bottom - 76, lw, 56,
+            { label: b.label, enabled: b.enabled, under: PANEL, action: b.action }));
     } else {
         const rows = [
             { id: 'map', icon: 'i:map', title: 'Phone map', sub: model.hosted ? 'Style window' : 'Standard', enabled: model.canChoose },
@@ -535,7 +572,7 @@ function compose(model, ui, atlas) {
     /* ---- the cluster, on the right, and the tab's one more control under it ---- */
     const extra = ui.tab === 'map' ? { id: 'reset', label: 'Reset map view', enabled: model.map.reset }
         : ui.tab === 'card' ? { id: 'example', label: 'Show an example', enabled: model.card.example }
-        : model.hud ? { id: 'hud' } : null;
+        : ui.tab === 'cluster' && model.hud ? { id: 'hud' } : null;
     const cardBottom = extra ? 464 : bottom;
     d.rect(808, top, 768, cardBottom - top, 26, PANEL);
     p.text('small', model.hosted ? 'Style window' : 'Cluster', 836, top + 27, MUTED, 'l', 400);
@@ -573,6 +610,11 @@ class MguPage extends EventEmitter {
         this.ccu = null;
         this.front = true;
         this.tapped = { id: null, at: 0 };
+    }
+
+    /* Whether a renderer's socket is there at all (what the tile opens is chosen by it at start). */
+    present() {
+        return this.paths.some((f) => fs.existsSync(f));
     }
 
     /* Connects and answers whether the page can run here (see the top). */
@@ -859,7 +901,6 @@ class MguPage extends EventEmitter {
         if (pushed) {
             const to = this._toward(at < 0 ? null : this.targets[at], pushed);
             if (to) this.ui.focus = to.id;
-            else if (pushed === 'W') { this.emit('back'); return; }
         }
         if (pressed) {
             const hit = this.targets.find((r) => r.id === this.ui.focus);
@@ -902,8 +943,8 @@ class MguPage extends EventEmitter {
             this.ui.tab = hit.value;
             this.ui.focus = hit.id;
             this._paint();
-        } else if (hit.action === 'back') {
-            this.emit('back');
+        } else if (hit.action === 'back' || hit.action === 'logs') {
+            this.emit(hit.action);
         } else {
             this.emit('action', hit.action, hit.value);
         }

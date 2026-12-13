@@ -184,7 +184,8 @@ Object.entries(UI.containers).forEach(([cid, cont]) => {
 });
 const rhmi = new EventEmitter();
 rhmi.getByName = (name) => byName[name] || null;
-rhmi.mapEntryState = () => Promise.resolve();
+rhmi.mapped = [];
+rhmi.mapEntryState = (uuid, state) => { rhmi.mapped.push(state); return Promise.resolve(); };
 rhmi.entries = [];
 rhmi.openEntryState = (uuid) => { rhmi.entries.push(uuid); return Promise.resolve(); };
 rhmi.opened = [];
@@ -1226,6 +1227,82 @@ async function main() {
             assert.strictEqual(asked, 1);
             assert.strictEqual(rhmi.opened.filter((name) => name === previewName).length, count, 'no page: the list stays');
             console.log('ok   a renderer that cannot run the page: the list, as before');
+
+            /* what the tile opens: the list at start here (no renderer's socket), the page's own state
+             * once a visit found the renderer runs it, the list again once one found it cannot */
+            assert.strictEqual(rhmi.mapped[0], main, 'no renderer at start: the tile opens the list');
+            assert.strictEqual(rhmi.mapped.indexOf(overviewState) > 0, true, 'the renderer ran the page: the tile opens the page');
+            assert.strictEqual(rhmi.mapped[rhmi.mapped.length - 1], main, 'it cannot run the page: the list again');
+            page.probe = () => { asked++; page.ready = true; return Promise.resolve(true); };
+            app.emit('entryPointExecute', uuid);
+            await until('the tile mapped to the page', () => rhmi.mapped[rhmi.mapped.length - 1] === overviewState);
+            main.emit('visible', { visible: true });
+            await until('the page after the list, this once', () => rhmi.opened[rhmi.opened.length - 1] === previewName);
+            main.emit('visible', { visible: false });
+            overviewState.emit('visible', { visible: true });
+            await sleep(30);
+            /* from here the tile opens the page's state itself: no list on the way, nothing opened after it */
+            page.close();
+            shown.length = 0;
+            const states = rhmi.opened.length;
+            rhmi.entries.length = 0;
+            app.emit('entryPointExecute', uuid);
+            overviewState.emit('visible', { visible: true });
+            await until('the page drawn over its own state', () => shown.length > 0);
+            await sleep(50);
+            assert.deepStrictEqual(rhmi.entries, [uuid]);
+            assert.strictEqual(rhmi.opened.length, states, 'the tile opens the page alone: the list is never shown on the way');
+            console.log('ok   the tile opens the page directly once the renderer is known to run it');
+
+            /* "General" on the page: the patches as the list's rows say them, and what its buttons send */
+            const general = last().general;
+            assert.deepStrictEqual(Object.keys(general).sort(), ['aa', 'carplay', 'own', 'restart']);
+            ['carplay', 'aa'].forEach((key) => {
+                assert.strictEqual(typeof general[key].patch, 'boolean');
+                assert.strictEqual(typeof general[key].remove, 'boolean');
+                assert.ok(general[key].state === null || typeof general[key].state === 'string');
+            });
+            assert.strictEqual(general.carplay.patch, app._control.canEnable(), 'Patch is offered as the list offers it');
+            assert.strictEqual(general.aa.remove, app._control.canDisableAa(), 'Remove patch is offered as the list offers it');
+            {
+                const c = app._control, calls = [];
+                const was = { canEnableAa: c.canEnableAa, enableAa: c.enableAa, canDisable: c.canDisable, disableMap: c.disableMap,
+                    canRestart: c.canRestart, requestRestart: c.requestRestart };
+                c.canEnableAa = () => true; c.enableAa = () => calls.push('aa on');
+                c.canDisable = () => false; c.disableMap = () => calls.push('carplay off');
+                c.canRestart = () => true; c.requestRestart = () => calls.push('restart');
+                page.emit('action', 'patch', 'aa');
+                page.emit('action', 'unpatch', 'carplay');
+                page.emit('action', 'restart');
+                assert.deepStrictEqual(calls, ['aa on', 'restart'], 'a patch button sends only what its row allows');
+                Object.assign(c, was);
+            }
+            const logsOpened = rhmi.opened.length;
+            page.emit('logs');
+            await until('the Logs page asked for', () => rhmi.opened.length === logsOpened + 1);
+            assert.strictEqual(rhmi.opened[logsOpened], 'ST_OnlineApps_WazeClusterLogs');
+            console.log('ok   General on the page: the patches, the restart and the logs');
+
+            /* the tile opens the page's state but the renderer cannot run it (any more): the list, once -
+             * back from the list rests on the state's own buttons, and the next press of the tile opens the list */
+            overviewState.emit('visible', { visible: false });
+            page.close();
+            page.probe = () => { asked++; return Promise.resolve(false); };
+            app.emit('entryPointExecute', uuid);
+            const lists = () => rhmi.opened.filter((name) => name === 'ST_OnlineApps_WazeCluster').length;
+            const had = lists();
+            overviewState.emit('visible', { visible: true });
+            await until('the list in the page\'s place', () => lists() === had + 1);
+            overviewState.emit('visible', { visible: false });
+            main.emit('visible', { visible: true });
+            main.emit('visible', { visible: false });
+            overviewState.emit('visible', { visible: true });
+            await sleep(80);
+            assert.strictEqual(lists(), had + 1, 'back from the list: no second bounce, so the app can be left');
+            assert.strictEqual(rhmi.mapped[rhmi.mapped.length - 1], main, 'and the tile opens the list from now on');
+            overviewState.emit('visible', { visible: false });
+            main.emit('visible', { visible: true });
+            console.log('ok   the page\'s state without a renderer: the list once, never a state that cannot be left');
 
             Object.assign(page, { probe: kept.probe, show: kept.show, update: kept.update, hide: kept.hide, close: kept.close });
             page.ready = false;

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- On iDrive 7 the Maps on cluster tile opens the full-screen page itself. The settings list is no longer shown on the way.
+- A new General tab on the page has the CarPlay and Android Auto patch with its state, Own settings for this driver, Restart head unit while a change waits for one, and Logs.
+- All options moved from the top of the page to General. It opens the settings list for the HUD's size and position, Android Auto's zoom and turn card, and the capture.
+- Where the renderer cannot run the page, the tile opens the settings list, as before.
+
 ## 1.7.19
 
 - On iDrive 7, Maps on cluster opens on a full-screen page. Choose what the cluster shows in one place: Phone map, Full screen or Off, with the HUD beside it. Map display and Turn card hold the map and turn card settings. Use touch or the controller. All options opens the settings list.

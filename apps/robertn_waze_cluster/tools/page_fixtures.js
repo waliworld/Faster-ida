@@ -22,6 +22,9 @@ function base() {
         },
         card: { mode: 'bottom', can: true, adjust: true, size: { i: 1, v: 100 }, align: 1, example: true, note: null },
         guide: { on: true, can: true },
+        general: { carplay: { state: 'Patched', light: 'ok', patch: false, remove: true },
+            aa: { state: 'Not patched', light: 'idle', patch: true, remove: false },
+            own: { on: true, can: true, note: null }, restart: null },
         sketch: { mode: 'map', zoom: 120, size: 80, dx: 0, dy: 0, window: null, shape: 2, feather: 52, card: 'bottom',
             cardScale: 100, align: 1, windowWidth: 0, hosted: false }
     };

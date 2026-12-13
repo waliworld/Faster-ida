@@ -32,7 +32,7 @@ const HERE = path.join(__dirname, '..');
 const PAGE_DIR = path.join(HERE, 'package', 'config', 'page');
 const SPEC = JSON.parse(fs.readFileSync(path.join(__dirname, 'page_words.json'), 'utf8'));
 const { width: WIDTH, height: HEIGHT } = MguPage.SIZE;
-const TABS = ['cluster', 'map', 'card'];
+const TABS = ['cluster', 'map', 'card', 'general'];
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert(cond, msg); };
 const eq = (got, want, msg) => { checks++; assert.deepStrictEqual(got, want, msg); };
@@ -108,8 +108,9 @@ codes.forEach((code) => {
             made.targets.slice(i + 1).forEach((q) => ok(q.id === r.id || r.x + r.w <= q.x || q.x + q.w <= r.x || r.y + r.h <= q.y || q.y + q.h <= r.y,
                 `${where}: ${r.id} and ${q.id} do not overlap`));
         });
-        ok(made.targets.some((r) => r.id === 'list') && TABS.every((x) => made.targets.some((r) => r.id === 'tab:' + x)),
-            `${where}: the way out and the tabs`);
+        ok(TABS.every((x) => made.targets.some((r) => r.id === 'tab:' + x)), `${where}: the tabs`);
+        ok(made.targets.some((r) => r.id === 'list') === (tab === 'general'),
+            `${where}: the settings list is one button on "General", and on no other tab`);
     }));
     eq(Array.from(asked), [], `${code}: nothing asked of the atlas that it lacks`);
 });
@@ -119,7 +120,7 @@ codes.forEach((code) => {
     const atlas = fixtures.atlas('en');
     const targets = (state, tab) => MguPage.compose(fixtures.STATES[state](), { tab, focus: null, showFocus: false, pressed: null }, atlas)
         .targets.filter((r) => r.action).map((r) => r.id);
-    const pageWide = ['list', 'tab:cluster', 'tab:map', 'tab:card'];
+    const pageWide = ['tab:cluster', 'tab:map', 'tab:card', 'tab:general'];
     eq(targets('map', 'cluster'), pageWide.concat(['source:full', 'source:off', 'hud']), 'the map shows: the whole panel, off and the HUD can be chosen');
     eq(targets('hosted', 'cluster'), pageWide.concat(['source:off', 'hud']), 'in a style\'s window the whole panel is not on offer');
     eq(targets('video', 'cluster'), pageWide.concat(['source:map', 'source:full', 'source:off', 'hud']), 'a media source holds the map: its row shows, and is no button');
@@ -127,6 +128,11 @@ codes.forEach((code) => {
     eq(targets('off', 'map'), pageWide, 'off: nothing of the map to set');
     eq(targets('hudError', 'cluster'), pageWide.concat(['source:full', 'source:off']), 'the HUD disabled after errors is no switch');
     ok(targets('map', 'map').indexOf('position:4') >= 0 && targets('full', 'map').indexOf('position:4') < 0, 'at full size the map cannot be moved');
+    eq(targets('map', 'general'), pageWide.concat(['unpatch:carplay', 'patch:aa', 'own', 'logs', 'list']),
+        'General: only what a patch\'s state allows, a driver\'s own settings, the logs and the list');
+    const waiting = fixtures.merge(fixtures.base(), { general: { restart: { can: true } } });
+    ok(MguPage.compose(waiting, { tab: 'general', focus: null, showFocus: false, pressed: null }, atlas).targets
+        .some((r) => r.id === 'restart' && r.action === 'restart'), 'a change that waits for a restart: its button, only then');
     const a = MguPage.compose(fixtures.STATES.map(), { tab: 'cluster', focus: null, showFocus: false, pressed: null }, atlas).frame;
     const b = MguPage.compose(fixtures.STATES.map(), { tab: 'cluster', focus: null, showFocus: false, pressed: null }, atlas).frame;
     ok(a.equals(b), 'the same state draws the same frame');
@@ -207,6 +213,7 @@ async function main() {
         const events = [];
         page.on('action', (name, value) => events.push([name, value]));
         page.on('back', () => events.push(['back']));
+        page.on('logs', () => events.push(['logs']));
         page.on('ready', (ready) => events.push(['ready', ready]));
         eq(await page.probe('maps-fixture'), true, 'a renderer with touch, both gates and the iDrive 7 screen: the page');
         await until('the atlases', () => types().filter((x) => x === 4).length === 2);
@@ -282,8 +289,15 @@ async function main() {
         await tap('tab:cluster');
         events.length = 0;
         await tap('hud');
+        await tap('tab:general');
+        await tap('unpatch:carplay');
+        await tap('patch:aa');
+        await tap('own');
+        await tap('logs');
         await tap('list');
-        eq(events, [['hud', undefined], ['back']], 'the HUD switch, and the way to the list');
+        eq(events, [['hud', undefined], ['unpatch', 'carplay'], ['patch', 'aa'], ['own', undefined], ['logs'], ['back']],
+            'the HUD switch; General: the patches, a driver\'s own settings, the logs and the way to the list');
+        await tap('tab:cluster');
 
         /* the controller */
         events.length = 0;
@@ -301,10 +315,7 @@ async function main() {
         await until('a step back', () => page.ui.focus === order[start]);
         controller(-40, 0, 0);
         await until('the first target', () => page.ui.focus === order[0]);
-        eq(order[0], 'list', 'turned far left: the way out');
-        controller(0, 0, 4);       // pushed right
-        await until('pushed right', () => page.ui.focus === 'tab:cluster');
-        controller(0, 0, 0);
+        eq(order[0], 'tab:cluster', 'turned far left: the first tab');
         controller(0, 0, 7);       // pushed down
         await until('pushed down', () => /^source:/.test(page.ui.focus));
         controller(0, 0, 0);
@@ -322,12 +333,13 @@ async function main() {
         controller(0, 0, 10);      // pushed left, to the choices
         await until('pushed left', () => /^source:/.test(page.ui.focus));
         controller(0, 0, 0);
+        const edge = page.ui.focus;
         controller(0, 0, 10);      // and left again, off the edge
-        await until('left at the edge', () => events.length === 2);
-        eq(events[1], ['back'], 'pushed left at the edge: the list');
+        await sleep(30);
+        ok(events.length === 1 && page.ui.focus === edge, 'pushed left at the edge: it stays (the first page has nothing behind it)');
         controller(0, 15, 15);
         await sleep(20);
-        eq(events.length, 2, 'no controller behind the message: nothing');
+        eq(events.length, 1, 'no controller behind the message: nothing');
 
         /* a finger hides the controller's ring again */
         touchAt(1, 5, 590);
