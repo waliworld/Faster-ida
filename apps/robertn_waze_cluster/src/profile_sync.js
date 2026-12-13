@@ -52,7 +52,7 @@
 
 const EventEmitter = require('events');
 const net = require('net');
-const { RENDER_PATH, PATCH_PATH, renderCommands, MapsSocket, phoneIdentity } = require('./waze_cluster_control.js');
+const { RENDER_PATH, PATCH_PATH, renderCommands, MapsSocket, phoneIdentity, MAX_LINE, LOG_PREFIX } = require('./waze_cluster_control.js');
 
 const POLL_MS = 1000;
 /* Backoff multipliers over POLL_MS when no user is signed in or reads fail:
@@ -252,9 +252,15 @@ function askOnce(path, obj, done, ms) {
         let identified = false;
         s.on('connect', () => { linked = true; });
         s.on('data', (chunk) => {
+            if (over) return;
             buf += chunk;
             let i;
             while ((i = buf.indexOf('\n')) >= 0) {
+                if (i > MAX_LINE) return finish(null);
+                if (identified && buf.startsWith(LOG_PREFIX)) {
+                    buf = buf.slice(i + 1);
+                    continue;
+                }
                 let msg = null;
                 try {
                     msg = JSON.parse(buf.slice(0, i));
@@ -273,6 +279,7 @@ function askOnce(path, obj, done, ms) {
                     return;
                 }
             }
+            if (buf.length > MAX_LINE) finish(null);
         });
         s.on('error', () => finish(null));
         s.on('close', () => finish(null));
@@ -317,6 +324,8 @@ class ProfileSync extends EventEmitter {
         this._pollStep = 0;
         this._again = null;         /* a read asked for while one runs: whether to tell patchd */
         this._stopped = true;
+        this._pendingRender = null;
+        this._renderOwed = false;
         if (this._read && typeof this._read.watch === 'function') {
             this._read.watch((id) => {
                 if (!this._stopped) {
@@ -388,6 +397,7 @@ class ProfileSync extends EventEmitter {
 
     stop() {
         this._stopped = true;
+        if (this._pendingRender) this._pendingRender();
         clearTimeout(this._timer);
         this._timer = null;
     }
@@ -533,6 +543,10 @@ class ProfileSync extends EventEmitter {
         this._failed = 0;
         if (id !== this._confirmed || was) {
             this._pollStep = 0;
+            if (id !== this._confirmed && this._pendingRender) {
+                this._pendingRender();
+                this._renderOwed = true;
+            }
             this._confirmed = id;
             this.emit('change');
         }
@@ -575,8 +589,15 @@ class ProfileSync extends EventEmitter {
                         this.profile = r.id;
                         this.own = r.own === true;
                         this._log.info(`driver profile: ${r.own ? 'its own' : 'the shared'} map settings${r.changed ? ', applied' : ''}`);
-                        if (r.settings) {
-                            shown = this._toRender(r.settings, r.changed, writes);
+                        // Patchd compares against disk. Two successive drivers
+                        // can share settings still waiting to reach the display.
+                        if (r.settings && !this._stopped) {
+                            if (r.id === this._confirmed) {
+                                shown = this._toRender(r.settings, r.changed || this._renderOwed, writes);
+                                this._renderOwed = false;
+                            } else if (r.changed) {
+                                this._renderOwed = true;
+                            }
                         }
                     } else {
                         const why = r === undefined ? 'not running' : (r && r.reason) || 'no answer';
@@ -616,6 +637,9 @@ class ProfileSync extends EventEmitter {
      * the page's render shows them. */
     _toRender(s, changed, writes) {
         const c = this._control;
+        // A prior one-shot may still be waiting for the service to identify.
+        // Its settings must never win over a newer profile or the open page.
+        if (this._pendingRender && (changed || (c && c.isOpen()))) this._pendingRender();
         if (c && c.isOpen()) {
             return changed || c.writes === writes ? c.showStored(s, changed) : undefined;
         }
@@ -635,7 +659,12 @@ class ProfileSync extends EventEmitter {
             // Do not reserve the controls while the user is opening the page.
             finish();
         } });
-        const finish = () => { clearTimeout(end); sock.close(); };
+        const finish = () => {
+            clearTimeout(end);
+            if (this._pendingRender === finish) this._pendingRender = null;
+            sock.close();
+        };
+        this._pendingRender = finish;
         const end = setTimeout(finish, RENDER_IDENTIFY_MS);
         sock.on('close', finish);
         sock.on('incompatible', finish);

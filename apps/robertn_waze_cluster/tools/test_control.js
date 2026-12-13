@@ -656,6 +656,196 @@ test('extra status fields are ignored; an unrecognised state is not shown as pat
     c.close();
 });
 
+test('session readiness waits for the verified map owner', async (render) => {
+    const c = control();
+    render._onConnect = () => {};
+    c.open();
+    try {
+        await until('transport only', () => render._clients.size && c.connectedPatch());
+        assert.strictEqual(c.connectedRender(), false);
+        render._broadcast(render._status());
+        await until('owner', () => c.connectedRender());
+    } finally { c.close(); }
+});
+
+test('session retries silent map and settings peers without a page restart', async (render, patch) => {
+    const c = new WazeClusterControl({ renderPath: RSOCK, patchPath: PSOCK, retryMs: 20, identifyMs: 100 });
+    for (const peer of [render, patch]) {
+        const next = peer._onConnect;
+        peer._onConnect = function () { this._onConnect = next; };
+    }
+    c.open();
+    try {
+        await until('both retried', () => c.renderStatus && c.patchStatus);
+        assert.strictEqual(render.claims.length, 1);
+        assert.strictEqual(render.received.length + patch.received.length, 0);
+    } finally { c.close(); }
+});
+
+test('session change during confirmation cancels the old setting on both services', async (render, patch) => {
+    const c = control();
+    let approve;
+    c.setWriteTarget(() => ({}), () => new Promise(resolve => { approve = resolve; }));
+    c.open();
+    try {
+        await until('ready', () => c.canChooseShownOn());
+        c.showOn('off');
+        await until('confirmation', () => approve);
+        const pending = c._writeChain;
+        render.dropClients();
+        await until('new connection', () => render.claims.length === 2 && c.canChooseShownOn());
+        approve(true);
+        await pending;
+        await sleep(25);
+        assert.strictEqual(render.received.length + patch.received.length, 0);
+        assert.strictEqual(c.shownOn(), 'cluster');
+        c.setWriteTarget(() => ({}));
+        c.showOn('both');
+        await until('new choice applied', () => render.hud === 1 && patch.received.length);
+    } finally { c.close(); }
+});
+
+test('session close in a callback discards remaining status lines in the same read', async (render) => {
+    const c = control();
+    render._onConnect = socket => socket.write((JSON.stringify(render._status()) + '\n').repeat(2));
+    c.on('change', () => { if (c.isOpen() && c.renderStatus) c.close(); });
+    c.open();
+    await until('page closed', () => !c.isOpen());
+    await sleep(20);
+    assert.strictEqual(c.renderStatus, null);
+});
+
+test('session drops an oversized unfinished line and recovers on the next connection', async (render) => {
+    const c = control();
+    const next = render._onConnect;
+    render._onConnect = function (socket) {
+        this._onConnect = next;
+        socket.on('error', () => {});
+        socket.write('x'.repeat(1024 * 1024 + 1));
+    };
+    c.open();
+    try {
+        await until('recovered', () => !!c.renderStatus);
+        assert.strictEqual(render.claims.length, 1);
+    } finally { c.close(); }
+});
+
+test('session drops the previous driver request even if it identifies last', async (render) => {
+    const { ProfileSync } = require('../src/profile_sync');
+    const sync = new ProfileSync({ renderPath: RSOCK });
+    sync._stopped = false;
+    let delayed;
+    const settings = { cluster: 1, hud: 0, hud_width_pct: 0, hud_offset_x: 0, hud_offset_y: 0 };
+    const next = render._onConnect;
+    render._onConnect = function (socket) {
+        delayed = socket;
+        // Do not fan out a status to this client until explicitly released.
+        const send = this._send;
+        this._send = (s, msg) => { if (s !== delayed) send.call(this, s, msg); };
+        this._onConnect = next;
+    };
+    try {
+        sync._toRender(settings, true, 0);
+        await until('first pending', () => delayed);
+        sync._toRender(Object.assign({}, settings, { cluster: 0 }), true, 0);
+        await until('second applied', () => render.cluster === 0);
+        if (!delayed.destroyed) delayed.write(JSON.stringify(render._status()) + '\n');
+        await sleep(40);
+        assert.strictEqual(render.cluster, 0);
+        assert.strictEqual(render.claims.length, 1);
+    } finally { sync.stop(); }
+});
+
+test('session reconnect clears the old turn example timer', async (render) => {
+    const c = control();
+    c.open();
+    try {
+        await until('card available', () => c.canShowTurnCardExample());
+        c.showTurnCardExample();
+        await until('preview sent', () => render.maneuvers && render.maneuvers.length);
+        render.dropClients();
+        await until('reclaimed', () => render.claims.length === 2);
+        assert.strictEqual(c._turnCardExample, null);
+    } finally { c.close(); }
+});
+
+test('session with a media hold cannot claim or offer unavailable controls', async (render) => {
+    const c = control();
+    render.mapHeld = true;
+    c.open();
+    try {
+        await until('held', () => c.renderStatus && c.renderStatus.map_held && c.connectedPatch());
+        assert.strictEqual(c.canSetTurnCard(), false);
+        assert.strictEqual(c.holdMapOutputs(false), false);
+        assert.strictEqual(c.canChooseShownOn(), false);
+        assert.strictEqual(render.claims.length + render.received.length, 0);
+        render.mapHeld = false;
+        render._broadcast(render._status());
+        await until('released', () => c.canSetTurnCard() && c.canChooseShownOn());
+        assert.strictEqual(render.claims.length, 1);
+    } finally { c.close(); }
+});
+
+test('session applies a shared setting when the first driver leaves before identification', async (render, patch) => {
+    const { ProfileSync } = require('../src/profile_sync');
+    const sync = new ProfileSync({ renderPath: RSOCK, patchPath: PSOCK, pollMs: 60000 });
+    sync._stopped = false;
+    const next = render._onConnect;
+    let pending;
+    render._onConnect = function (socket) {
+        pending = socket;
+        this._onConnect = next;
+    };
+    patch._profile = function (msg, socket) {
+        this._send(socket, { ev: 'profile-reply', ok: true, id: msg.id, own: false,
+            changed: msg.id === 'a', settings: { cluster: 0, hud: 0, hud_width_pct: 0, hud_offset_x: 0, hud_offset_y: 0 } });
+    };
+    try {
+        await sync._take('a', true);
+        await until('first pending', () => pending);
+        await sync._take('b', true);
+        await until('shared setting delivered', () => render.cluster === 0 && pending.destroyed);
+        assert.strictEqual(render.claims.length, 1);
+    } finally { sync.stop(); }
+});
+
+test('batched log history and a split status keep identity, controls and saved logs intact', async (render, patch) => {
+    const c = control();
+    const history = (JSON.stringify({ ev: 'log', line: 'example "text" and café\n' }) + '\n').repeat(60);
+    const messages = [];
+    const original = c.patch._onMessage;
+    c.patch._onMessage = msg => { messages.push(msg.ev); original(msg); };
+    patch.backlog = Array(60).fill('test');
+    render._onConnect = function (socket) {
+        const data = history + JSON.stringify(this._status()) + '\n';
+        socket.write(data.slice(0, -6));
+        setTimeout(() => { if (!socket.destroyed) socket.write(data.slice(-6)); }, 15);
+    };
+    c.open();
+    try {
+        await until('both ready', () => c.canChooseShownOn() && c.patchStatus);
+        assert.deepStrictEqual(messages, ['status']);
+        assert.strictEqual(patch.backlog.length, 60);
+        assert.strictEqual(render.claims.length, 1);
+    } finally { c.close(); }
+});
+
+test('a log before patch identity still blocks an unverified connection', async (render, patch) => {
+    const c = control();
+    const next = patch._onConnect;
+    patch._onConnect = function (socket) {
+        this._send(socket, { ev: 'log', line: 'unexpected' });
+        next.call(this, socket);
+    };
+    c.open();
+    try {
+        await until('unverified', () => c.patch.incompatible);
+        assert(!c.connectedPatch());
+        assert.strictEqual(c.patchStatus, null);
+        assert.strictEqual(patch.received.length, 0);
+    } finally { c.close(); }
+});
+
 test('MGU Maps claims once per connection and leaves an active media hold alone', async (render, patch) => {
     const c = control();
     render.mapHeld = true;

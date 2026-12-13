@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.30
+
+- Skip parsing repeated diagnostic history on the controls page. Saved logs stay available.
+- Wait for the phone service to confirm map control. Retry a silent connection automatically and limit unfinished messages.
+- Keep delayed changes from crossing a reconnect, driver change or media handoff. Discard stale status and turn preview timers when the page closes or the service restarts.
+- Keep the same renderer, Native Large map settings and optional Beem-Net handoff.
+
 ## 1.7.29
 
 - Verify the phone service and its settings connection before sending controls or driver profile changes. Show Update needed for a mixed installation.

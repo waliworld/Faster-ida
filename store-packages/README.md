@@ -9,7 +9,7 @@ Follow the Store's restart prompt while parked.
 
 | Component | Version | Function |
 |---|---|---|
-| MGU Maps | 1.7.29 | The app you open for the map, turn card, settings and logs |
+| MGU Maps | 1.7.30 | The app you open for the map, turn card, settings and logs |
 | Phone map service | 1.16.25 | Receives phone navigation and provides the counters for Save logs |
 | Cluster renderer | 1.9.27 | Shares one display service between Maps, MGU Styles and other cluster apps |
 

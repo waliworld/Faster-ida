@@ -99,6 +99,13 @@ const PENDING_PATH = '/dev/shm/waze-on-cluster/activation-pending';
 const AA_PENDING_PATH = '/dev/shm/waze-on-cluster/aa-pending';
 const BOOT_ID_PATH = '/proc/sys/kernel/random/boot_id';
 const RETRY_MS = 1000;
+const IDENTIFY_MS = 2400;
+// Bound a single unfinished control record, independently of the number
+// of complete records batched together by the socket.
+const MAX_LINE = 1024 * 1024;
+// Both services send this exact prefix for diagnostic lines. Their log
+// archives and the separate logs socket do not depend on these callbacks.
+const LOG_PREFIX = '{"ev":"log","line":';
 /* One Zoom in or Zoom out press, in dpi: the densities' own step. */
 const ZOOM_STEP = 10;
 /* The turn card over the map: where the render draws it, in the order the
@@ -188,6 +195,9 @@ class LineSocket extends EventEmitter {
         const o = options || {};
         this.path = o.path;
         this._requireIdentity = !!o.requireIdentity;
+        this._ignoreLogs = !!o.ignoreLogs;
+        this._identifyMs = o.identifyMs || IDENTIFY_MS;
+        this._identifyTimer = null;
         this.retryMs = o.retryMs || RETRY_MS;
         this._log = o.log || { info() {}, warn() {} };
         this._onMessage = o.onMessage || function () {};
@@ -209,12 +219,15 @@ class LineSocket extends EventEmitter {
 
     close() {
         this._open = false;
+        this._identified();
+        this._buf = '';
         clearTimeout(this._retryTimer);
         this._retryTimer = null;
         if (this._socket) {
             /* forgotten here, so its late events cannot touch a new connection */
-            this._socket.end();
+            const socket = this._socket;
             this._socket = null;
+            socket.end(() => socket.destroy());
         }
         this.link = 'down';
         this._failWaiters();
@@ -259,6 +272,11 @@ class LineSocket extends EventEmitter {
         });
     }
 
+    _identified() {
+        clearTimeout(this._identifyTimer);
+        this._identifyTimer = null;
+    }
+
     _connect() {
         if (!this._open || this._socket) {
             return;
@@ -266,6 +284,16 @@ class LineSocket extends EventEmitter {
         const socket = net.connect(this.path);
         this._socket = socket;
         this._buf = '';
+        // An accepted socket may stall before the first service message.
+        // Arm only during startup. Normal traffic has no idle deadline.
+        if (this._requireIdentity || this._waitForOwner) {
+            this._identifyTimer = setTimeout(() => {
+                if (this._socket === socket) {
+                    this._log.warn(this.path + ': service identification timed out');
+                    socket.destroy();
+                }
+            }, this._identifyMs);
+        }
         socket.setEncoding('utf8');
         socket.on('connect', () => {
             if (this._socket === socket) {
@@ -294,14 +322,16 @@ class LineSocket extends EventEmitter {
             if (this._socket !== socket) {
                 return;
             }
+            this._identified();
             this._socket = null;
-            if (this.link === 'up') {
+            this._buf = '';
+            if (this.link === 'up' || this.link === 'checking') {
                 this._log.info(`${this.path}: connection closed`);
                 this.link = 'refused';
             }
             this._failWaiters();
             this.emit('close');
-            if (!this._open) return;
+            if (!this._open || this._socket) return;
             this._retryTimer = setTimeout(() => {
                 this._retryTimer = null;
                 this._connect();
@@ -310,11 +340,27 @@ class LineSocket extends EventEmitter {
     }
 
     _onData(chunk) {
-        this._buf += chunk;
-        let nl;
-        while ((nl = this._buf.indexOf('\n')) >= 0) {
-            const line = this._buf.slice(0, nl).trim();
-            this._buf = this._buf.slice(nl + 1);
+        const socket = this._socket;
+        const data = this._buf + chunk;
+        let offset = 0;
+        // A listener can close and reopen the page inside any callback.
+        while (socket && this._socket === socket && !socket.destroyed) {
+            const start = offset;
+            const nl = data.indexOf('\n', start);
+            if ((nl < 0 ? data.length : nl) - start > MAX_LINE) {
+                this._log.warn(this.path + ': oversized control line');
+                this._buf = '';
+                socket.destroy();
+                return;
+            }
+            if (nl < 0) {
+                this._buf = data.slice(start);
+                return;
+            }
+            offset = nl + 1;
+            // Never skip a pre-identity message on the settings socket.
+            if (this._ignoreLogs && this.link === 'up' && data.startsWith(LOG_PREFIX, start)) continue;
+            const line = data.slice(start, nl).trim();
             if (!line) {
                 continue;
             }
@@ -327,6 +373,7 @@ class LineSocket extends EventEmitter {
             if (msg) {
                 if (this._requireIdentity && this.link !== 'up') {
                     if (this.link !== 'checking') continue;
+                    this._identified();
                     if (msg.ev !== 'identity' || !phoneIdentity(msg)) {
                         this.link = 'incompatible';
                         this.incompatible = true;
@@ -469,6 +516,8 @@ function afterRestart(waits) {
 class MapsSocket extends LineSocket {
     constructor(options) {
         super(options);
+        this._waitForOwner = true;
+        this._ignoreLogs = true;
         const notify = this._onMessage;
         const reset = () => {
             this._claimed = false;
@@ -479,7 +528,7 @@ class MapsSocket extends LineSocket {
         this.on('connect', reset);
         this.on('close', reset);
         this._onMessage = (msg) => {
-            if (msg.ev !== 'status') return;
+            if (msg.ev !== 'status' || this.incompatible) return;
             if (msg.reason === 'busy') {
                 if (msg.maps_priority === 1 && msg.maps_exclusive === 1 && phoneIdentity(msg) && !this._claimed) {
                     this._claim();
@@ -488,18 +537,16 @@ class MapsSocket extends LineSocket {
                 return notify(msg);
             }
             if (!this._accepted) {
+                this._identified();
                 // The passive unsupported-car service has no ownership
                 // capability. Preserve its diagnosis without enabling writes.
                 if (msg.state === 'unsupported') return notify(msg);
                 if (msg.maps_exclusive !== 1 || msg.maps_priority !== 1 || !phoneIdentity(msg)) {
-                    if (!this.incompatible) {
-                        this.incompatible = true;
-                        this._log.warn('MGU Maps requires the Faster-ida Phone map service');
-                        this.emit('incompatible');
-                    }
+                    this.incompatible = true;
+                    this._log.warn('MGU Maps requires the Faster-ida Phone map service');
+                    this.emit('incompatible');
                     return;
                 }
-                if (this.incompatible) return;
                 if (!msg.map_held) {
                     if (!this._claimed) this._claim();
                     this._accepted = true;
@@ -507,6 +554,11 @@ class MapsSocket extends LineSocket {
             }
             notify(msg);
         };
+    }
+
+    connected() {
+        // Transport up alone does not grant permission to apply settings.
+        return this._accepted && super.connected();
     }
 
     _claim() {
@@ -541,6 +593,7 @@ class WazeClusterControl extends EventEmitter {
         this._writeTarget = () => ({});
         this._confirmWrite = () => Promise.resolve(true);
         this._loading = () => false;    /* the page loads the driver profile's settings: none shown */
+        this._writeEpoch = 0;
         this._writeChain = Promise.resolve();
         this._stored = null;        /* map settings to show once the render has said what it shows */
         this._storedWaits = [];     /* showStored's, until the render shows them */
@@ -550,25 +603,26 @@ class WazeClusterControl extends EventEmitter {
         this.render = new MapsSocket({
             path: o.renderPath || RENDER_PATH,
             retryMs: o.retryMs,
+            identifyMs: o.identifyMs,
             log: this._log,
             onMessage: (msg) => this._onRender(msg)
         });
         this.patch = new LineSocket({
             requireIdentity: true,
+            ignoreLogs: true,
             path: o.patchPath || PATCH_PATH,
             retryMs: o.retryMs,
+            identifyMs: o.identifyMs,
             log: this._log,
             onMessage: (msg) => this._onPatch(msg)
         });
 
         /* a new connection's status decides: an asked change it never answered is dropped */
         const reset = () => {
+            this._endPreview();
             this.renderStatus = null;
             this._noticeWindow(null);
-            this._askedShownOn = null;
-            this._clearAskedHud();
-            this._clearAskedClusterLayout();
-            this._clearAskedZoom();
+            this._cancelWrites();
             this.emit('change');
         };
         this.render.on('connect', reset);
@@ -576,7 +630,7 @@ class WazeClusterControl extends EventEmitter {
         this.render.on('close', reset);
         this.patch.on('incompatible', () => { this._forget(); this.emit('change'); });
         this.patch.on('connect', () => { this._forget(); this.emit('change'); });
-        this.patch.on('close', () => { this._forget(); this._restartRequested = false; this.emit('change'); });
+        this.patch.on('close', () => { this._cancelWrites(); this._forget(); this._restartRequested = false; this.emit('change'); });
     }
 
     /* target() -> {profile, own} for the driver profile's settings a map
@@ -597,7 +651,9 @@ class WazeClusterControl extends EventEmitter {
         if (!w) {
             return;
         }
-        this._writeChain = this._writeChain.then(() => this._confirmWrite(w)).then((ok) => {
+        const epoch = this._writeEpoch;
+        this._writeChain = this._writeChain.then(() => epoch === this._writeEpoch && this._confirmWrite(w)).then((ok) => {
+            if (epoch !== this._writeEpoch) return;
             if (!ok || !this.render.connected() || !this.connectedPatch()) {
                 this._dropAsked();
                 this.emit('change');
@@ -610,6 +666,14 @@ class WazeClusterControl extends EventEmitter {
                 this.patch.send('profile' in w ? Object.assign({}, msg, { profile: w.profile, own: w.own }) : msg);
             });
         }).catch((e) => this._log.warn(`map setting not written: ${e && e.message}`));
+    }
+
+    // A confirmation can resolve after a reconnect. Keep the new page
+    // independent of the old queue and its pending driver checks.
+    _cancelWrites() {
+        this._writeEpoch++;
+        this._writeChain = Promise.resolve();
+        this._dropAsked();
     }
 
     _dropAsked() {
@@ -686,16 +750,11 @@ class WazeClusterControl extends EventEmitter {
 
     /* Close both; the tools keep running. */
     close() {
-        clearTimeout(this._askedPosTimer);
-        clearTimeout(this._turnCardExample);
-        this._turnCardExample = null;
-        this._askedPos = null;
+        this._cancelWrites();
+        this._endPreview();
         this._stored = null;
         this._isOpen = false;
         this._storedShown(null, true);
-        this._clearAskedHud();
-        this._clearAskedClusterLayout();
-        this._clearAskedZoom();
         this.render.close();
         this.patch.close();
         this.renderStatus = null;
@@ -974,7 +1033,7 @@ class WazeClusterControl extends EventEmitter {
 
     setMapStyle(key, value, reverse = false) {
         const s = this.renderStatus;
-        if (!s || this.clusterOn() !== true || this.render.link !== 'up') return;
+        if (!s || this.clusterOn() !== true || !this.render.connected()) return;
         if (key === 'upper_panel') {
             if (s.upper_panel == null || s.hosted || !this.canChooseShownOn() ||
                 (value !== 0 && value !== 1) ||
@@ -1068,6 +1127,8 @@ class WazeClusterControl extends EventEmitter {
 
     releaseForMedia() {
         if (!this.canReleaseForMedia()) return false;
+        this._cancelWrites();
+        this._endPreview();
         this.render.close();
         this.renderStatus = null;
         this._noticeWindow(null);
@@ -1080,7 +1141,7 @@ class WazeClusterControl extends EventEmitter {
 
     // Temporary ownership for a media adapter. Never save it in the driver's profile.
     holdMapOutputs(on) {
-        if (this.render.link !== 'up' || !this.renderStatus ||
+        if (!this.render.connected() || !this.renderStatus ||
             this.renderStatus.map_held === undefined || typeof on !== 'boolean') return false;
         this.render.send({ cmd: 'hold-map', on: on ? 1 : 0 });
         return true;
@@ -1270,7 +1331,7 @@ class WazeClusterControl extends EventEmitter {
     /* CarPlay's patch, in the words both sections use. */
     _carplayState() {
         const p = this.patch.link;
-        if (p === 'down') {
+        if (p === 'down' || p === 'checking') {
             return t('Connecting…');
         }
         const pending = this.pending(), ps = this.patchStatus;
@@ -1377,7 +1438,7 @@ class WazeClusterControl extends EventEmitter {
 
     /* The card follows the map on the cluster. */
     canSetTurnCard() {
-        return this.turnCard() !== null && this.clusterOn() !== false;
+        return this.render.connected() && this.turnCard() !== null && this.clusterOn() !== false;
     }
 
     /* The next of off, below the arrow, at the top; the render's next
@@ -1395,6 +1456,11 @@ class WazeClusterControl extends EventEmitter {
         if (this.canSetTurnCard() && TURN_CARD_MODES.indexOf(mode) >= 0 && mode !== current) {
             this.render.send({ cmd: 'turn_card', mode });
         }
+    }
+
+    _endPreview() {
+        clearTimeout(this._turnCardExample);
+        this._turnCardExample = null;
     }
 
     canShowTurnCardExample() {
@@ -1866,7 +1932,7 @@ class WazeClusterControl extends EventEmitter {
 }
 
 module.exports = {
-    WazeClusterControl, LineSocket, MapsSocket, phoneIdentity, PHONE_BUILD,
+    WazeClusterControl, LineSocket, MapsSocket, phoneIdentity, PHONE_BUILD, MAX_LINE, LOG_PREFIX,
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
     SIZE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, CLUSTER_SIZE_STEPS, CLUSTER_POSITION_COUNT, renderCommands
 };
