@@ -75,9 +75,11 @@ const char kUnreadLocalConf[] = "/var/opt/waze-on-cluster/waze-on-cluster.local.
 
 /* turn_card_blocked: why the turn card gets no manoeuvres
  * (cluster_nav_view.h), "" when nothing keeps them away. */
-std::string status_line(const FeedStatus &s, const char *turn_card, const char *turn_card_blocked)
+std::string status_line(const FeedStatus &s, const char *turn_card, const char *turn_card_blocked,
+                        const MapSource &source, bool live)
 {
     return "{\"ev\":\"status\",\"state\":" + json_escape(s.state) + ",\"target\":" + json_escape(s.target) +
+           ",\"service_version\":" + json_escape(WOC_VERSION) + source.fields(live) +
            ",\"page\":" + json_escape(s.page) + ",\"reason\":" + json_escape(s.reason) +
            ",\"upload_cap_kb_per_s\":" + std::to_string(s.upload_cap_kb) +
            ",\"upload_reason\":" + json_escape(s.upload_reason) +
@@ -437,6 +439,7 @@ int serve(Config cfg)
     Picture last_picture = Picture::None;
     AltScreen::State alt_state = AltScreen::Unknown;
     int64_t alt_read_ms = 0;
+    MapSource source;
     bool map_aa = false;   /* the map is Android Auto's, as far as can be told */
     std::vector<pollfd> p;
     p.reserve(8);
@@ -485,12 +488,16 @@ int serve(Config cfg)
         uint64_t id = 0;
         bool same = false;
         OutputPart part;
-        if (producer.take(&frame, &id, &same, &part)) {
+        if (producer.take(&frame, &id, &same, &part, &source)) {
+            if (!same && !part.set())
+                feed.set_canvas(source.canvas_w, source.canvas_h,
+                                fc.vpp_scale || crk::wide_map_size(source.canvas_w, source.canvas_h));
             if (same)
                 feed.repeat(id, now);
-            else if (part.set())
+            else if (part.set()) {
+                part.canvas_w = part.canvas_h = 0;  // the decoder checked the canvas
                 feed.offer_part(&frame, id, part, now);
-            else
+            } else
                 feed.offer(&frame, id, now);
         }
         if (now - alt_read_ms >= 1000) {
@@ -538,8 +545,15 @@ int serve(Config cfg)
         }
         producer.set_picture_fps(feed.unseen() ? kUnseenFps
                                                : picture_rate(vc.picture_fps, fps_cap, target_fps, picture_floor));
-        if (fc.vpp_scale)
-            producer.set_part(feed.part());
+        // Only the new wide input opts in automatically. With a HUD the
+        // feeds need the whole frame, and an unsupported GPU crop falls
+        // back to that same frame and the existing scale worker.
+        OutputPart wanted = feed.part();
+        if (wanted.set()) {
+            wanted.canvas_w = source.canvas_w ? source.canvas_w : vc.tex_width;
+            wanted.canvas_h = source.canvas_h ? source.canvas_h : vc.tex_height;
+        }
+        producer.set_part(wanted);
         producer.retry_sources(now);
         const bool stream_changed = live != last_live || st.frozen != last_frozen || st.picture != last_picture ||
                                     st.stream_lost != last_stream_lost;
@@ -557,7 +571,7 @@ int serve(Config cfg)
             status = status_line(fs, card.name(),
                                  turn_card_blocked(guided && !guidance.on_hook() && card.mode() != TurnCardSetting::Off &&
                                                        feed.card_has_map(),
-                                                   guidance.guiding(), guidance.nav_view()));
+                                                   guidance.guiding(), guidance.nav_view()), source, live && !st.stream_lost);
             /* The frame rate changes the status every second; the log keeps
              * to its state, reason and target, so the app's last lines are not
              * all status. */

@@ -17,6 +17,19 @@ MapFeeds::MapFeeds(const FeedConfig &base, bool cluster, bool hud, unsigned hud_
     follow();
 }
 
+void MapFeeds::set_canvas(uint32_t w, uint32_t h, bool gpu)
+{
+    if (base_.video.w == w && base_.video.h == h)
+        return;
+    base_.video.w = w;
+    base_.video.h = h;
+    base_.vpp_scale = gpu;
+    if (cluster_)
+        cluster_->set_canvas(w, h, gpu);
+    if (hud_)
+        hud_->set_canvas(w, h, false);
+}
+
 void MapFeeds::follow()
 {
     if (map_held())

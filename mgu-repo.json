@@ -23,7 +23,7 @@
       "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
       "requires": {
         "cluster-render": "1.9.20",
-        "waze-on-cluster": "1.16.14"
+        "waze-on-cluster": "1.16.15"
       },
       "mguHmi": [
         "ID7"

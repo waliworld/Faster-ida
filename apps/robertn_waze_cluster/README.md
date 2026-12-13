@@ -24,7 +24,7 @@ Android Auto. The app's **Status** for each tells you.
 
 ## Adjust the map
 
-On iDrive 7, where the head unit's renderer can take the whole screen with touch and the controller, **Maps on cluster** opens on its own full-screen page. **Cluster** is the one choice of what the cluster shows: **Phone map**, **Full screen** (the upper panel, over the gauges) or **Off**, with the HUD beside it and a preview that follows every change: where the map's window sits on the cluster's glass, its shape, soft edges and turn card. The preview draws no gauges. The page has MGU Styles' look: dark panels, a red accent. **Map display** and **Turn card** hold the map's zoom, size, soft edges, shape and position and the turn card's settings. Touch a control, or turn, push and press the controller. **All options** opens the iDrive settings list, which has everything else (patches, CarPlay, Android Auto, driver profiles, Logs); **Layout preview** in that list opens the page again. Everywhere else the app opens on the settings list, as before.
+On iDrive 7, where the head unit's renderer can take the whole screen with touch and the controller, the **Maps on cluster** tile opens the app's own full-screen page, and the settings list is not shown on the way. **Cluster** is the one choice of what the cluster shows: **Phone map**, **Full screen** (the upper panel, over the gauges) or **Off**, with the HUD beside it and a preview that follows every change: where the map's window sits on the cluster's glass, its shape, soft edges and turn card. The preview draws no gauges. The page has MGU Styles' look: dark panels, a red accent. **Map display** and **Turn card** hold the map's zoom, size, soft edges, shape and position and the turn card's settings. **General** has what is set once: CarPlay's and Android Auto's patch with its state, a driver's own settings, the restart a change waits for, and **Logs**. Touch a control, or turn, push and press the controller. **All options** on General opens the iDrive settings list for the few things the page leaves there (the HUD's size and place, Android Auto's zoom and turn card, the capture); **Layout preview** in that list opens the page again. Where the renderer cannot run the page, the tile opens the settings list, as before.
 
 | | |
 |---|---|
@@ -33,6 +33,7 @@ On iDrive 7, where the head unit's renderer can take the whole screen with touch
 | A media source has the map | ![](docs/page-video.png) |
 | Map display | ![](docs/page-map.png) |
 | Turn card | ![](docs/page-card.png) |
+| General | ![](docs/page-general.png) |
 
 A **Video** row shows on the page only while a media source holds the map's outputs ([`docs/beem-net-media.md`](../../docs/beem-net-media.md)); the page does not start a player.
 
@@ -41,6 +42,25 @@ In the settings list, under **Map display**, choose the destination, map size, p
 **Style window** means a cluster style controls the outer window. Reduce the size below 100% to move the map within it. **Reset map view** restores the current window to full size and the shared map zoom to 100%. Each driver keeps their own settings when that option is enabled.
 
 When the map service has released a selected output for media, the map status reads **Paused for media**. It updates automatically when the service returns to navigation.
+
+### Native Large
+
+On supported iDrive 7 CarPlay setups, go to **General → CarPlay → Size** while parked.
+Select **1632 × 720** to request more map detail for larger style windows.
+Leave **Map display → Zoom** at **100%** when comparing sizes. The setting is
+for the phone connection, so every style can use it. Switching views with the
+BC button leaves the connection alone.
+
+The selected size is red. A green dot beside a size identifies the received image
+while the phone map is showing. The request takes effect on the next normal
+CarPlay start. Follow any head-unit restart prompt while parked. No need to
+press **Patch** or **Remove patch**.
+
+A phone can keep sending the smaller image. Larger images also take more work
+to decode. If labels are harder to read or the map stutters, select **1088 × 480**
+to return to the default. The size controls require Phone map service 1.16.15
+or later, the high panel and the standard CarPlay map configuration. Android
+Auto and custom display configurations keep their existing settings.
 
 ## What happens automatically
 

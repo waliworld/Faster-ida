@@ -109,7 +109,7 @@ const TURN_CARD_EXAMPLE_MS = 10000;
 const RESTART_FAILED = { refused: 'not accepted', stayed: 'the head unit stayed on', error: 'command failed' };
 
 /* The native central-map slot's size, which the patch advertises to the phone. */
-const SIZE = '1088x480';
+const SIZE = '1088x480', LARGE_SIZE = '1632x720';
 /* The HUD map's size: HUD_STEP_PCT steps from HUD_MIN_PCT to HUD_MAX_PCT (85 %, the widest the HUD shows
  * whole), HUD_SIZE_STEPS of them. Standard (0) counts as HUD_STANDARD_PCT, about what the fitted box is. */
 const HUD_MIN_PCT = 30, HUD_MAX_PCT = 85, HUD_STEP_PCT = 5, HUD_STANDARD_PCT = 57;
@@ -632,6 +632,31 @@ class WazeClusterControl extends EventEmitter {
             /* The stock media-bus sink: the capture path the render joins. */
             this.patch.send({ cmd: 'apply', panel: 'high', mode: 'avb' });
         }
+    }
+
+    // The requested display and the incoming phone picture can differ.
+    // Do not rewrite custom placements, or change modes on a style/BC step.
+    phoneSize() {
+        const ps = this.patchStatus;
+        if (!this.connectedPatch() || !ps || ps.native_sizes !== 1 || ps.panel !== 'high' ||
+            ps.safe || ps.conflict || ps.recovered || (ps.res !== SIZE && ps.res !== LARGE_SIZE)) return null;
+        const can = !!this._idleStatus() && ps.mode === 'avb' && ps.state === 'patched' &&
+            ps.mapurl !== 'outdated' && !this._sizeRequest && !(this.renderStatus && this.renderStatus.map_held);
+        if (!can && !this.pending() && !this.busy() && !this._sizeRequest &&
+            (ps.state !== 'patched' || ps.mode !== 'avb' || ps.mapurl === 'outdated')) return null;
+        const rs = this.renderStatus;
+        return { large: ps.res === LARGE_SIZE, can,
+            received: this.render.link === 'up' && rs && rs.state === 'showing' &&
+                (rs.source_w === 1088 || rs.source_w === 1632) &&
+                rs.source_h === (rs.source_w === 1632 ? 720 : 480) ? rs.source_w : 0 };
+    }
+
+    setPhoneSize(large) {
+        const choice = this.phoneSize();
+        if (!choice || !choice.can || typeof large !== 'boolean' || large === choice.large) return;
+        this._lastPatchCmd = 'apply';
+        this._sizeRequest = true;
+        this.patch.send({ cmd: 'apply', panel: 'high', mode: 'avb', native_large: large });
     }
 
     disableMap() {
@@ -1165,7 +1190,7 @@ class WazeClusterControl extends EventEmitter {
      * none), or the URLs the phone is asked for in a form an earlier release wrote. */
     _outdated(ps) {
         return !!((ps.mode && ps.mode !== 'avb') || (ps.panel && ps.panel !== 'high') ||
-            (ps.res && ps.res !== SIZE) || ps.safe || ps.mapurl === 'outdated');
+            (ps.res && ps.res !== SIZE && !(ps.native_sizes === 1 && ps.res === LARGE_SIZE)) || ps.safe || ps.mapurl === 'outdated');
     }
 
     /* ---- the turn card over the map ---- */
@@ -1569,6 +1594,7 @@ class WazeClusterControl extends EventEmitter {
     _forget() {
         this.ownSettings = null;    /* unknown */
         this._inFlight = 0;         /* map settings sent and not yet answered */
+        this._sizeRequest = false;
         this.patchStatus = null;     /* the patch daemon's last status while connected */
         this._inEffect = { carplay: false, androidAuto: false };
         this._cardAsked = null;      /* the turn card an aa-card change asked for, while it runs */
@@ -1631,6 +1657,7 @@ class WazeClusterControl extends EventEmitter {
         } else if (msg.ev === 'status') {
             this.noteOwnSettings(msg);
             /* A map-only event (no aa) keeps the last Android Auto status. */
+            this._sizeRequest = false;
             const prev = this.patchStatus;
             const status = this._fromOlder(msg, prev);
             this.patchStatus = !status.aa && prev && prev.aa ? Object.assign({}, status, { aa: prev.aa }) : status;

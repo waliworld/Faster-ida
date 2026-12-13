@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.21
+
+- General offers a choice of 1088 × 480 or Native Large (1632 × 720) for supported CarPlay configurations. The green dot marks the received picture. A request takes effect at the next normal CarPlay start.
+- On iDrive 7 the Maps on cluster tile opens the full-screen page itself. The settings list is no longer shown on the way.
+- A new General tab on the page has the CarPlay and Android Auto patch with its state, Own settings for this driver, Restart head unit while a change waits for one, and Logs.
+- All options moved from the top of the page to General. It opens the settings list for the HUD's size and position, Android Auto's zoom and turn card, and the capture.
+- Where the renderer cannot run the page, the tile opens the settings list, as before.
+
 ## 1.7.20
 
 Install Maps on cluster to get the shared Cluster renderer and Phone map service. Save logs includes the stream and picture counters through the service. Existing map settings carry over. Logs shows the comparison controls only on units with the test service installed.

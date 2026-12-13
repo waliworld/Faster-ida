@@ -81,6 +81,7 @@ struct Picture {
     bool same = false;
     int64_t at = 0;
     size_t bytes = 0;        /* its atlas's */
+    woc::MapSource source;
     woc::OutputPart part;    /* the part of the frame it is */
 };
 
@@ -93,7 +94,7 @@ static Picture next_picture(VideoProducer &p, int timeout_ms)
         struct pollfd pfd = {p.ready_fd(), POLLIN, 0};
         poll(&pfd, 1, (int)(end - now));
         uint64_t id = 0;
-        if (p.take(&frame, &id, &r.same, &r.part)) {
+        if (p.take(&frame, &id, &r.same, &r.part, &r.source)) {
             r.got = true;
             r.at = now_ms();
             r.bytes = frame.size();
@@ -258,6 +259,44 @@ static void off()
     ok("off: none counted for picture_fps", p.take_paced() == 0);
 }
 
+static void native_map()
+{
+    VideoConfig c = config(0);
+    c.udp_port = free_udp_port();
+    VideoProducer p(c);
+    Rtp rtp(c.udp_port);
+    rtp.send("1088x480", true, 31);
+    const Picture normal = next_picture(p, 2000);
+    ok("native: ordinary pictures retain stock size and quality",
+       normal.got && normal.source.canvas_w == 1088 && normal.bytes == 1088 * 720 &&
+       normal.source.fields(true) == ",\"source_w\":1088,\"source_h\":480,\"native_large\":0" &&
+       normal.source.fields(false).empty());
+    rtp.send("1632x720", true, 32);
+    const Picture wide = next_picture(p, 2000);
+    ok("native: real 1632x720 accepted and preserved on the same connection",
+       wide.got && wide.bytes == 1632 * 1080 && wide.source.canvas_h == 720 &&
+       wide.source.fields(true) == ",\"source_w\":1632,\"source_h\":720,\"native_large\":1");
+    const woc::OutputPart want{276, 0, 1080, 708, 916, 602, 1632, 720};
+    p.set_part(want);
+    rtp.send(nullptr, false, 33);
+    const Picture hosted = next_picture(p, 2000);
+    ok("native: iDrive 8.5 cropped on the GPU without shrinking the reported phone source",
+       hosted.got && hosted.part == want && hosted.bytes == 916 * 903 &&
+       hosted.source.fields(true) == wide.source.fields(true));
+    rtp.send("1088x480", true, 34);
+    const Picture fallback = next_picture(p, 2000);
+    ok("native: switching back discards the previous large GPU crop",
+       fallback.got && !fallback.part.set() && fallback.bytes == normal.bytes &&
+       fallback.source.fields(true) == normal.source.fields(true));
+    p.set_part(woc::OutputPart());
+    rtp.send("1280x720", true, 35);
+    const Picture aa = next_picture(p, 2000);
+    ok("native: a 720p Android Auto stream does not masquerade as a larger map",
+       aa.got && aa.bytes == normal.bytes && aa.source.fields(true) == normal.source.fields(true));
+    ok("native: no extra detail reported for a manually enlarged canvas",
+       woc::MapSource{1088,480,1632,720}.fields(true) == normal.source.fields(true));
+}
+
 /* hosted_vpp_scale: without set_part every frame whole; with it, from the
  * next frame, the part at its size, said so by take(), keeping the stream
  * live; unset, whole again. */
@@ -370,6 +409,7 @@ int main()
 {
     off();
     parts();
+    native_map();
     over_udp();
     over_fifo();
     unseen();

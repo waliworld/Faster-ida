@@ -237,6 +237,7 @@ struct Decoder::State {
     int fd = -1;
     VADisplay va = nullptr;
     mfxSession session = nullptr;
+    bool adaptive = false;
     uint32_t out_w = 0, out_h = 0;   /* requested; 0 = the stream's size */
     SourceCrop crop;
     uint16_t seen_w = 0, seen_h = 0; /* the picture size last logged */
@@ -305,6 +306,12 @@ struct Decoder::State {
     bool setup_failed(const AccessUnit &au, bool by_rect, const std::string &why);
     void place_vout();
     void access_unit(const AccessUnit &au, const FrameSink &cb);
+    bool needs_rect_check() const
+    {
+        const mfxFrameInfo &i = vpp.vpp.In;
+        return crop.enabled() ? sequence_needs_check(crop, i.CropW, i.CropH, seq_w, seq_h)
+                              : adaptive && (seq_w != i.CropW || seq_h != i.CropH);
+    }
     bool start(const AccessUnit &au);
     mfxStatus read_header(const AccessUnit &au, mfxVideoParam *par);
     void stop(bool keep_reorder = false);
@@ -461,7 +468,7 @@ void Decoder::State::access_unit(const AccessUnit &au, const FrameSink &cb)
         stop(true);
     }
     /* A compatible SPS keeps the sequence going at its own size. */
-    if (running && au.sps && crop.enabled()) {
+    if (running && au.sps && (crop.enabled() || adaptive)) {
         mfxVideoParam par;
         const bool read = read_header(au, &par) >= MFX_ERR_NONE;
         seq_w = read ? par.mfx.FrameInfo.CropW : 0;
@@ -547,6 +554,10 @@ bool Decoder::State::start(const AccessUnit &au)
     const bool cropped = crop_picture(crop, &vpp.vpp.In.CropX, &vpp.vpp.In.CropY, &vpp.vpp.In.CropW, &vpp.vpp.In.CropH);
     w = out_w ? out_w : cropped ? crop.w : in.CropW;
     h = out_h ? out_h : cropped ? crop.h : in.CropH;
+    if (adaptive && native_large(out_w, out_h, in.CropW, in.CropH, cropped)) {
+        w = in.CropW;
+        h = in.CropH;
+    }
     full_w = w;
     full_h = h;
     part = part_refused = OutputPart();   /* VPP set up whole below; a part at the first picture */
@@ -755,7 +766,7 @@ Decoder::State::Result Decoder::State::decode(mfxBitstream *bs, const FrameSink 
 bool Decoder::State::convert(mfxFrameSurface1 *in, mfxSyncPoint decoded, const FrameSink &cb)
 {
     use_part();
-    const bool check = sequence_needs_check(crop, vpp.vpp.In.CropW, vpp.vpp.In.CropH, seq_w, seq_h);
+    const bool check = needs_rect_check();
     /* A sequence src_crop cannot touch, in the rect VPP is set up for, goes
      * straight to VPP: its pictures fit that rect (which also ends a rect
      * restart's exemption, as the check below would). With a part it is
@@ -861,7 +872,8 @@ bool Decoder::State::run_vpp(mfxFrameSurface1 *in, const FrameSink &cb)
     have_last = true;
     /* The decode task finished before the VPP task that read its surface,
      * so its flags are set. */
-    VideoFrame f = {w, h, in->Data.Corrupted, same, same ? nullptr : &pixels, held(in), part};
+    VideoFrame f = {w, h, in->Data.Corrupted, same, same ? nullptr : &pixels, held(in), part,
+                    {vpp.vpp.In.CropW, vpp.vpp.In.CropH, full_w, full_h}};
     cb(f);
     return true;
 }
@@ -870,7 +882,7 @@ bool Decoder::State::run_vpp(mfxFrameSurface1 *in, const FrameSink &cb)
  * not make it in this sequence. */
 void Decoder::State::use_part()
 {
-    const OutputPart p = part_wanted;
+    const OutputPart p = part_wanted.fits_canvas(full_w, full_h) ? part_wanted : OutputPart();
     if (p == part || (p.set() && p == part_refused))
         return;
     std::string why;
@@ -967,7 +979,7 @@ Decoder::Decoder() {}
 Decoder::~Decoder() { shutdown(); }
 
 bool Decoder::init(const char *dev, uint32_t out_w, uint32_t out_h, unsigned level_bits, bool gpu_copy,
-                   std::string *err, const SourceCrop &crop)
+                   std::string *err, const SourceCrop &crop, bool adaptive)
 {
     shutdown();
     if ((out_w == 0) != (out_h == 0)) {
@@ -979,6 +991,7 @@ bool Decoder::init(const char *dev, uint32_t out_w, uint32_t out_h, unsigned lev
         return false;
     }
     std::unique_ptr<State> s(new State);
+    s->adaptive = adaptive && map_default(out_w, out_h);
     s->out_w = out_w;
     s->out_h = out_h;
     s->level_bits = level_bits;
@@ -1088,7 +1101,7 @@ bool Decoder::picture_skipped(const FrameSink &cb, std::string *err)
     /* A rect restart starts at an access unit: a picture that would ask for
      * one gets none here, and the next frame's picture asks for it. */
     const mfxFrameInfo &own = s.skipped_out->Info;
-    if (sequence_needs_check(s.crop, s.vpp.vpp.In.CropW, s.vpp.vpp.In.CropH, s.seq_w, s.seq_h) &&
+    if (s.needs_rect_check() &&
         s.rects.would_restart(rect_needs_reset(s.crop, s.vpp.vpp.In.CropW, s.vpp.vpp.In.CropH, own.CropW, own.CropH)))
         return false;
     mfxFrameSurface1 *in = s.skipped_out;

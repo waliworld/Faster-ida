@@ -656,6 +656,41 @@ test('extra status fields are ignored; an unrecognised state is not shown as pat
     c.close();
 });
 
+test('Native Large needs advertised support, changes once and preserves a custom setup', async (render, patch) => {
+    const c = control();
+    c.open();
+    await until('patch daemon', () => !!c.patchStatus);
+    const status = { ev: 'status', state: 'patched', panel: 'high', mode: 'avb', res: SIZE };
+    patch._broadcast(status);
+    await until('standard source', () => c.patchStatus.res === SIZE);
+    assert.strictEqual(c.phoneSize(), null);
+    c.setPhoneSize(true);
+    patch._broadcast(Object.assign({}, status, {native_sizes: 1, safe:'500x300+20+20'}));
+    await until('custom safe area', () => !!c.patchStatus.safe);
+    c.setPhoneSize(true);
+    assert.strictEqual(c.phoneSize(), null);
+    patch._broadcast(Object.assign({}, status, {native_sizes: 1}));
+    await until('size choices', () => c.phoneSize() && c.phoneSize().can);
+    c.setPhoneSize(false);
+    c.setPhoneSize(1);
+    c.setPhoneSize(true);
+    c.setPhoneSize(true);
+    await until('one size request', () => patch.count('apply') === 1 && !patch.busy);
+    assert.deepStrictEqual(patch.received.filter(m => m.cmd === 'apply'),
+        [{cmd:'apply', panel:'high', mode:'avb', native_large:true}]);
+    const wide = Object.assign({}, status, {native_sizes: 1, res: '1632x720'});
+    patch._broadcast(Object.assign({}, wide, {pending:'apply', state:'unknown'}));
+    await until('pending', () => c.pending() && c.phoneSize() && !c.phoneSize().can);
+    c.setPhoneSize(false);
+    patch._broadcast(wide);
+    await until('large output', () => c.phoneSize() && c.phoneSize().large && c.phoneSize().can);
+    assert.strictEqual(c.canEnable(), false);
+    c.setPhoneSize(false);
+    await until('restore the default', () => patch.count('apply') === 2);
+    assert.strictEqual(patch.received.filter(m => m.cmd === 'apply')[1].native_large, false);
+    c.close();
+});
+
 test('a safe area other than the daemon\'s default prompts CarPlay\'s Patch button, which writes the default', async (render, patch) => {
     const c = control();
     c.open();

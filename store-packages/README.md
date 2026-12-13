@@ -7,8 +7,8 @@ Follow the Store's restart prompt while parked.
 
 | Component | Version | Function |
 |---|---|---|
-| Maps on cluster | 1.7.20 | The app you open for the map, turn card, settings and logs |
-| Phone map service | 1.16.14 | Receives phone navigation and provides the counters for Save logs |
+| Maps on cluster | 1.7.21 | The app you open for the map, turn card, settings and logs |
+| Phone map service | 1.16.15 | Receives phone navigation and provides the counters for Save logs |
 | Cluster renderer | 1.9.20 | Shares one display service between Maps, MGU Styles and other cluster apps |
 
 The service keeps the ID `waze-on-cluster`. Both background components
@@ -36,7 +36,16 @@ from the Scene preview is built into the shared renderer. A client has to
 submit eligible shapes as a group to use it. Ordinary map textures, text
 and shader layers keep their existing rendering paths.
 
-On a compatible 1920 × 720 head unit, the Maps tile opens a full-screen page with Cluster, Map display and Turn card tabs. Use **All options** to open the settings list. On other units the tile opens the settings list directly. **Map shape** groups
+On compatible 1920 × 720 head units, the Maps tile opens **Cluster**, **Map display**,
+**Turn card** and **General** on a full-screen page. Choose **General → All options**
+for the full settings list. Other units open that list directly.
+
+To try Native Large on a supported CarPlay setup, choose **General → CarPlay → Size → 1632 × 720**
+while parked. Follow any restart prompt. A green dot beside a size shows what the phone
+is delivering while the map is visible. Choose **1088 × 480** to return to the default.
+See the [size controls and screenshots](../apps/robertn_waze_cluster/README.md#native-large).
+
+**Map shape** groups
 the square, rounded and capsule outlines with the soft-edge settings.
 Standard follows the style. **Size and position** offers 50–100% width
 and height in 5% steps, plus nine placements at sizes below 100%.

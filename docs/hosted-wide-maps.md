@@ -36,13 +36,32 @@ changes. The driver’s live zoom controls keep using the current map texture.
 
 ## Comparing map quality and cadence
 
-The Waze on Cluster service defaults to `tex_size = 1088x480`. Its decode
-configuration also accepts `tex_size = 1632x720` for comparison with a
-compatible wide stream. This setting selects the decoder’s output canvas.
-Confirm the phone’s input dimensions in the decoder sequence log before
-judging picture quality. A 1088 × 480 phone stream enlarged into the wide
-canvas has no additional detail. The stock map slot uses a 1088 × 480
-atlas even in wide mode.
+Maps on cluster 1.7.21 and Phone map service 1.16.15 add an optional
+**General → CarPlay → Size → 1632 × 720** request. Choose it while parked
+and follow any restart prompt. Leave the installed decoder configuration
+at its standard 1088 × 480. A change of style or BC view never renegotiates
+the phone connection. The default request stays at 1088 × 480.
+
+For a live map, read `source_w` and `source_h` from `status.json`. They
+report the usable decoded pixels before the style crop, capped by the
+retained canvas. When missing, use the normal 1088 × 480 placement rules.
+`native_large` is 1 only with a genuine 1632 × 720 source and canvas. An
+enlarged texture alone cannot supply more detail. The stock slot is still
+limited to 1088 × 480.
+
+For example, the iDrive 8.5 window below always uses the same logical
+720 × 472 crop. The decoder scales its coordinates with the actual source.
+
+| Phone map | Pixels in crop | Window | Scaling |
+|---|---|---|---|
+| 1088 × 480 | 720 × 472 | 916 × 602 | Enlarge |
+| 1632 × 720 | 1080 × 708 | 916 × 602 | Reduce |
+
+The service can crop and resize the large map on the GPU before upload.
+It keeps the full frame for simultaneous HUD output or if the GPU declines
+the crop. The existing worker can then resize it. The upload budget and
+style mask are unchanged. The phone app determines label scale and geographic
+coverage. More source pixels alone do not guarantee a wider view.
 
 On iDrive 8.5, use the same route with the map off, the current map window,
 and the wide window at 100% zoom. Compare labels on the same stretch of

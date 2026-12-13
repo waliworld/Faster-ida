@@ -92,10 +92,17 @@ struct OutputPart {
     uint32_t x = 0, y = 0, w = 0, h = 0;   /* in the frame's pixels */
     uint32_t dw = 0, dh = 0;               /* the size it is made at */
 
+    // Bind a hardware crop to its canvas when the phone can switch resolution.
+    uint32_t canvas_w = 0, canvas_h = 0;
+    bool fits_canvas(uint32_t fw, uint32_t fh) const
+    {
+        return (!canvas_w && !canvas_h) || (canvas_w == fw && canvas_h == fh);
+    }
     bool set() const { return dw != 0; }
     bool operator==(const OutputPart &o) const
     {
-        return x == o.x && y == o.y && w == o.w && h == o.h && dw == o.dw && dh == o.dh;
+        return x == o.x && y == o.y && w == o.w && h == o.h && dw == o.dw && dh == o.dh &&
+               canvas_w == o.canvas_w && canvas_h == o.canvas_h;
     }
     bool operator!=(const OutputPart &o) const { return !(*this == o); }
 };

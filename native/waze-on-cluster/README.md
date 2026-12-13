@@ -325,7 +325,11 @@ upload budget is cluster-render's: set it with `upload_kb_per_s` in
 "Upload budget").
 
 The map covers the cluster's central map area, 1088x480 on the 1920x720
-panel. The patch advertises exactly that, so `tex_size` must equal it.
+panel. Leave `tex_size` at 1088x480 for normal use. With Native Large selected
+in Maps on cluster, the decoder retains a genuine 1632x720 CarPlay map for
+hosted windows. It uses the original logical coordinates and keeps the stock
+slot at 1088x480. See [wide hosted maps](../../docs/hosted-wide-maps.md)
+for the status fields, scaling example and comparison procedure.
 `src_crop` takes part of a picture of one size and scales it to `tex_size`
 (Android Auto's 1280x720 stream has its map in the top 1280x564).
 `map_rect` draws the map stretched into a rect of the map slot.

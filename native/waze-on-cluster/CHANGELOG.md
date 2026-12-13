@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.15
+
+Native Large accepts a real 1632 × 720 CarPlay map. Keep the existing 1088 × 480 style coordinates and crop before upload. Use the hardware scaler when available for the large input and fall back to the existing worker. Report the useful source pixels to MGU Styles. The normal CarPlay setting is unchanged unless the driver selects the larger request.
+
 ## 1.16.14
 
 Phone map service includes the stream and picture counters for Save logs and parallel shutdown checks in one installation. These changes build on upstream #382 and #383.

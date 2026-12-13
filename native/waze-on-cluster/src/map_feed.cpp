@@ -177,6 +177,27 @@ const std::string &MapFeed::drawn_target() const
     return hosted() ? host_.into : upper_active_ ? kPanel : cfg_.target;
 }
 
+// Change only the video input. Stay connected to the host, retain the style
+// placement and never reuse a cached picture or worker result of the old size.
+void MapFeed::set_canvas(uint32_t w, uint32_t h, bool gpu)
+{
+    if (cfg_.video.w == w && cfg_.video.h == h)
+        return;
+    if (layer_) {
+        client_.drop(layer_);
+        layer_ = 0;
+    }
+    cfg_.video.w = w;
+    cfg_.video.h = h;
+    cfg_.vpp_scale = gpu;
+    held_.clear();
+    held_new_ = in_worker_ = elsewhere_ = false;
+    part_ = held_part_ = OutputPart();
+    shape_ = ScaleShape();
+    next_send_ms_ = 0;
+    remake_layer();
+}
+
 void MapFeed::make_layer()
 {
     upper_active_ = use_upper();

@@ -112,6 +112,7 @@
 
 #include "frame_clock.h"
 #include "map_rect.h"
+#include "native_map.h"
 #include "source_crop.h"
 
 namespace woc {
@@ -135,6 +136,7 @@ struct VideoFrame {
     /* The part of the output it is (Decoder::set_part), w x h its size;
      * unset: the whole output. */
     OutputPart part;
+    MapSource source{};
 };
 
 class Decoder {
@@ -163,7 +165,7 @@ public:
      * needs another VPP input rect; the pictures of any other sequence go to
      * VPP whole, without the wait. */
     bool init(const char *dev, uint32_t out_w, uint32_t out_h, unsigned level_bits, bool gpu_copy, std::string *err,
-              const SourceCrop &crop = SourceCrop());
+              const SourceCrop &crop = SourceCrop(), bool adaptive = false);
 
     /* Feeds Annex-B bytes, split anywhere; cb gets each decoded frame.
      * end_of_au: the bytes end exactly at the end of an access unit (one

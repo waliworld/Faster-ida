@@ -155,6 +155,18 @@ const MguPage = require('./mgu_page.js');
 /* a choice made on the full-screen page shows at once, until the service says the same or this long */
 const PAGE_ASKED_MS = 3000;
 const FEATHERS = [0, 36, 52, 84, 160], CARD_SCALES = [80, 100, 110, 125];
+/* The words a patch's state is said in (waze_cluster_control.js), each with what the page says for it by
+ * its English: the page's atlas has the short ones ready, and a longer reason shows as the short word
+ * nearest it (the list has it whole). */
+const PATCH_STATES = () => [[t('Patched'), 'Patched'], [t('Not patched'), 'Not patched'], [t('Partly patched'), 'Partly patched'],
+    [t('Patching…'), 'Patching…'], [t('Removing patch…'), 'Removing patch…'], [t('Patched after restart'), 'Patched after restart'],
+    [t('Removed after restart'), 'Removed after restart'], [t('Removed'), 'Removed'], [t('Update needed'), 'Update needed'],
+    [t('Failed'), 'Failed'], [t('Not supported on this head unit'), 'Not supported on this head unit'], [t('Built in'), 'Built in'],
+    [t('Changed by another tool'), 'Changed by another tool'], [t('Connecting…'), 'Connecting…'], [t('Unavailable'), 'Unavailable'],
+    [t('Removed — head unit kept restarting'), 'Removed'], [t('Removed — Android Auto crashed'), 'Removed'],
+    [t('Failed — press Patch to try again'), 'Failed'], [t('Not supported — no cluster display'), 'Unavailable'],
+    [t('Not supported — this cluster'), 'Unavailable'], [t('Not supported — this CarPlay version'), 'Unavailable'],
+    [t('Not supported — this Android Auto version'), 'Unavailable']];
 const OVERVIEW_STATE = 'ST_OnlineApps_WazeClusterOverview';
 const OVERVIEW = 'wocOverview', OV_DOWN = 'wocZoomDown', OV_UP = 'wocZoomUp';
 const OV_SETTINGS = 'wocSettings', OV_LOGS = 'wocOverviewLogs', MAP_ZOOM = 'wocClusterZoom';
@@ -197,10 +209,14 @@ class WazeClusterApp extends OnlineApp {
         this._pageAsked = {};
         this._pageWish = null;
         this._page.on('ready', (ready) => {
-            if (!ready && this._pages.overview) this._openPage(STATE_NAME);
+            if (!ready && this._pages.overview) {
+                this._bounced = true;
+                this._openPage(STATE_NAME);
+            }
         });
         this._page.on('action', (name, value) => this._pageAction(name, value));
         this._page.on('back', () => this._openPage(STATE_NAME));
+        this._page.on('logs', () => this._openPage(LOGS_STATE));
         this._comparison = new SceneComparison(() => this._renderComparison(), logger);
         this._control = new WazeClusterControl({ log: logger });
         this._control.on('change', (cause) => {
@@ -533,10 +549,36 @@ class WazeClusterApp extends OnlineApp {
             return Promise.reject(new Error('no entry point handed over by the manager'));
         }
         const description = ours.getDescription();
+        this._entryUuid = description.uuid;
         return ours.init()
-            .then(() => this.rhmiApplication.mapEntryState(description.uuid, this._state))
+            .then(() => this._mapEntry(this._page.present()))
             .then(() => ours.setAvailability('ENABLED'))
             .then(() => logger.info(`entry point ${description.name} ENABLED`));
+    }
+
+    /* What the tile opens: the full-screen page's own state where a renderer is there to draw it
+     * (so the settings list is never seen on the way), the settings list anywhere else. Mapped at
+     * start from whether the renderer's socket is there, and again whenever a visit finds otherwise. */
+    _mapEntry(page) {
+        if (!this._entryUuid || this._shutdownPromise) return Promise.resolve();
+        // Some managers accept the initial mapping but refuse a later change.
+        // Only use a mapping the manager confirmed. Serialize racing probes.
+        const map = async () => {
+            if (this._entryPage === page || this._shutdownPromise) return;
+            try {
+                await this.rhmiApplication.mapEntryState(this._entryUuid, page ? this._overviewState : this._state);
+                this._entryPage = page;
+                logger.info(`the tile opens ${page ? 'the full-screen page' : 'the settings list'}`);
+            } catch (err) {
+                logger.warn(`mapEntryState failed: ${err && err.message}`);
+                if (this._entryPage !== undefined) return;
+                if (!page) throw err;
+                await this.rhmiApplication.mapEntryState(this._entryUuid, this._state);
+                this._entryPage = false;
+            }
+        };
+        this._mapping = (this._mapping || Promise.resolve()).then(map, map);
+        return this._mapping;
     }
 
     _onEntryPointExecute(uuid) {
@@ -544,9 +586,11 @@ class WazeClusterApp extends OnlineApp {
             return Promise.resolve();
         }
         this._sawForeground = true;
-        /* the tile opens the main page, whichever page the app was left on;
+        /* the tile opens the first page, whichever page the app was left on;
          * its stack change may have come first and opened the Logs page's socket */
-        this._shownPage = 'main';
+        const page = !!this._entryPage;
+        this._shownPage = page ? 'overview' : 'main';
+        this._bounced = false;
         this._pages.logs = false;
         this._logs.close();
         this._setVisible(true);
@@ -556,11 +600,13 @@ class WazeClusterApp extends OnlineApp {
         this._page.close();
         this._pageUnfit = false;
         this._render();
-        /* the renderer is asked while the entry state opens, so the page follows it without a wait */
-        const first = this._openFirst();
+        /* the renderer is asked while the entry state opens, so the page follows it without a wait:
+         * drawn over its own state once that shows (_showPage), or opened after the list where the
+         * list is still what the tile opens */
+        const first = page ? (this._pageFits(), null) : this._openFirst();
         return Promise.resolve().then(() => this.rhmiApplication.openEntryState(uuid))
             .catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`))
-            .then(() => first.open());
+            .then(() => first && first.open());
     }
 
     /* Whether the renderer can run the app's own page over the whole screen; asked once a visit. */
@@ -576,7 +622,21 @@ class WazeClusterApp extends OnlineApp {
         this._pageUnfit = !fits;
         /* (where it cannot run, the list's row that opens it goes: no option that does nothing) */
         if (!fits) this._render();
+        this._mapEntry(fits);
         return fits;
+    }
+
+    /* The page's own state shows: the page over it. Where the renderer cannot run the page the
+     * settings list opens instead, once a visit - back from the list then rests on this state's
+     * own four buttons, and back again leaves the app (never a state that cannot be left). */
+    async _showPage() {
+        if (this._page.ready) return this._renderPage();
+        const fits = await this._pageFits();
+        if (!this._pages.overview || this._shutdownPromise) return;
+        if (fits) return this._renderPage();
+        if (this._bounced) return;
+        this._bounced = true;
+        return this._openPage(STATE_NAME);
     }
 
     /* The tile opens the app's own page where it can run; the settings list stays the first page
@@ -626,8 +686,7 @@ class WazeClusterApp extends OnlineApp {
             this._shownPage = page;
         }
         if (page === 'overview') {
-            if (visible && this._page.ready) this._renderPage();
-            else if (visible) this._openPage(STATE_NAME);
+            if (visible) this._showPage();
             else this._page.hide();
         } else if (visible) {
             this._pages.overview = false;
@@ -665,8 +724,9 @@ class WazeClusterApp extends OnlineApp {
             this._pages = { main: false, logs: false, overview: false };
             this._comparison.stop();
             this._logs.close();
-                this._page.close();
+            this._page.close();
             this._pageUnfit = false;
+            this._bounced = false;
         }
         if (this._shutdownPromise || this._visible === visible) {
             return;
@@ -839,6 +899,20 @@ class WazeClusterApp extends OnlineApp {
                 style('align', 'card_align', value);
             } else if (name === 'example') {
                 c.showTurnCardExample();
+            } else if (name === 'patch') {
+                if (value === 'aa' ? c.canEnableAa() : c.canEnable()) value === 'aa' ? c.enableAa() : c.enableMap();
+            } else if (name === 'unpatch') {
+                if (value === 'aa' ? c.canDisableAa() : c.canDisable()) value === 'aa' ? c.disableAa() : c.disableMap();
+            } else if (name === 'phoneSize') {
+                c.setPhoneSize(value);
+            } else if (name === 'own') {
+                if (this._profiles.canChooseOwn()) {
+                    delete this._written[`selected:${PROFILE_NAME}`];
+                    this._profiles.setOwn(!this._profiles.own);
+                    this._render();
+                }
+            } else if (name === 'restart') {
+                if (c.canRestart()) c.requestRestart();
             } else if (name === 'guide') {
                 const hide = c.hideGuidance();
                 if (hide !== null && !c.guidanceUnavailable()) {
@@ -884,7 +958,25 @@ class WazeClusterApp extends OnlineApp {
         const align = [0, 1, 2].indexOf(rs.card_align) >= 0 ? this._pageSaid('card_align', rs.card_align) : null;
         const hide = c.hideGuidance(), guideOff = c.guidanceUnavailable();
         const hint = c.turnCardHint();
+        /* a patch's state as the list says it, by the word's English (the page's atlas is keyed by it) */
+        const states = PATCH_STATES();
+        const patchRow = (text, patch, remove) => {
+            const said = states.find((pair) => pair[0] === text);
+            const key = said ? said[1] : null;
+            return { state: key, patch, remove,
+                light: key === 'Patched' ? 'ok' : /^(Failed|Update needed|Partly patched|Changed by another tool)/.test(key || '') ? 'warn' : 'idle' };
+        };
+        const profiles = this._profiles;
+        const general = {
+            carplay: patchRow(c._carplayState(), c.canEnable(), c.canDisable()),
+            phoneSize: c.phoneSize(),
+            aa: patchRow(c._aaState(), c.canEnableAa(), c.canDisableAa()),
+            own: { on: !!profiles.ownShown(), can: profiles.canChooseOwn(),
+                note: c.ownSettings === true && profiles.unreadable() ? "Driver profile can't be read" : null },
+            restart: c.restartNeeded() || c.restartRequested() ? { can: c.canRestart() } : null
+        };
         return {
+            general,
             state, light, canChoose, source, hosted, video: held && on,
             full: !panelKnown ? null : hosted ? 'style' : 'ok',
             hud: hudOn === null ? null : { on: hudOn, can: canChoose, note: hudOn && c.hudDisabled() ? 'Disabled after errors' : null },

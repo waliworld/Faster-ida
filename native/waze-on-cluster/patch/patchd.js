@@ -1218,6 +1218,7 @@ function status(extra, aaExtra, opts) {
         /* safe: null for the default (the protocol, above) */
         var msg = { ev: 'status', state: cpBusy ? 'busy' : st.state, panel: st.panel, mode: st.mode, res: st.res, safe: st.safeDefault ? null : st.safe, mapurl: st.mapurl,
                     removable: !!(st.restorable || st.removable), busy: busy || (rebooting ? 'restart' : null), restart: restartMsg() };
+        if (st.panel === 'high' && !st.conflict && !st.recovered && (st.mode === 'avb' || st.pending === 'apply')) msg.native_sizes = 1;
         if (!cpBusy && st.reason) msg.reason = st.reason;
         if (!cpBusy && st.carplay) msg.carplay = st.carplay;
         if (!cpBusy && st.pending) msg.pending = st.pending;
@@ -1958,8 +1959,11 @@ function revert(noRestart, dropBackup, done) { revertFile(CP, noRestart, dropBac
 /* The plan's arguments for the patcher: the panel and the sink of the
  * mode (avb: the stock sink; udp: the stream sink this tool receives;
  * fifo: the file:// FIFO). */
-function planArgs(panel, mode) {
+function planArgs(panel, mode, nativeLarge) {
     var args = ['--panel', panel];
+    // A fixed display choice only. Leave the default geometry, physical
+    // dimensions and the normal safe-area calculation to the display tool.
+    if (nativeLarge === true && panel === 'high' && mode === 'avb') args.push('--res', '1632x720');
     if (mode === 'udp') args.push('--sink', 'udp://127.0.0.1:' + UDP_PORT + '?mime_type=video/H264');
     else if (mode !== 'avb') args.push('--capture', FIFO);
     return args;
@@ -2715,7 +2719,13 @@ function handle(line, sock) {
         operate('carplay', msg.cmd === 'apply' ? 'applying' : 'reverting',
             msg.cmd === 'apply' ? function (cb) {
                 if (panel !== 'high' && panel !== 'mid') { cb(new Error('panel must be high or mid')); return; }
-                inmemApply(CP, planArgs(panel, mode), false, function (e, r, a, conflict, why) { cb(e || (conflict || why ? new Error(conflict || why) : null), r, a); });
+                // Selecting the display size never interrupts a connected phone.
+                var changingSize = msg.native_large !== undefined;
+                if (changingSize && (typeof msg.native_large !== 'boolean' || panel !== 'high' || mode !== 'avb')) {
+                    cb(new Error('unsupported phone map size'));
+                    return;
+                }
+                inmemApply(CP, planArgs(panel, mode, msg.native_large), changingSize, function (e, r, a, conflict, why) { cb(e || (conflict || why ? new Error(conflict || why) : null), r, a); });
             } : function (cb) { inmemRevert(CP, false, false, cb); });
     } else if (msg.cmd === 'aa-apply') {
         operate('aa', 'applying', aaEnable);

@@ -851,6 +851,44 @@ static void standalone_upper()
     }
 }
 
+// Same renderer connection and logical host across phone mode changes.
+static void native_hosting()
+{
+    Rig r;
+    std::vector<uint8_t> normal(1088 * 720, 120), wide(1632 * 1080, 144);
+    r.pump(1500, &normal);
+    cr::Client theme("native-theme", r.path);
+    r.other = &theme;
+    cr::LayerOptions bg;
+    bg.target = "panel";
+    theme.effect(bg, cr::EffectOptions{"#version 100\nvoid main(){gl_FragColor=vec4(0.0);}", "", 0});
+    cr::Host host;
+    host.into = "panel"; host.target = "map";
+    host.x = 500; host.y = 62; host.w = 916; host.h = 602;
+    host.src_x = 184; host.src_w = 720; host.src_h = 472;
+    theme.host(host);
+    r.pump(2000, &normal);
+    ok("native: iDrive 8.5 standard map hosted", r.st().hosted && !r.feed->part().set());
+    const int socket = r.feed->fd();
+    r.feed->set_canvas(1632, 720, true);
+    r.pump(1800, &wide);
+    const OutputPart want{276, 0, 1080, 708, 916, 602};
+    ok("native: the same style window now takes the large crop on the same connection",
+       r.st().hosted && r.st().state == "showing" && r.feed->fd() == socket && r.feed->part() == want);
+    r.part = want;
+    std::vector<uint8_t> hosted(916 * 903, 176);
+    r.pump(500, &hosted);
+    bool with = false;
+    ok("native: 916x602 reaches the host pixel for pixel", r.drawing("panel", hosted, &with) && with);
+    r.part = OutputPart();
+    r.feed->set_canvas(1088, 480, false);
+    r.pump(1000, &normal);
+    const auto crop = crop_of(normal, 184, 0, 720, 472);
+    ok("native: the initial crop returns without losing the host or reusing wide pixels",
+       r.st().hosted && r.feed->fd() == socket && !r.feed->part().set() && r.drawing("panel", crop, &with) && with);
+    r.other = nullptr;
+}
+
 /* The cluster's map hosted (MapFeeds, as the service runs it): its worker
  * scales the host's part, so the service's loop is woken (wake_in_ms) to
  * take the scaled frame and draws it without waiting for another frame. */
@@ -2052,6 +2090,7 @@ int main()
     layers_hosting();
     standalone_upper();
     wide_hosting();
+    native_hosting();
     hosted_wake();
     vpp_hosting();
     always_packed_map();

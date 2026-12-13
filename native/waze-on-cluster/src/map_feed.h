@@ -230,6 +230,7 @@ public:
     const std::string &target() const { return cfg_.target; }
     void set_cluster_layout(unsigned layout, bool for_host = false);
     void set_map_zoom(unsigned zoom);
+    void set_canvas(uint32_t w, uint32_t h, bool gpu);
     void set_style(const MapStyle &style);
     /* The HUD map's size (FeedConfig::hud_width_pct), applied at once to a
      * map on the HUD. */
