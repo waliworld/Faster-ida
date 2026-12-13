@@ -17,7 +17,7 @@ const EventEmitter = require('events');
 const { LineSocket } = require('./waze_cluster_control.js');
 const { t } = require('./i18n.js');
 
-const LOGS_PATH = '/dev/shm/waze-on-cluster/logs.sock';
+const LOGS_PATH = '/dev/shm/waze-on-cluster/mgu-logs.sock';
 const ROWS = 5;
 /* A failed save, by the service's error (English keys of src/i18n.js). */
 const ERRORS = { 'no-space': 'Not enough space', 'too-large': 'Too large to save', failed: 'Save failed' };

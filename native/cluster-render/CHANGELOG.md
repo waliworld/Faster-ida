@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.26
+
+- Match the build identifier of Phone map service 1.16.24. No drawing or scheduling changes.
+
 ## 1.9.25
 
 - Identify the active Faster-ida renderer by provider and source revision in hello. Relay the phone service's own revision and let Styles compare the two without additional polling.

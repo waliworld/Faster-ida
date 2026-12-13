@@ -19,7 +19,10 @@
  *                   "turn_card":"off"|"bottom"|"top"}
  *                  {"ev":"log","line":...}
  *
- * One connection owns live settings. During contention a second client
+ * Claim live settings with {"cmd":"maps-owner","provider":"faster-ida"}
+ * before sending changes. Unclaimed clients may read status and use only
+ * the media hold. This is protocol compatibility, not authentication.
+ * During contention a second client
  * can identify MGU Maps before the normal busy response expires. A
  * media hold or an existing Maps owner cannot be displaced. */
 #ifndef WOC_CONTROL_H
@@ -76,6 +79,7 @@ private:
     int owner_fd_ = -1;
     int candidate_fd_ = -1;
     bool preferred_ = false;
+    bool warned_ = false;
     int64_t deadline_ = 0;
     std::string candidate_line_;
     bool own_path_ = false;

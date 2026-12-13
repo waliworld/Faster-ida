@@ -127,6 +127,7 @@ def shapes(face):
     # Beem-Net's own menu path. The picture stays in its foreground player.
     for k, text in {
         'classic': 'iDrive',
+        'legacy': 'Close the original Maps on cluster',
         'media1': 'Open Beem-Net in Park',
         'media2': 'Media & streaming  ›  Cluster',
         'media3': 'Video in the MGU Maps layout',

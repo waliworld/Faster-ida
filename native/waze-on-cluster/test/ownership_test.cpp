@@ -50,6 +50,13 @@ int main()
         };
         const char *claim = "{\"cmd\":\"maps-owner\",\"provider\":\"faster-ida\"}\n";
         int legacy = join(), original = c.owner_fd();
+        // A legacy page or a background profile cannot change the settings,
+        // even if it reached the service first and is the only connection.
+        put(legacy, "{\"cmd\":\"cluster\",\"on\":0}\n{\"cmd\":\"guide\",\"hide\":1}\n"
+                    "{\"cmd\":\"maps-owner\",\"provider\":\"legacy\"}\n"
+                    "{\"cmd\":\"hud\",\"on\":1}\n{\"cmd\":\"map-zoom\",\"zoom\":160}\n");
+        c.on_owner_readable();
+        assert(h.commands == 0 && c.owner_fd() == original);
         int other = join();
         assert(reply(other).find("busy") != std::string::npos);
         assert(c.limit_wait(20, 1000) == 240);
@@ -100,8 +107,24 @@ int main()
         c.on_owner_readable();
         legacy = join();
         assert(c.owner_fd() >= 0 && h.opened == 4 && h.closed == 3);
+        put(legacy, "{\"cmd\":\"cluster\",\"on\":0}\n{\"cmd\":\"turn_card\",\"mode\":\"off\"}\n");
+        c.on_owner_readable();
+        assert(h.commands == 1);
+        // Existing media peers can take, renew and release their hold, but
+        // that does not give them access to map preferences.
+        put(legacy, "{\"cmd\":\"hold-map\",\"on\":1}\n{\"cmd\":\"hold-map\",\"on\":1}\n"
+                    "{\"cmd\":\"guide\",\"hide\":0}\n{\"cmd\":\"hold-map\",\"on\":0}\n");
+        c.on_owner_readable();
+        assert(h.commands == 4);
         close(legacy);
+        c.on_owner_readable();
+        int profile = join();
+        put(profile, claim);
+        put(profile, "{\"cmd\":\"hud\",\"on\":1}\n{\"cmd\":\"cluster\",\"on\":1}\n");
+        c.on_owner_readable();
+        assert(h.commands == 6);
+        close(profile);
     }
     assert(rmdir(root) == 0);
-    puts("Maps ownership, split handoff, 64 retries, expiry, media and legacy return passed");
+    puts("Maps ownership, split handoff, 64 retries, expiry, media, profiles and legacy write isolation passed");
 }

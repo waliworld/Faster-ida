@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.28
+
+- Use MGU Maps for live and saved changes. A second Store installation displays a reminder to close the original Maps on cluster.
+- Check for the Faster-ida Phone map service before sending settings, including background driver changes. Update all three Faster-ida components together.
+
 ## 1.7.27
 
 - Maps on cluster is now MGU Maps, with a new menu tile, the same app ID and the existing settings. The new artwork comes from the MGU Styles project.

@@ -173,6 +173,7 @@ void Control::adopt(int fd, bool preferred)
 {
     owner_fd_ = fd;
     preferred_ = preferred;
+    warned_ = false;
     inbuf_.clear();
     log_info("control: %s connected", preferred ? "MGU Maps" : "owner");
     handler_->on_owner_connected();
@@ -293,8 +294,13 @@ void Control::on_owner_readable()
             if (!preferred_) log_info("control: MGU Maps owns map settings");
             preferred_ = true;
             drop_candidate();
-        } else {
+        } else if (preferred_ || msg.at("cmd") == "hold-map") {
+            // Only the Beem-Net media hold uses this socket without the
+            // Maps handshake. Its existing heartbeat and release still apply.
             handler_->on_command(msg);
+        } else if (!warned_) {
+            warned_ = true;
+            log_warn("control: ignored settings from an older client; close Maps on cluster and use MGU Maps");
         }
     }
     if (inbuf_.size() > MAX_LINE) {

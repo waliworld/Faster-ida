@@ -656,20 +656,53 @@ test('extra status fields are ignored; an unrecognised state is not shown as pat
     c.close();
 });
 
-test('MGU Maps identifies once on invitation, waits for control and leaves a media hold alone', async (render, patch) => {
+test('MGU Maps claims once per connection and leaves an active media hold alone', async (render, patch) => {
     const c = control();
+    render.mapHeld = true;
     c.open();
-    await until('control up', () => c.renderStatus && c.connectedRender());
-    const previous = c.renderStatus;
-    c._onRender({ev:'status', maps_priority:1, map_held:1});
-    assert(!c._mapsClaimed);
-    c._onRender({ev:'status', maps_priority:1, reason:'busy', state:'error'});
-    assert.strictEqual(c.renderStatus.map_held,1);
-    const live = Object.assign({}, previous, {maps_priority:1, map_held:0});
-    for (let i=0; i<100; ++i) c._onRender(live);
-    await until('priority sent', () => render.received.some(m => m.cmd === 'maps-owner'));
-    assert.deepStrictEqual(render.received.filter(m => m.cmd === 'maps-owner'),
-        [{cmd:'maps-owner', provider:'faster-ida'}]);
+    await until('held', () => c.renderStatus && c.renderStatus.map_held);
+    assert.strictEqual(render.claims.length, 0);
+    render.mapHeld = false;
+    for (let i = 0; i < 100; ++i) render._broadcast(render._status());
+    await until('claimed', () => render.claims.length);
+    assert.deepStrictEqual(render.claims, [{cmd:'maps-owner', provider:'faster-ida'}]);
+    render.dropClients();
+    await until('reclaimed', () => render.claims.length === 2);
+    c.close();
+});
+
+test('MGU Maps waits for service identity after an invitation and never writes to an original service', async (render, patch) => {
+    const c = control();
+    render.legacy = true;
+    c.open();
+    await until('legacy blocked', () => c.render.incompatible);
+    c.render.send({cmd:'cluster',on:0});
+    assert(!c.renderStatus);
+    render.legacy = false;
+    render._onConnect = function (socket) {
+        this._send(socket, {ev:'status', maps_priority:1, reason:'busy', state:'error'});
+    };
+    render.dropClients();
+    await until('invitation', () => render.claims.length);
+    assert(!c.renderStatus);
+    c.render.send({cmd:'cluster',on:0});
+    render._broadcast(render._status());
+    await until('accepted', () => !!c.renderStatus);
+    assert.strictEqual(render.received.length, 0);
+    assert.strictEqual(render.claims.length, 1);
+    assert(!c.render.incompatible);
+    c.close();
+});
+
+test('priority without exclusive settings support requires a service update', async (render, patch) => {
+    const c = control();
+    const partial = render._status();
+    delete partial.maps_exclusive;
+    render._onConnect = function (socket) { this._send(socket, partial); };
+    c.open();
+    await until('partial update blocked', () => c.render.incompatible);
+    assert(!c.renderStatus);
+    assert.strictEqual(render.claims.length, 0);
     c.close();
 });
 

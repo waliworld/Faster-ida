@@ -137,6 +137,7 @@ class FakeRender extends LineServer {
         this.target = null;
         this.page = null;
         this.reason = null;
+        this.claims = [];
         this.hide = 1;
         this.guideDisabled = 0;
         /* the HUD: off by default; its state while on (hudState null: as the map) */
@@ -172,6 +173,7 @@ class FakeRender extends LineServer {
 
     _status() {
         const s = { ev: 'status', state: this.state, target: this.target, page: this.page, reason: this.reason };
+        if (!this.legacy) Object.assign(s, { maps_priority: 1, maps_exclusive: 1, service_provider: 'faster-ida', service_implementation: 'faster-ida' });
         /* hud null: a tool without the HUD's fields (one refused by its head unit) */
         if (this.hud !== null) {
             Object.assign(s, { cluster: this.cluster, hud: this.hud, hud_state: this.hud ? this.hudState || this.state : 'off',
@@ -219,6 +221,7 @@ class FakeRender extends LineServer {
     }
 
     _onCommand(msg) {
+        if (msg.cmd === 'maps-owner') { this.claims.push(msg); return; }
         this.received.push(msg);
         this.emit('command', msg);
         this.log(`control: ${JSON.stringify(msg)}`);

@@ -94,7 +94,7 @@ const net = require('net');
 const { t } = require('./i18n.js');
 
 const RENDER_PATH = '/dev/shm/waze-on-cluster/ctl.sock';
-const PATCH_PATH = '/dev/shm/waze-on-cluster/patch.sock';
+const PATCH_PATH = '/dev/shm/waze-on-cluster/mgu-patch.sock';
 const PENDING_PATH = '/dev/shm/waze-on-cluster/activation-pending';
 const AA_PENDING_PATH = '/dev/shm/waze-on-cluster/aa-pending';
 const BOOT_ID_PATH = '/proc/sys/kernel/random/boot_id';
@@ -293,6 +293,7 @@ class LineSocket extends EventEmitter {
             }
             this._failWaiters();
             this.emit('close');
+            if (!this._open) return;
             this._retryTimer = setTimeout(() => {
                 this._retryTimer = null;
                 this._connect();
@@ -442,6 +443,60 @@ function afterRestart(waits) {
     return waits ? ` ${t('(after restart)')}` : '';
 }
 
+// A legacy phone service also accepts ctl.sock. Neither the foreground
+// controller nor a short driver-profile connection may send it settings.
+// Claim once on the same socket, never on a timer or in the frame loop.
+class MapsSocket extends LineSocket {
+    constructor(options) {
+        super(options);
+        const notify = this._onMessage;
+        const reset = () => {
+            this._claimed = false;
+            this._accepted = false;
+            this.incompatible = false;
+        };
+        reset();
+        this.on('connect', reset);
+        this.on('close', reset);
+        this._onMessage = (msg) => {
+            if (msg.ev !== 'status') return;
+            if (msg.reason === 'busy') {
+                if (msg.maps_priority === 1 && !this._claimed) {
+                    this._claim();
+                    return; // the new owner receives a full status next
+                }
+                return notify(msg);
+            }
+            if (!this._accepted) {
+                if (msg.maps_exclusive !== 1 || msg.maps_priority !== 1 || msg.service_provider !== 'faster-ida' ||
+                    msg.service_implementation !== 'faster-ida') {
+                    if (!this.incompatible) {
+                        this.incompatible = true;
+                        this._log.warn('MGU Maps requires the Faster-ida Phone map service');
+                        this.emit('incompatible');
+                    }
+                    return;
+                }
+                if (this.incompatible) return;
+                if (!msg.map_held) {
+                    if (!this._claimed) this._claim();
+                    this._accepted = true;
+                }
+            }
+            notify(msg);
+        };
+    }
+
+    _claim() {
+        this._claimed = true;
+        super.send({ cmd: 'maps-owner', provider: 'faster-ida' });
+    }
+
+    send(command) {
+        if (this._accepted) super.send(command);
+    }
+}
+
 class WazeClusterControl extends EventEmitter {
     /* options: renderPath, patchPath, pendingPath, aaPendingPath, bootIdPath,
      * retryMs, log ({info, warn}). Emits 'change' whenever a status text or
@@ -470,7 +525,7 @@ class WazeClusterControl extends EventEmitter {
         this._isOpen = false;
         this.writes = 0;            /* map settings written to patchd */
 
-        this.render = new LineSocket({
+        this.render = new MapsSocket({
             path: o.renderPath || RENDER_PATH,
             retryMs: o.retryMs,
             log: this._log,
@@ -493,10 +548,8 @@ class WazeClusterControl extends EventEmitter {
             this._clearAskedZoom();
             this.emit('change');
         };
-        this.render.on('connect', () => {
-            this._mapsClaimed = false;
-            reset();
-        });
+        this.render.on('connect', reset);
+        this.render.on('incompatible', reset);
         this.render.on('close', reset);
         this.patch.on('connect', () => { this._forget(); this.emit('change'); });
         this.patch.on('close', () => { this._forget(); this._restartRequested = false; this.emit('change'); });
@@ -1706,13 +1759,6 @@ class WazeClusterControl extends EventEmitter {
 
     _onRender(msg) {
         if (msg.ev === 'status') {
-            // This service explicitly offers priority. Answer once on the
-            // existing socket, before sending stored layout or zoom commands.
-            if (!this._mapsClaimed && msg.maps_priority === 1 && !msg.map_held) {
-                this._mapsClaimed = true;
-                this.render.send({ cmd: 'maps-owner', provider: 'faster-ida' });
-                if (msg.reason === 'busy') return; // wait for the actual owner snapshot
-            }
             if (msg.fine_layout >= FINE_LAYOUT && layoutSupported(msg.fine_layout, msg)) {
                 msg.cluster_layout = msg.fine_layout;
                 if (msg.fine_upper && msg.upper_panel != null) msg.upper_panel = 1;
@@ -1796,7 +1842,7 @@ class WazeClusterControl extends EventEmitter {
 }
 
 module.exports = {
-    WazeClusterControl, LineSocket,
+    WazeClusterControl, LineSocket, MapsSocket,
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
     SIZE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, CLUSTER_SIZE_STEPS, CLUSTER_POSITION_COUNT, renderCommands
 };

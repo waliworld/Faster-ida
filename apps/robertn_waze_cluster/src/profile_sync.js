@@ -52,7 +52,7 @@
 
 const EventEmitter = require('events');
 const net = require('net');
-const { RENDER_PATH, PATCH_PATH, renderCommands } = require('./waze_cluster_control.js');
+const { RENDER_PATH, PATCH_PATH, renderCommands, MapsSocket } = require('./waze_cluster_control.js');
 
 const POLL_MS = 1000;
 /* Backoff multipliers over POLL_MS when no user is signed in or reads fail:
@@ -72,8 +72,8 @@ const LOAD_TRIES = 4;
 /* reads in a row that fail or give no profile id before the profile counts
  * as unreadable */
 const UNREADABLE_READS = 3;
-/* how long a short render connection stays for its commands */
-const RENDER_HOLD_MS = 800;
+/* Maximum wait for the service to identify itself before a background write. */
+const RENDER_IDENTIFY_MS = 2400;
 const IFACE = 'de.bmw.infotainment.personalization.SessionManager';
 const INSTANCE = 'de.bmw.infotainment.personalization.SessionManager';
 const FIELD = 'currentUserAccountReference';
@@ -620,14 +620,22 @@ class ProfileSync extends EventEmitter {
         }
         const cmds = renderCommands(s);
         /* the render down or owned by another: its next start reads the saved settings */
-        const sock = net.connect(this._renderPath);
-        const end = setTimeout(() => sock.destroy(), RENDER_HOLD_MS * 3);
-        sock.on('connect', () => {
-            cmds.forEach((m) => sock.write(JSON.stringify(m) + '\n'));
-            setTimeout(() => sock.end(), RENDER_HOLD_MS);
-        });
-        sock.on('error', () => {});
-        sock.on('close', () => clearTimeout(end));
+        let sent = false;
+        const sock = new MapsSocket({ path: this._renderPath, onMessage: (msg) => {
+            if (sent || msg.ev !== 'status') return;
+            if (this._stopped || (c && c.isOpen())) return finish();
+            if (msg.reason === 'busy' || msg.map_held) return finish();
+            sent = true;
+            cmds.forEach(m => sock.send(m));
+            // LineSocket.close() ends the write side after queued commands.
+            // Do not reserve the controls while the user is opening the page.
+            finish();
+        } });
+        const finish = () => { clearTimeout(end); sock.close(); };
+        const end = setTimeout(finish, RENDER_IDENTIFY_MS);
+        sock.on('close', finish);
+        sock.on('incompatible', finish);
+        sock.open();
         return undefined;
     }
 }

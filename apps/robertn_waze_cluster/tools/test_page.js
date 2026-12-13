@@ -822,6 +822,16 @@ async function main() {
         const mapWrites = () => patch.received.filter((m) => ['cluster', 'hud', 'hud-size', 'hud-pos', 'hud-keep-shown'].includes(m.cmd));
 
         const profileLine = byName.wocProfileStatus;
+        const installed = OnlineApp.instance;
+        const originalName = installed._packageJson.name;
+        assert(!installed._pageModel().alternate);
+        installed._packageJson.name = 'robertn_waze_cluster2';
+        assert(installed._pageModel().alternate);
+        installed._render();
+        await until('close original reminder', () => profileLine.visible === true);
+        installed._packageJson.name = originalName;
+        installed._render();
+        await until('standard entry', () => profileLine.visible === false);
         /* no driver with own settings: the shared settings are the only
          * ones; with no driver profile read (an empty value), Show on acts,
          * its writes name no profile, and no line says the profile is unreadable */

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.16.24
+
+- Reserve map changes for MGU Maps, including while its page is closed. Separate settings and log endpoints prevent the original interface changing saved profiles or diagnostics.
+- Keep the existing Beem-Net hold and release on the shared control endpoint. No changes to video processing or map scaling.
+
 ## 1.16.23
 
 - Let MGU Maps take live control from an older Maps interface on the shared connection. Keep a single owner, protect active media holds and allow legacy clients back after release.

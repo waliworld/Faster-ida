@@ -7,7 +7,7 @@
  *
  *   node tools/page_shot.js <out.png> [state] [tab] [language] [focus id]
  *
- * state: one of tools/page_fixtures.js (map, hosted, full, video, off,
+ * state: one of tools/page_fixtures.js (map, second, originalService, hosted, full, video, off,
  * fine, handoff, connecting, hudError, cardBlocked). Tabs include options.
  */
 const fs = require('fs');

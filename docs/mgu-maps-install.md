@@ -1,16 +1,24 @@
 # Installing MGU Maps on iDrive 7
 
-**One renderer and one phone service serve the car.** MGU Maps can share
-them with the original Maps on cluster app. MGU Maps takes priority for map
-settings while its page is connected. Closing it lets the original app
-reconnect. The services can keep displaying navigation after you leave the
-page. An active media hold prevents a takeover.
+**One renderer and one phone service serve the car.** Close
+the original **Maps on cluster** and use **MGU Maps** only. If your launcher
+offers Disable for the original interface, you can use it. Leave the two
+shared tools installed. You do not need to change the map output to Off.
+
+With the Faster-ida versions below running, the original app can still open
+and read live status. Its map commands are ignored even after you leave
+MGU Maps. Saved settings, driver profiles and log controls use separate
+endpoints. The service does not terminate another app, disable its launcher
+entry or override a Beem-Net media hold. This is protocol compatibility,
+not authentication against clients that imitate MGU Maps. The reminder in
+the header is based on a second Store ID, so it may remain after removal
+of the old entry.
 
 | Installed component | Faster-ida version | Store ID |
 |---|---|---|
-| MGU Maps | 1.7.27 | `robertn_waze_cluster` on a standard install |
-| Phone map service | 1.16.23 | `waze-on-cluster` |
-| Cluster renderer | 1.9.25 | `cluster-render` |
+| MGU Maps | 1.7.28 | `robertn_waze_cluster` on a standard install |
+| Phone map service | 1.16.24 | `waze-on-cluster` |
+| Cluster renderer | 1.9.26 | `cluster-render` |
 
 ## Regular installation or update
 
@@ -53,8 +61,8 @@ Maps on cluster service 0.16.6 and Maps on cluster app 0.7.1.
 ### Keep the original app and add MGU Maps
 
 1. Add [the two shared tools](https://raw.githubusercontent.com/waliworld/Faster-ida/main/move-services.json).
-   Choose the **tool** `waze-on-cluster` 1.16.23. The Store should plan the
-   renderer 1.9.25 first. Confirm that both updates completed and follow
+   Choose the **tool** `waze-on-cluster` 1.16.24. The Store should plan the
+   renderer 1.9.26 first. Confirm that both updates completed and follow
    any restart instructions. This feed contains no app.
 2. Re-add `robertnisipeanu/idrive-apps` on its original **Releases**
    channel. Leave the tools feed in place for future Faster-ida updates.
@@ -73,7 +81,7 @@ can vary. The paid catalog is managed separately.
 ### Upgrade the existing Maps entry for standard MGU Styles dependencies
 
 1. Add [the full upgrade](https://raw.githubusercontent.com/waliworld/Faster-ida/main/move-to-faster.json).
-   Choose the **app** `robertn_waze_cluster` 1.7.27. The plan should include
+   Choose the **app** `robertn_waze_cluster` 1.7.28. The plan should include
    the renderer, phone service and app in that order. This replaces the
    original Maps interface under its existing ID.
 2. Confirm all three versions, follow any restart prompt and re-add the
@@ -86,12 +94,16 @@ can vary. The paid catalog is managed separately.
 Open MGU Maps, adjust zoom and check the cluster. With a style hosting the
 map, the style controls the window. Test a BC switch from Waze to music
 and back. The gauges should stay visible and the chosen zoom should return.
-If the original interface is also installed, close MGU Maps and reopen
-the original, then return to MGU Maps. If the display drops or the app
+If the original interface is also installed, check the saved zoom again
+after leaving and reopening MGU Maps. If the display drops or the app
 reports a conflict, save logs and the three installed versions and sources.
 Do not force-start a second service.
 
 ![MGU Maps settings page with sample map](mgu-maps/preview.png)
+
+When the Store assigns MGU Maps a second app ID, look for this reminder.
+
+![Close the original Maps on cluster reminder](mgu-maps/second.png)
 
 The [Store tests](../store-packages/tests/README.md) run the updater's
 resolver and app packer against test inventories. They do not install

@@ -41,6 +41,8 @@ const merge = (a, b) => {
 
 const STATES = {
     map: () => base(),
+    second: () => merge(base(), { alternate: true }),
+    originalService: () => merge(base(), { state: 'Update needed', light: 'warn' }),
     fine: () => merge(base(), { canHandoff: true, canFit: true, hosted: true, full: 'style',
         map: {fine: {x: 10, y: 10}}, sketch: {hosted: true} }),
     handoff: () => merge(base(), {handoff: true, light: 'idle'}),

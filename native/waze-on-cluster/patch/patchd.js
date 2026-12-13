@@ -211,7 +211,7 @@ var FIFO = process.env.WOC_FIFO || '/run/waze-on-cluster/alt.h264';
  * (waze-on-cluster.conf); the render listens on 127.0.0.1:UDP_PORT. */
 var UDP_PORT = process.env.WOC_UDP_PORT || '20557';
 var HUD_MAX_PCT = 85;   /* the widest HUD map size: wider is cut off at the HUD's edges */
-var SOCK = process.env.WOC_PATCH_SOCK || '/dev/shm/waze-on-cluster/patch.sock';
+var SOCK = process.env.WOC_PATCH_SOCK || '/dev/shm/waze-on-cluster/mgu-patch.sock';
 var SOCK_GROUP = process.env.WOC_PATCH_GROUP || 'tm_oap_app';
 var LOGS_SOCK = process.env.WOC_PATCH_LOGS_SOCK || path.join(path.dirname(SOCK), 'patch-logs.sock');
 var LOGS_GROUP = process.env.WOC_PATCH_LOGS_GROUP || 'systemd-journal';
