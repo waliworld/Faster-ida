@@ -1207,6 +1207,14 @@ class WazeClusterControl extends EventEmitter {
         }
     }
 
+    /* The card's mode by name (the full-screen page's three choices); the
+     * render's next status shows it. */
+    setTurnCard(mode) {
+        if (this.canSetTurnCard() && TURN_CARD_MODES.indexOf(mode) >= 0 && mode !== this.turnCard()) {
+            this.render.send({ cmd: 'turn_card', mode });
+        }
+    }
+
     canShowTurnCardExample() {
         return this.canSetTurnCard() && this.turnCard() !== 'off';
     }

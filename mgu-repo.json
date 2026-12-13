@@ -20,7 +20,7 @@
       "kind": "app",
       "path": "store-packages/robertn_waze_cluster",
       "title": "Maps on cluster",
-      "description": "Adjust map size, shape and placement in iDrive. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
+      "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
       "requires": {
         "cluster-render": "1.9.18",
         "waze-on-cluster": "1.16.13",

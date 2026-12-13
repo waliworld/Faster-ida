@@ -151,7 +151,10 @@ const HIDE_SETTLE_MS = 800;
 const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
 const { t } = i18n;
-const MguOverview = require('./mgu_overview.js');
+const MguPage = require('./mgu_page.js');
+/* a choice made on the full-screen page shows at once, until the service says the same or this long */
+const PAGE_ASKED_MS = 3000;
+const FEATHERS = [0, 36, 52, 84, 160], CARD_SCALES = [80, 100, 110, 125];
 const OVERVIEW_STATE = 'ST_OnlineApps_WazeClusterOverview';
 const OVERVIEW = 'wocOverview', OV_DOWN = 'wocZoomDown', OV_UP = 'wocZoomUp';
 const OV_SETTINGS = 'wocSettings', OV_LOGS = 'wocOverviewLogs', MAP_ZOOM = 'wocClusterZoom';
@@ -188,11 +191,16 @@ class WazeClusterApp extends OnlineApp {
         this._shutdownPromise = null;
         this._previewRequest = 0;
         this._previewUnavailable = false;
-        this._overview = new MguOverview(logger);
-        this._overview.on('ready', (ready) => {
+        /* the app's own page over the whole screen, where the renderer can run it (src/mgu_page.js) */
+        this._page = new MguPage(logger);
+        this._pageUnfit = false;
+        this._pageAsked = {};
+        this._pageWish = null;
+        this._page.on('ready', (ready) => {
             if (!ready && this._pages.overview) this._openPage(STATE_NAME);
-            this._render();
         });
+        this._page.on('action', (name, value) => this._pageAction(name, value));
+        this._page.on('back', () => this._openPage(STATE_NAME));
         this._comparison = new SceneComparison(() => this._renderComparison(), logger);
         this._control = new WazeClusterControl({ log: logger });
         this._control.on('change', (cause) => {
@@ -467,6 +475,7 @@ class WazeClusterApp extends OnlineApp {
     _displayLanguage(value) {
         if (i18n.setHmiLanguage(value)) {
             logger.info(`display language ${value}: ${i18n.language()}`);
+            this._page.relabel();
             if (this._rhmiReady) {
                 this._render();
                 this._renderLogs();
@@ -544,21 +553,53 @@ class WazeClusterApp extends OnlineApp {
         this._previewRequest++;
         this._previewUnavailable = false;
         this._pages.overview = false;
-        this._overview.close();
+        this._page.close();
+        this._pageUnfit = false;
         this._render();
+        /* the renderer is asked while the entry state opens, so the page follows it without a wait */
+        const first = this._openFirst();
         return Promise.resolve().then(() => this.rhmiApplication.openEntryState(uuid))
-            .catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`));
+            .catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`))
+            .then(() => first.open());
+    }
+
+    /* Whether the renderer can run the app's own page over the whole screen; asked once a visit. */
+    async _pageFits() {
+        if (this._page.ready) return true;
+        if (this._pageUnfit) return false;
+        let fits = false;
+        try {
+            fits = await this._page.probe(this.getAppId());
+        } catch (err) {
+            logger.warn(`Maps page failed: ${err && err.message}`);
+        }
+        this._pageUnfit = !fits;
+        /* (where it cannot run, the list's row that opens it goes: no option that does nothing) */
+        if (!fits) this._render();
+        return fits;
+    }
+
+    /* The tile opens the app's own page where it can run; the settings list stays the first page
+     * anywhere else. open() is called once the entry state is open. */
+    _openFirst() {
+        const request = ++this._previewRequest;
+        const fits = this._pageFits();
+        return {
+            open: async () => {
+                const ready = await fits;
+                if (!ready || request !== this._previewRequest || !this._visible || this._shownPage !== 'main' ||
+                    this._shutdownPromise) return;
+                logger.info('opening the full-screen page');
+                return this._openPage(OVERVIEW_STATE);
+            }
+        };
     }
 
     async _openPreview() {
         if (!this._visible || this._shownPage !== 'main' || this._shutdownPromise) return;
         const request = ++this._previewRequest;
-        let ready = false;
-        try {
-            ready = await this._overview.probe(this.getAppId());
-        } catch (err) {
-            logger.warn(`Layout preview failed: ${err && err.message}`);
-        }
+        // (asked once a visit: a renderer already known not to run the page costs no wait here)
+        const ready = this._pageUnfit ? false : await this._pageFits();
         if (request !== this._previewRequest || !this._visible || this._shutdownPromise) return;
         this._previewUnavailable = !ready;
         if (ready) return this._openPage(OVERVIEW_STATE);
@@ -585,12 +626,12 @@ class WazeClusterApp extends OnlineApp {
             this._shownPage = page;
         }
         if (page === 'overview') {
-            if (visible && this._overview.ready) this._renderOverview();
+            if (visible && this._page.ready) this._renderPage();
             else if (visible) this._openPage(STATE_NAME);
-            else this._overview.hide();
+            else this._page.hide();
         } else if (visible) {
             this._pages.overview = false;
-            this._overview.hide();
+            this._page.hide();
         }
         if (page === 'logs') {
             if (visible) {
@@ -624,7 +665,8 @@ class WazeClusterApp extends OnlineApp {
             this._pages = { main: false, logs: false, overview: false };
             this._comparison.stop();
             this._logs.close();
-            this._overview.close();
+                this._page.close();
+            this._pageUnfit = false;
         }
         if (this._shutdownPromise || this._visible === visible) {
             return;
@@ -715,29 +757,169 @@ class WazeClusterApp extends OnlineApp {
         }
     }
 
-    _renderOverview() {
-        if (!this._pages.overview || !this._overview.ready) return;
-        const c = this._control;
-        const zoom = c.mapZoom();
-        const canZoom = c.canSetMapZoom();
-        this._setEnabled(OV_DOWN, canZoom && zoom > 100);
-        this._setEnabled(OV_UP, canZoom && zoom < 160);
-        const position = c.clusterPlacement();
-        const status = c.renderStatus || {};
-        const [dx, dy] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1],
-            [-1, -1], [1, -1], [-1, 1], [1, 1]][status.cluster_layout_limited ? 0 : position.position];
-        const state = status.map_held ? 'Paused for media'
-            : c.clusterOn() === null ? 'Connecting' : c.clusterOn() === false ? 'Map off'
-            : c.hiddenByStyle() ? 'Hidden by style'
-            : status.state === 'showing' ? 'Map active' : status.state === 'frozen' ? 'Map frozen'
-            : status.state === 'error' || status.state === 'unsupported' ? 'Unavailable' : 'Waiting for map';
-        this._overview.update({ zoom, state, hosted: !!status.hosted,
-            panelWindow: !status.hosted && status.target === 'panel' ? c.mapWindow() : null,
-            card: status.host_allows_card === 0 ? 'off' : c.turnCard(),
-            align: status.card_align == null ? 1 : status.card_align, cardScale: status.card_scale || 100,
-            shape: status.map_shape || 0, feather: status.map_feather || 0,
-            windowWidth: (status.map_window && status.map_window.w) || 0,
-            size: status.cluster_layout_limited ? 100 : 50 + 5 * position.step, dx, dy });
+    /* ---- the full-screen page (src/mgu_page.js) ---- */
+    /* A choice the page made that the service confirms in its status: shown at once, until the
+     * status says the same or PAGE_ASKED_MS passed. */
+    _pageAsk(field, value) {
+        this._pageAsked[field] = { value, until: Date.now() + PAGE_ASKED_MS };
+        clearTimeout(this._pageAskedTimer);
+        this._pageAskedTimer = setTimeout(() => this._renderPage(), PAGE_ASKED_MS + 50);
+        if (this._pageAskedTimer.unref) this._pageAskedTimer.unref();
+    }
+
+    _pageSaid(field, value) {
+        const asked = this._pageAsked[field];
+        if (!asked) return value;
+        if (asked.value === value || Date.now() > asked.until) {
+            delete this._pageAsked[field];
+            return value;
+        }
+        return asked.value;
+    }
+
+    /* "Phone map" or "Full screen" was chosen: the cluster on first, then the panel the choice
+     * names once the service shows the map there (it takes the panel only while the map is on). */
+    _pagePanel() {
+        const wish = this._pageWish, rs = this._control.renderStatus || {};
+        if (!wish) return;
+        if (Date.now() > wish.until || !Number.isInteger(rs.upper_panel) || rs.hosted || this._control.clusterOn() === false) {
+            this._pageWish = null;
+        } else if (rs.cluster === 1 && rs.upper_panel === wish.panel) {
+            this._pageWish = null;
+        } else if (rs.cluster === 1 && Date.now() - wish.sent > 1500) {
+            wish.sent = Date.now();
+            this._control.setMapStyle('upper_panel', wish.panel);
+        }
+    }
+
+    _pageAction(name, value) {
+        const c = this._control, rs = c.renderStatus || {};
+        logger.info(`PAGE ACTION ${name}${value === undefined ? '' : ' ' + value}`);
+        const style = (key, field, v) => {
+            if (v === undefined || v === rs[field]) return;
+            this._pageAsk(field, v);
+            c.setMapStyle(key, v);
+        };
+        try {
+            if (name === 'source' && c.canChooseShownOn()) {
+                const hud = c.hudOn() === true;
+                if (value === 'off') {
+                    this._pageWish = null;
+                    c.showOn(hud ? 'hud' : 'off');
+                } else if (value === 'map' || value === 'full') {
+                    if (Number.isInteger(rs.upper_panel) && !rs.hosted) {
+                        this._pageWish = { panel: value === 'full' ? 1 : 0, until: Date.now() + 6000, sent: 0 };
+                    }
+                    if (c.clusterOn() !== true) c.showOn(hud ? 'both' : 'cluster');
+                    this._pagePanel();
+                }
+            } else if (name === 'hud' && c.canChooseShownOn()) {
+                const cluster = c.clusterOn() === true, hud = c.hudOn() !== true;
+                c.showOn(cluster && hud ? 'both' : cluster ? 'cluster' : hud ? 'hud' : 'off');
+            } else if (name === 'zoom') {
+                c.zoomMap(10 * value);
+            } else if (name === 'size') {
+                c.setClusterSizeStep(c.clusterPlacement().step + value);
+            } else if (name === 'position') {
+                c.setClusterPosition(value);
+            } else if (name === 'shape') {
+                style('shape', 'map_shape', value);
+            } else if (name === 'feather') {
+                style('feather', 'map_feather', FEATHERS[FEATHERS.indexOf(this._pageSaid('map_feather', rs.map_feather)) + value]);
+            } else if (name === 'reset') {
+                c.resetMapView();
+            } else if (name === 'card') {
+                if (c.canSetTurnCard() && value !== c.turnCard()) {
+                    this._pageAsk('turn_card', value);
+                    c.setTurnCard(value);
+                }
+            } else if (name === 'cardSize') {
+                style('scale', 'card_scale', CARD_SCALES[CARD_SCALES.indexOf(this._pageSaid('card_scale', rs.card_scale)) + value]);
+            } else if (name === 'cardAlign') {
+                style('align', 'card_align', value);
+            } else if (name === 'example') {
+                c.showTurnCardExample();
+            } else if (name === 'guide') {
+                const hide = c.hideGuidance();
+                if (hide !== null && !c.guidanceUnavailable()) {
+                    this._pageAsk('hide_bmw_guidance', hide ? 0 : 1);
+                    c.toggleGuidance();
+                }
+            }
+        } catch (err) {
+            logger.warn(`page ${name} failed: ${err && err.message}`);
+        }
+        this._renderPage();
+    }
+
+    /* What the page shows: the same state and the same "can this be changed now" as the list's rows. */
+    _pageModel() {
+        const c = this._control, rs = c.renderStatus || {};
+        const clusterOn = c.clusterOn(), hudOn = c.hudOn(), canChoose = c.canChooseShownOn();
+        const hosted = !!rs.hosted, held = !!rs.map_held, on = clusterOn === true;
+        const panelKnown = Number.isInteger(rs.upper_panel);
+        const panel = !panelKnown || hosted ? 0 : this._pageWish ? this._pageWish.panel : rs.upper_panel;
+        const source = clusterOn === null ? null : !on ? 'off' : held ? 'video' : panel === 1 ? 'full' : 'map';
+        const state = clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
+            : held ? 'Paused for media' : c.hiddenByStyle() ? 'Hidden by style'
+            : rs.state === 'showing' ? 'Showing' : rs.state === 'starting' ? 'Starting…' : rs.state === 'frozen' ? 'Frozen'
+            : rs.state === 'error' || rs.state === 'unsupported' ? 'Unavailable' : 'Waiting for the phone';
+        const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' ? 'warn' : 'idle';
+
+        const zoom = c.mapZoom(), layout = c.clusterLayout();
+        const limited = !!rs.cluster_layout_limited;
+        const adjustable = on && layout !== null && c.customClusterLayout(), canLayout = c.canSetClusterLayout();
+        const placement = c.clusterPlacement();
+        const sizeNote = !on ? null : limited ? 'Compact layout unavailable'
+            : adjustable ? null : hosted ? 'Set by cluster style' : clusterOn === null ? null : 'Unavailable';
+        const shape = on && Number.isInteger(rs.map_shape) ? this._pageSaid('map_shape', rs.map_shape) : null;
+        const featherValue = on && FEATHERS.indexOf(rs.map_feather) >= 0 ? this._pageSaid('map_feather', rs.map_feather) : null;
+        const [dx, dy] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]][limited ? 0 : placement.position];
+        const size = limited || layout === null ? 100 : 50 + 5 * placement.step;
+
+        const cardAllowed = rs.host_allows_card !== 0;
+        const mode = c.turnCard() === null ? null : cardAllowed ? this._pageSaid('turn_card', c.turnCard()) : 'off';
+        const adjust = cardAllowed && c.canShowTurnCardExample();
+        const scale = CARD_SCALES.indexOf(rs.card_scale) >= 0 ? this._pageSaid('card_scale', rs.card_scale) : null;
+        const align = [0, 1, 2].indexOf(rs.card_align) >= 0 ? this._pageSaid('card_align', rs.card_align) : null;
+        const hide = c.hideGuidance(), guideOff = c.guidanceUnavailable();
+        const hint = c.turnCardHint();
+        return {
+            state, light, canChoose, source, hosted, video: held && on,
+            full: !panelKnown ? null : hosted ? 'style' : 'ok',
+            hud: hudOn === null ? null : { on: hudOn, can: canChoose, note: hudOn && c.hudDisabled() ? 'Disabled after errors' : null },
+            map: {
+                zoom: { v: on ? zoom : null, can: c.canSetMapZoom() },
+                size: { v: adjustable ? size : null, can: adjustable && canLayout }, note: sizeNote,
+                feather: { i: featherValue === null ? null : FEATHERS.indexOf(featherValue), v: featherValue, can: featherValue !== null },
+                shape: { i: shape, can: shape !== null },
+                position: { i: adjustable ? (limited ? 0 : placement.position) : null, can: adjustable && canLayout && layout !== 0 },
+                positionNote: adjustable && canLayout && layout === 0 ? 'Reduce size to move' : null,
+                reset: c.canResetMapView()
+            },
+            card: { mode, can: cardAllowed && c.canSetTurnCard(), adjust,
+                size: { i: scale === null ? null : CARD_SCALES.indexOf(scale), v: scale }, align,
+                example: adjust,
+                note: !cardAllowed ? 'Set by cluster style'
+                    : hint ? 'Instrument cluster › Central display area: Map view or Route preview' : null },
+            guide: hide === null ? null : { on: this._pageSaid('hide_bmw_guidance', hide ? 1 : 0) === 1 && !guideOff, can: !guideOff && clusterOn !== false },
+            sketch: {
+                mode: !on ? 'off' : held ? 'video' : c.hiddenByStyle() ? 'hidden' : panel === 1 ? 'full' : 'map',
+                zoom: zoom || 100, size, dx, dy, hosted,
+                window: panel === 1 && rs.target === 'panel' ? c.mapWindow() : null,
+                shape: shape || 0, feather: featherValue || 0,
+                card: mode, cardScale: scale || 100, align: align === null ? 1 : align,
+                windowWidth: (rs.map_window && rs.map_window.w) || 0
+            }
+        };
+    }
+
+    _renderPage() {
+        if (!this._page.ready || this._shutdownPromise) return;
+        this._pagePanel();
+        const model = this._pageModel();
+        if (this._pages.overview) this._page.show(model);
+        else this._page.update(model);
     }
 
     _render() {
@@ -745,13 +927,15 @@ class WazeClusterApp extends OnlineApp {
             return;
         }
         const c = this._control;
-        this._write(OVERVIEW, this._previewUnavailable
-            ? t('{0}, {1}', t('Layout preview'), t('Unavailable')) : t('Layout preview'));
-        if (this._overview.ready) {
-            [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
-                [OV_SETTINGS, t('Map controls')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
-            this._renderOverview();
-        }
+        /* the list's way to the full-screen page: there only where that page can run */
+        this._write(OVERVIEW, t('Layout preview'));
+        this._setVisibleComp(OVERVIEW, !this._previewUnavailable && !this._pageUnfit);
+        this._renderPage();
+        /* the page's host state has four buttons of its own under the page: named and kept working */
+        [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
+            [OV_SETTINGS, t('Map controls')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
+        this._setEnabled(OV_DOWN, c.canSetMapZoom() && c.mapZoom() > 100);
+        this._setEnabled(OV_UP, c.canSetMapZoom() && c.mapZoom() < 160);
         [[ENABLE_NAME, t('Patch')], [DISABLE_NAME, t('Remove patch')], [AA_ENABLE_NAME, t('Patch')], [AA_DISABLE_NAME, t('Remove patch')],
             [AA_ZOOM_OUT_NAME, t('Zoom out')], [AA_ZOOM_IN_NAME, t('Zoom in')],
             [HEAD_GENERAL_NAME, t('General')], [LOGS_NAME, t('Logs')],
@@ -1061,7 +1245,8 @@ class WazeClusterApp extends OnlineApp {
         this._control.close();
         this._logs.close();
         this._pages.overview = false;
-        this._overview.close();
+        this._page.close();
+        clearTimeout(this._pageAskedTimer);
         this._profiles.stop();
         this._shutdownPromise = this._qr.chain
             .then(() => {

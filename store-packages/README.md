@@ -1,7 +1,7 @@
 # Faster-ida packages for MGU Store
 
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
-Refresh the source and update **Cluster renderer** to 1.9.19 and **Maps on cluster** to 1.7.18.
+Refresh the source and update **Cluster renderer** to 1.9.19 and **Maps on cluster** to 1.7.19.
 The app uses the installed **Waze on Cluster** service 1.16.13 and pulls in
 **Maps runtime diagnostics** 1.0.2. The receiver picks up the extra counters
 at its next normal start. Open **Maps on cluster → Save logs** to export them.
@@ -41,14 +41,13 @@ selecting Faster-ida releases the original service's phone feed and display
 resources before ours starts. Switching back, uninstalling, or recovering from
 a failed start must restore the previous selection and its settings for other apps.
 
-Open **Maps on cluster → Map controls** in iDrive. **Map shape** groups
+On a compatible 1920 × 720 head unit, the Maps tile opens a full-screen page with Cluster, Map display and Turn card tabs. Use **All options** to open the settings list. On other units the tile opens the settings list directly. **Map shape** groups
 the square, rounded and capsule outlines with the soft-edge settings.
 Standard follows the style. **Size and position** offers 50–100% width
 and height in 5% steps, plus nine placements at sizes below 100%.
 A hosted map fits inside the area reserved by the active cluster style.
 Choose turn card size and alignment when the card is enabled.
-Choose **Layout preview** to see how the window moves and how zoom crops the
-map. **Reset map view** restores the active layout and sets shared zoom to
+Where the full-screen interface is supported, **Layout preview** reopens it from the settings list. **Reset map view** restores the active layout and sets shared zoom to
 100%. The other layout keeps its saved size and position.
 
 Styles can set their own rounded and feathered map windows using the
