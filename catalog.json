@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "68ac09ce23313ff5d0c6a47eb59faafe8105e7ec",
+  "commit": "31fc6a19f8cf218d46519f8b306e404f3461ca3e",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.21",
+      "version": "1.9.22",
       "artifact": {
-        "name": "cluster-render@1.9.21.tgz",
-        "size": 1194219,
-        "sha256": "6cc1526cc7ea133dc71d3fa1c33c886cb6ba086cc8340cb3e6e2c8ca4f7f35cd",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/68ac09ce23313ff5d0c6a47eb59faafe8105e7ec/store-assets/cluster-render@1.9.21.tgz"
+        "name": "cluster-render@1.9.22.tgz",
+        "size": 1194496,
+        "sha256": "ae0a4feaa47dc2af7328fefaf0fa6c0270793d45a8dcdd33cb148fafc1464b64",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/31fc6a19f8cf218d46519f8b306e404f3461ca3e/store-assets/cluster-render@1.9.22.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,7 +151,7 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.21"
+      "highest": "1.9.22"
     },
     {
       "id": "robertn_waze_cluster",
@@ -163,7 +163,7 @@
         "name": "robertn_waze_cluster@1.7.21.tgz",
         "size": 1327244,
         "sha256": "603e4d35591cf69483985af7f52cdcdefb112ef1a8173a066d1a642fea723a4d",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/68ac09ce23313ff5d0c6a47eb59faafe8105e7ec/store-assets/robertn_waze_cluster@1.7.21.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/31fc6a19f8cf218d46519f8b306e404f3461ca3e/store-assets/robertn_waze_cluster@1.7.21.tgz"
       },
       "build": "unit",
       "requires": {
@@ -304,7 +304,7 @@
           "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
         }
       },
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/68ac09ce23313ff5d0c6a47eb59faafe8105e7ec/store-assets/robertn_waze_cluster.png",
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/31fc6a19f8cf218d46519f8b306e404f3461ca3e/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
       "highest": "1.7.21"
     },
@@ -318,7 +318,7 @@
         "name": "waze-on-cluster@1.16.16.tgz",
         "size": 4216435,
         "sha256": "2fb7f237f6fb1062bd4d546f36d500f0363516abf790e7eb4df1eb7c6181ecf1",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/68ac09ce23313ff5d0c6a47eb59faafe8105e7ec/store-assets/waze-on-cluster@1.16.16.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/31fc6a19f8cf218d46519f8b306e404f3461ca3e/store-assets/waze-on-cluster@1.16.16.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
