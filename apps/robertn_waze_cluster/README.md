@@ -24,7 +24,7 @@ Android Auto. The app's **Status** for each tells you.
 
 ## Adjust the map
 
-On iDrive 7, where the head unit's renderer can take the whole screen with touch and the controller, **Maps on cluster** opens on its own full-screen page. **Cluster** is the one choice of what the cluster shows: **Phone map**, **Full screen** (the upper panel, over the gauges) or **Off**, with the HUD beside it and a sketch of the cluster that follows every change. **Map display** and **Turn card** hold the map's zoom, size, soft edges, shape and position and the turn card's settings. Touch a control, or turn, push and press the controller. **All options** opens the iDrive settings list, which has everything else (patches, CarPlay, Android Auto, driver profiles, Logs); **Layout preview** in that list opens the page again. Everywhere else the app opens on the settings list, as before.
+On iDrive 7, where the head unit's renderer can take the whole screen with touch and the controller, **Maps on cluster** opens on its own full-screen page. **Cluster** is the one choice of what the cluster shows: **Phone map**, **Full screen** (the upper panel, over the gauges) or **Off**, with the HUD beside it and a preview that follows every change: where the map's window sits on the cluster's glass, its shape, soft edges and turn card. The preview draws no gauges. The page has MGU Styles' look: dark panels, a red accent. **Map display** and **Turn card** hold the map's zoom, size, soft edges, shape and position and the turn card's settings. Touch a control, or turn, push and press the controller. **All options** opens the iDrive settings list, which has everything else (patches, CarPlay, Android Auto, driver profiles, Logs); **Layout preview** in that list opens the page again. Everywhere else the app opens on the settings list, as before.
 
 | | |
 |---|---|
@@ -36,7 +36,7 @@ On iDrive 7, where the head unit's renderer can take the whole screen with touch
 
 A **Video** row shows on the page only while a media source holds the map's outputs ([`docs/beem-net-media.md`](../../docs/beem-net-media.md)); the page does not start a player.
 
-In the settings list, under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Choose **Layout preview** directly below **Show on** to see how the window fits and how zoom crops the example map. The arrow marks a sample route. The preview uses the head-unit renderer only when opened.
+In the settings list, under **Map display**, choose the destination, map size, position or zoom. Size adjusts the map window. Zoom changes how much of the map you see inside it. Choose **Layout preview** directly below **Show on** to open the full-screen page, where the preview shows how the window fits and how zoom crops the example map. The row is not shown where the head unit's renderer cannot run the page.
 
 **Style window** means a cluster style controls the outer window. Reduce the size below 100% to move the map within it. **Reset map view** restores the current window to full size and the shared map zoom to 100%. Each driver keeps their own settings when that option is enabled.
 
@@ -244,7 +244,6 @@ the same `{n}`, and every HMI language its text file.
 ```sh
 node tools/test_control.js           # the socket client against fake sockets
 node tools/test_page.js              # the page against a fake SDK and HMI
-node tools/test_overview.js          # preview placement, zoom crop and renderer fallback
 node tools/test_fullpage.js          # the full-screen page: atlases, drawing, renderer, touch, controller
 node tools/test_profiles.js          # the driver profiles against fake sockets and SessionManager
 node tools/test_i18n.js              # every language: its words, placeholders, RHMI text files

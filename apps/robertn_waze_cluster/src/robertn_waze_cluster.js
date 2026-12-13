@@ -151,7 +151,6 @@ const HIDE_SETTLE_MS = 800;
 const LANG_INIT_WAIT_MS = 150;
 const HMI_CONTEXT = ['de.bmw.infotainment.hmi.hmicontext.HMIContext', 'HMI_CID'];
 const { t } = i18n;
-const MguOverview = require('./mgu_overview.js');
 const MguPage = require('./mgu_page.js');
 /* a choice made on the full-screen page shows at once, until the service says the same or this long */
 const PAGE_ASKED_MS = 3000;
@@ -192,11 +191,6 @@ class WazeClusterApp extends OnlineApp {
         this._shutdownPromise = null;
         this._previewRequest = 0;
         this._previewUnavailable = false;
-        this._overview = new MguOverview(logger);
-        this._overview.on('ready', (ready) => {
-            if (!ready && this._pages.overview) this._openPage(STATE_NAME);
-            this._render();
-        });
         /* the app's own page over the whole screen, where the renderer can run it (src/mgu_page.js) */
         this._page = new MguPage(logger);
         this._pageUnfit = false;
@@ -559,7 +553,6 @@ class WazeClusterApp extends OnlineApp {
         this._previewRequest++;
         this._previewUnavailable = false;
         this._pages.overview = false;
-        this._overview.close();
         this._page.close();
         this._pageUnfit = false;
         this._render();
@@ -581,6 +574,8 @@ class WazeClusterApp extends OnlineApp {
             logger.warn(`Maps page failed: ${err && err.message}`);
         }
         this._pageUnfit = !fits;
+        /* (where it cannot run, the list's row that opens it goes: no option that does nothing) */
+        if (!fits) this._render();
         return fits;
     }
 
@@ -604,13 +599,7 @@ class WazeClusterApp extends OnlineApp {
         if (!this._visible || this._shownPage !== 'main' || this._shutdownPromise) return;
         const request = ++this._previewRequest;
         // (asked once a visit: a renderer already known not to run the page costs no wait here)
-        let ready = this._pageUnfit ? false : await this._pageFits();
-        if (request !== this._previewRequest || !this._visible || this._shutdownPromise) return;
-        try {
-            if (!ready) ready = await this._overview.probe(this.getAppId());
-        } catch (err) {
-            logger.warn(`Layout preview failed: ${err && err.message}`);
-        }
+        const ready = this._pageUnfit ? false : await this._pageFits();
         if (request !== this._previewRequest || !this._visible || this._shutdownPromise) return;
         this._previewUnavailable = !ready;
         if (ready) return this._openPage(OVERVIEW_STATE);
@@ -638,15 +627,10 @@ class WazeClusterApp extends OnlineApp {
         }
         if (page === 'overview') {
             if (visible && this._page.ready) this._renderPage();
-            else if (visible && this._overview.ready) this._renderOverview();
             else if (visible) this._openPage(STATE_NAME);
-            else {
-                this._overview.hide();
-                this._page.hide();
-            }
+            else this._page.hide();
         } else if (visible) {
             this._pages.overview = false;
-            this._overview.hide();
             this._page.hide();
         }
         if (page === 'logs') {
@@ -681,8 +665,7 @@ class WazeClusterApp extends OnlineApp {
             this._pages = { main: false, logs: false, overview: false };
             this._comparison.stop();
             this._logs.close();
-            this._overview.close();
-            this._page.close();
+                this._page.close();
             this._pageUnfit = false;
         }
         if (this._shutdownPromise || this._visible === visible) {
@@ -939,44 +922,20 @@ class WazeClusterApp extends OnlineApp {
         else this._page.update(model);
     }
 
-    _renderOverview() {
-        if (!this._pages.overview || !this._overview.ready) return;
-        const c = this._control;
-        const zoom = c.mapZoom();
-        const canZoom = c.canSetMapZoom();
-        this._setEnabled(OV_DOWN, canZoom && zoom > 100);
-        this._setEnabled(OV_UP, canZoom && zoom < 160);
-        const position = c.clusterPlacement();
-        const status = c.renderStatus || {};
-        const [dx, dy] = [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1],
-            [-1, -1], [1, -1], [-1, 1], [1, 1]][status.cluster_layout_limited ? 0 : position.position];
-        const state = status.map_held ? 'Paused for media'
-            : c.clusterOn() === null ? 'Connecting' : c.clusterOn() === false ? 'Map off'
-            : c.hiddenByStyle() ? 'Hidden by style'
-            : status.state === 'showing' ? 'Map active' : status.state === 'frozen' ? 'Map frozen'
-            : status.state === 'error' || status.state === 'unsupported' ? 'Unavailable' : 'Waiting for map';
-        this._overview.update({ zoom, state, hosted: !!status.hosted,
-            panelWindow: !status.hosted && status.target === 'panel' ? c.mapWindow() : null,
-            card: status.host_allows_card === 0 ? 'off' : c.turnCard(),
-            align: status.card_align == null ? 1 : status.card_align, cardScale: status.card_scale || 100,
-            shape: status.map_shape || 0, feather: status.map_feather || 0,
-            windowWidth: (status.map_window && status.map_window.w) || 0,
-            size: status.cluster_layout_limited ? 100 : 50 + 5 * position.step, dx, dy });
-    }
-
     _render() {
         if (!this._state || this._shutdownPromise) {
             return;
         }
         const c = this._control;
-        this._write(OVERVIEW, this._previewUnavailable
-            ? t('{0}, {1}', t('Layout preview'), t('Unavailable')) : t('Layout preview'));
+        /* the list's way to the full-screen page: there only where that page can run */
+        this._write(OVERVIEW, t('Layout preview'));
+        this._setVisibleComp(OVERVIEW, !this._previewUnavailable && !this._pageUnfit);
         this._renderPage();
-        if (this._overview.ready) {
-            [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
-                [OV_SETTINGS, t('Map controls')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
-            this._renderOverview();
-        }
+        /* the page's host state has four buttons of its own under the page: named and kept working */
+        [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
+            [OV_SETTINGS, t('Map controls')], [OV_LOGS, t('Logs')]].forEach(([name, label]) => this._write(name, label));
+        this._setEnabled(OV_DOWN, c.canSetMapZoom() && c.mapZoom() > 100);
+        this._setEnabled(OV_UP, c.canSetMapZoom() && c.mapZoom() < 160);
         [[ENABLE_NAME, t('Patch')], [DISABLE_NAME, t('Remove patch')], [AA_ENABLE_NAME, t('Patch')], [AA_DISABLE_NAME, t('Remove patch')],
             [AA_ZOOM_OUT_NAME, t('Zoom out')], [AA_ZOOM_IN_NAME, t('Zoom in')],
             [HEAD_GENERAL_NAME, t('General')], [LOGS_NAME, t('Logs')],
@@ -1286,7 +1245,6 @@ class WazeClusterApp extends OnlineApp {
         this._control.close();
         this._logs.close();
         this._pages.overview = false;
-        this._overview.close();
         this._page.close();
         clearTimeout(this._pageAskedTimer);
         this._profiles.stop();

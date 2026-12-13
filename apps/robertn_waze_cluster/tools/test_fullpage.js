@@ -9,8 +9,8 @@
  * The atlases: one for the shapes and one for every language and English,
  * each 1024 wide and at most 512 rows, with every word of
  * tools/page_words.json. The drawing: in every state, tab and language the
- * page asks the atlas for nothing it lacks, uses only the three operations
- * the Layout preview uses, keeps every word and target on the page, and
+ * page asks the atlas for nothing it lacks, uses only three operations
+ * (clear, rounded rectangle, atlas quads), keeps every word and target on the page, and
  * lists no two targets over one another. The renderer: nothing is sent to
  * one that cannot run the page (no touch, no controller gate, another
  * screen); to one that can, the layer mode, the whole screen as its place,
@@ -47,7 +47,7 @@ const ids = new Set();
 codes.concat('shapes').forEach((code) => {
     const a = MguPage.readAtlas(fs.readFileSync(path.join(PAGE_DIR, code + '.bin')));
     ok(a.width === 1024 && a.height <= 512 && a.pixels.length === a.width * a.height, `${code}: 1024 wide, at most 512 rows`);
-    ok(a.id % 2 === 1 && a.id !== 1, `${code}: an id of its own (not the Layout preview's)`);
+    ok(a.id % 2 === 1 && a.id !== 1, `${code}: an id of its own (not 1, the removed Layout preview's, which a renderer may still hold)`);
     ids.add(a.id);
     Object.keys(a.boxes).forEach((k) => {
         const [x, y, w, h] = a.boxes[k];
@@ -81,7 +81,7 @@ function ops(frame) {
                 out.push({ op, atlas, x: frame.readFloatLE(at), y: frame.readFloatLE(at + 4), w: frame.readFloatLE(at + 8), h: frame.readFloatLE(at + 12) });
             }
         } else {
-            assert.fail('an operation the Layout preview does not use: ' + op);
+            assert.fail('an operation the page does not use: ' + op);
         }
     }
     return out;

@@ -12,10 +12,9 @@ as one quad, so a language needs no shaping or layout on the head unit, and
 right-to-left and joined scripts come out as Pillow (with libraqm) sets them.
 
   shapes.bin
-    s:<name>  the cluster sketch's shapes, copied from
-              package/config/preview.r8 (tools/preview_atlas.py made them):
-              gauges, corner and edge masks, the turn card's parts. The page
-              never loads preview.r8 itself.
+    s:<name>  the preview's shapes, drawn here: what rounds and softens a
+              map's corners and edges, a soft light, the map's arrow, a turn
+              sign, a play sign and the turn card's sample figures.
     i:<name>  the page's icons, drawn here.
   <code>.bin
     <style>:<English>  each word of tools/page_words.json in that text
@@ -25,9 +24,8 @@ right-to-left and joined scripts come out as Pillow (with libraqm) sets them.
     value:<c> the figures 0-9 and %.
 
 The renderer keeps every app's atlases in one shared texture until it
-restarts, so each is 1024 wide and at most 512 rows; the two together take
-fewer rows than preview.r8 (979). A language whose words do not fit is baked
-smaller, a step at a time.
+restarts, so each is 1024 wide and at most 512 rows. A language whose words
+do not fit is baked smaller, a step at a time.
 
 Fonts: Inter SemiBold for Latin, Greek and Cyrillic; DejaVu Sans Bold for
 Arabic and Hebrew; Loma Bold for Thai; IPA P Gothic for Japanese; WenQuanYi
@@ -59,22 +57,71 @@ FONTS = {
     'zh-TW': '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
 }
 RTL = {'ar', 'he'}
-SHAPES = (['left', 'right', 'turn', 'play', 'arrow', 'fadeL', 'fadeR', 'fadeT', 'fadeB', '0', '2', '4', '6',
-           '40', '80', '120', 'km/h', 'rpm', '200 m', '14:08'] +
-          ['corner%d%s' % (n, c) for n in range(5) for c in ('tl', 'tr', 'bl', 'br')])
+CORNER, LEVELS = 96, (0, 0.25, 0.5, 1, 2)
 
 
-def shapes():
-    """The sketch's shapes out of preview.r8, as {name: Image}."""
-    with open(os.path.join(HERE, 'package', 'config', 'preview.r8'), 'rb') as f:
-        data = f.read()
-    split = data.index(b'\n')
-    head = json.loads(data[:split].decode('ascii'))
-    sheet = Image.frombytes('L', (head['width'], head['height']), data[split + 1:])
+def ease(t):
+    """How much of the map shows t of the way in from a soft edge (0..1)."""
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def picture(w, h, level):
+    """An 8-bit picture from level(x, y) -> 0..1, the pixel's middle given."""
+    im = Image.new('L', (w, h), 0)
+    im.putdata([round(255 * max(0.0, min(1.0, level(x + 0.5, y + 0.5)))) for y in range(h) for x in range(w)])
+    return im
+
+
+def shapes(face):
+    """The preview's shapes, drawn here as {name: Image}: what covers a map's
+    corner and edges to round and soften them, a soft light, the map's arrow,
+    a turn sign, a play sign and the turn card's sample figures."""
     out = {}
-    for name in SHAPES:
-        x, y, w, h = head['boxes'][name]
-        out['s:' + name] = sheet.crop((x, y, x + w, y + h))
+    # A corner of the map's window, CORNER px each way: what hides the map
+    # outside a corner of radius r whose edge fades in over f. level is f / r:
+    # the page picks the nearest (src/mgu_page.js preview).
+    for n, level in enumerate(LEVELS):
+        r, f = (CORNER, level * CORNER) if level <= 1 else (CORNER / level, CORNER)
+
+        def hidden(x, y, r=r, f=f):
+            d = r - ((r - x) ** 2 + (r - y) ** 2) ** 0.5 if x < r and y < r else min(x, y)
+            return 1 - (ease(d / f) if f > 0 else d + 0.5)
+
+        tl = picture(CORNER, CORNER, hidden)
+        out['s:corner%dtl' % n] = tl
+        out['s:corner%dtr' % n] = tl.transpose(Image.FLIP_LEFT_RIGHT)
+        out['s:corner%dbl' % n] = tl.transpose(Image.FLIP_TOP_BOTTOM)
+        out['s:corner%dbr' % n] = tl.transpose(Image.ROTATE_180)
+    # the same fade along an edge, stretched to the edge's length
+    left = picture(64, 4, lambda x, y: 1 - ease(x / 64))
+    out['s:fadeL'] = left
+    out['s:fadeR'] = left.transpose(Image.FLIP_LEFT_RIGHT)
+    out['s:fadeT'] = left.transpose(Image.ROTATE_270)
+    out['s:fadeB'] = left.transpose(Image.ROTATE_90)
+    # a soft round light, stretched under the map
+    out['s:glow'] = picture(128, 128, lambda x, y: ease(1 - (((x - 64) ** 2 + (y - 64) ** 2) ** 0.5) / 64) ** 1.5)
+
+    def arrow(d, n):   # the map's arrow
+        d.polygon([(0.5 * n, 0.1 * n), (0.86 * n, 0.88 * n), (0.5 * n, 0.68 * n), (0.14 * n, 0.88 * n)], fill=255)
+
+    def play(d, n):
+        d.polygon([(0.3 * n, 0.16 * n), (0.84 * n, 0.5 * n), (0.3 * n, 0.84 * n)], fill=255)
+
+    def turn(d, n):    # up, then round to the right, with a head
+        stroke(d, n, [(0.28, 0.9), (0.28, 0.56), (0.31, 0.44), (0.4, 0.37), (0.52, 0.35), (0.76, 0.35)], 0.12)
+        stroke(d, n, [(0.6, 0.16), (0.8, 0.35), (0.6, 0.54)], 0.12)
+
+    out['s:arrow'] = icon(40, arrow)
+    out['s:play'] = icon(40, play)
+    out['s:turn'] = icon(40, turn)
+    # the turn card's sample figures, in the page's own face
+    font = face.at(round(30 * SCALE))
+    for text in ('200 m', '14:08'):
+        box = font.getbbox(text)
+        im = Image.new('L', (box[2] - box[0] + 2, box[3] - box[1] + 2), 0)
+        ImageDraw.Draw(im).text((1 - box[0], 1 - box[1]), text, font=font, fill=255)
+        out['s:' + text] = im
     return out
 
 
@@ -299,7 +346,7 @@ def main(argv):
     FACES[''] = Face(fonts[''])
     os.makedirs(OUT, exist_ok=True)
     if not only:
-        fixed = shapes()
+        fixed = shapes(FACES[''])
         fixed.update(icons())
         boxes, sheet = pack(fixed)
         print('%-6s %4d rows  %6d bytes' % ('shapes', sheet.height, write('shapes', boxes, sheet)))

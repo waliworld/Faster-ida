@@ -945,7 +945,9 @@ async function main() {
         await until('unknown', () => wifi.visible === false && hint.visible === false);
         console.log('ok   CarPlay Wi-Fi: 5 GHz alone, 2.4 GHz with the line under it; neither while the band is unknown');
 
-        const conditional = [...hidden, 'wocClusterLayoutStatus'].sort();
+        /* wocOverview: the row to the full-screen page, gone only where the page cannot run */
+        const conditional = [...hidden, 'wocClusterLayoutStatus', 'wocOverview'].sort();
+        assert.strictEqual(byName.wocOverview.visible, true, 'the row to the page is offered until a renderer says it cannot run');
         assert.deepStrictEqual([...shownOrHidden].sort(), conditional, 'only conditional rows change visibility');
         Object.values(components).filter((d) => !conditional.includes(d.name) && d.type !== 'title')
             .forEach((d) => assert.strictEqual(byName[d.name].visible, true, `${d.name} stays on the page`));
@@ -1088,27 +1090,31 @@ async function main() {
         const uuid = APP_JSON.application.entryPoints[0].uuid;
         let probes = 0;
         const previewName = 'ST_OnlineApps_WazeClusterOverview';
-        app._overview.probe = () => { probes++; return Promise.resolve(true); };
+        /* no renderer that can run the full-screen page: the tile opens the list, and the list's row
+         * to the page goes (there is no other preview to fall back to, and no option that does nothing) */
+        const pageProbe = app._page.probe;
+        app._page.probe = () => { probes++; return Promise.resolve(false); };
         app.emit('entryPointExecute', uuid);
         await sleep(400);
         assert.deepStrictEqual(rhmi.entries, [uuid], 'tile opens its mapped native list');
-        assert.strictEqual(probes, 0, 'tile does not contact the Layout preview\'s renderer connection');
+        assert.strictEqual(probes, 1, 'the page\'s renderer is asked once a visit');
         assert(!rhmi.opened.includes(previewName));
-        byName.wocOverview.press();
-        await until('preview requested from the list', () => rhmi.opened.includes(previewName));
-        assert.strictEqual(probes, 1);
-        app._overview.probe = () => Promise.resolve(false);
-        await app._openPreview();
-        assert.strictEqual(byName.wocOverview.text, 'Layout preview, Unavailable');
-        let finishProbe;
-        app._overview.probe = () => new Promise((resolve) => { finishProbe = resolve; });
-        const opening = app._openPreview();
-        await app._onEntryPointExecute(uuid);
-        finishProbe(true);
-        await opening;
-        assert.strictEqual(rhmi.opened.filter((page) => page === previewName).length, 1,
-            'an older preview handshake cannot replace a newly opened native list');
         assert.strictEqual(byName.wocOverview.text, 'Layout preview');
+        assert.strictEqual(byName.wocOverview.visible, false, 'the row to the page is hidden where the page cannot run');
+        await app._openPreview();
+        assert.strictEqual(probes, 1, 'known not to run this visit: not asked again');
+        assert(!rhmi.opened.includes(previewName));
+        /* the next visit asks again, and the row is offered until the renderer has answered */
+        let finishProbe;
+        app._page.probe = () => { probes++; return new Promise((resolve) => { finishProbe = resolve; }); };
+        const visit = app._onEntryPointExecute(uuid);
+        await until('asked again on the next visit', () => probes === 2 && !!finishProbe);
+        assert.strictEqual(byName.wocOverview.visible, true, 'a new visit: offered again while the renderer is asked');
+        finishProbe(false);
+        await visit;
+        assert.strictEqual(byName.wocOverview.visible, false);
+        assert(!rhmi.opened.includes(previewName), 'nothing opened over the list');
+        app._page.probe = pageProbe;
         assert.strictEqual(lserver._clients.size, 0, 'a tile launch opens no logs socket');
         assert.strictEqual(patch._clients.size, 1, 'the main page\'s sockets are open');
         console.log('ok   launched from the tile after leaving on the Logs page: the main page, no logs socket');

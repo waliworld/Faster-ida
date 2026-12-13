@@ -4,6 +4,8 @@
 
 - On iDrive 7, Maps on cluster opens on a full-screen page. Choose what the cluster shows in one place: Phone map, Full screen or Off, with the HUD beside it. Map display and Turn card hold the map and turn card settings. Use touch or the controller. All options opens the settings list.
 - A Video row shows on the page while a media source has the map.
+- The page has a new look, matching MGU Styles: dark panels, a red accent, and a preview that shows where the map sits on the cluster's glass without drawing gauges.
+- The earlier Layout preview is removed. Layout preview in the settings list opens the full-screen page. The row is not shown where the page cannot run.
 
 ## 1.7.18
 

@@ -4,22 +4,23 @@
  * The app's own page over the whole screen, drawn by the head unit's GPU
  * renderer (mgu-render/1) and worked by touch and by the iDrive controller.
  *
- * It is the Layout preview (src/mgu_overview.js) grown into the app's first
- * page: what goes on the cluster as one choice (the phone's map in its
- * window, the map over the whole upper panel, off; the video row shows while
- * a media source holds the map), the HUD switch, the map's zoom, size, place,
- * shape and soft edges, the turn card, and the same sketch of the cluster
- * beside them. The settings list stays for the patch, the phone and the logs
- * ("All options").
+ * It is the app's first page: what goes on the cluster as one choice (the
+ * phone's map in its window, the map over the whole upper panel, off; the
+ * video row shows while a media source holds the map), the HUD switch, the
+ * map's zoom, size, place, shape and soft edges, the turn card, and a preview
+ * beside them of where the map sits on the cluster's glass. The preview draws
+ * no instrument: a glass, a light at each side where the dials are, and the
+ * map's window. The settings list stays for the patch, the phone and the logs
+ * ("All options"). Colours and controls are MGU Styles' page's.
  *
  * Only where the renderer says all of: an iDrive 7 screen (1920x720), touch
  * routed to apps, the controller gate (so the knob can be held while the page
  * shows) and the foreground gate. Anywhere else probe() answers false and
- * nothing is sent: the app keeps its list and the Layout preview.
+ * nothing is sent: the app keeps its list, without the row that opens this page.
  *
  * The page is 1600x600 logical px (1.2 screen px each, as MGU Styles' page).
- * A frame is one small draw list (clear, rounded rectangles and atlas quads:
- * the three operations the Layout preview already uses), built only when
+ * A frame is one small draw list (three operations: clear, rounded rectangles
+ * and atlas quads), built only when
  * something changed and sent only when it differs from the last one. Words
  * come ready-made from the page's atlas (tools/page_atlas.py bakes each
  * language's), one quad a word.
@@ -50,9 +51,11 @@ const PROBE_MS = 400, SHOW_MS = 1500, GRAB_MS = 500, FRONT_MS = 1500, REOPEN_MS 
 const BODY_TOP = 88;     // below the top bar
 const TILT = { 1: 'N', 2: 'N', 4: 'E', 5: 'E', 7: 'S', 8: 'S', 10: 'W', 11: 'W' };
 
-const INK = 0x0b101bff, PANEL = 0x1a263aff, RAISED = 0x25344dff, PRESSED = 0x33486aff, BLACK = 0x060d19ff;
-const WHITE = 0xf4f8ffff, MUTED = 0xa5b9d4ff, DIM = 0x55667fff, LINE = 0x344964ff;
-const MINT = 0x65eac2ff, BLUE = 0x50b7ffff, GOLD = 0xffbf69ff, RED = 0xe41642ff, CHOSEN = 0x173e63ff;
+/* The page's colours are MGU Styles' own page's: a near-black ground, dark
+ * cards, one red for what is chosen and switched on, green for "showing". */
+const INK = 0x070b11ff, PANEL = 0x121b25ff, RAISED = 0x1c2835ff, PRESSED = 0x2b3a4aff, BLACK = 0x05090fff;
+const WHITE = 0xe8f0f6ff, MUTED = 0x8d9aa6ff, DIM = 0x55626eff, LINE = 0x1e2a36ff, EDGE = 0x2a3846ff;
+const OK = 0x3ddc84ff, ACCENT = 0xff263dff, GOLD = 0xffb020ff, CHOSEN = 0x1f1319ff, ROUTE = 0x62b4eaff;
 
 const TABS = [['cluster', 'Cluster'], ['map', 'Map display'], ['card', 'Turn card']];
 const SHAPES = ['Standard', 'Square', 'Rounded', 'Capsule'];
@@ -205,30 +208,39 @@ function loadAtlases(code, done) {
 
 /* ---- the page ---- */
 
-/* The sketch of the cluster: the Layout preview's drawing, at any place and
- * scale (its panel was 1096x366). The map's streets are rectangles here, so
- * they stay sharp at any zoom and take no atlas. s: { mode: 'map' | 'full' |
- * 'video' | 'off' | 'hidden', zoom, size, dx, dy, window, shape, feather,
- * card, cardScale, align, windowWidth, hosted }. */
-function sketch(p, s, ox, oy, k) {
+/* The preview: a dark glass the size of the cluster's panel (1096x366
+ * here, at any place and scale) with the map where the app puts it - its
+ * place, size, zoom, shape, soft edges and turn card. It draws no dials and
+ * no figures of the car's: what shows is the map's own part of the panel.
+ * The map's streets are rectangles, so they stay sharp at any zoom and take
+ * no atlas. s: { mode: 'map' | 'full' | 'video' | 'off' | 'hidden', zoom,
+ * size, dx, dy, window, shape, feather, card, cardScale, align, windowWidth,
+ * hosted }. */
+function preview(p, s, ox, oy, k) {
     const d = p.d;
     const R = (x, y, w, h, r, c) => d.rect(ox + x * k, oy + y * k, w * k, h * k, r * k, c);
     const S = (key, x, y, w, h, c) => p.sprite(key, ox + x * k, oy + y * k, w * k, h * k, c);
-    R(0, 0, 1096, 366, 17, BLACK);
-    S('s:left', 26, 61, 112, 272, 0x98cbffff);
-    S('s:right', 957, 61, 112, 272, 0x98cbffff);
-    for (const side of [-1, 1]) {
-        const centre = side < 0 ? 135 : 961, red = 0xff385eff;
-        R(centre - 24, 247, 48, 3, 1, side < 0 ? BLUE : red);
-        S('s:0', centre - 20, 164, 40, 56, WHITE);
-        const unit = side < 0 ? 's:km/h' : 's:rpm', uw = side < 0 ? 32 : 25;
-        S(unit, centre - uw / 2, 228, uw, 10, MUTED);
-        (side < 0 ? ['120', '80', '40'] : ['6', '4', '2']).forEach((n, i) => {
-            const x = centre + side * (i === 1 ? 42 : 13);
-            S('s:' + n, x - (side > 0 ? 5 : 11), 112 + i * 76, side > 0 ? 10 : 22, 14, i === 0 && side > 0 ? red : MUTED);
-        });
+    /* a sprite h high at its own proportions, its left at x and its middle at cy */
+    const G = (key, x, cy, h, c) => {
+        const w = h * p.aspect(key);
+        S(key, x, cy - h / 2, w, h, c);
+        return w;
+    };
+    // the glass: a hairline round a deep field, and a mark at each corner
+    R(0, 0, 1096, 366, 24, LINE);
+    R(1.5, 1.5, 1093, 363, 22.5, BLACK);
+    for (const [cx, cy] of [[26, 26], [1070, 26], [26, 340], [1070, 340]]) {
+        const sx = cx < 548 ? 1 : -1, sy = cy < 183 ? 1 : -1;
+        R(sx > 0 ? cx : cx - 22, sy > 0 ? cy : cy - 3, 22, 3, 1.5, EDGE);
+        R(sx > 0 ? cx : cx - 3, sy > 0 ? cy : cy - 22, 3, 22, 1.5, EDGE);
     }
-    // where the map goes: the window between the dials, or (full) the whole upper panel over them
+    // a light at each side, in BMW M's blue and red: where the car's own
+    // instruments are, with nothing of them drawn
+    S('s:glow', 10, 48, 250, 270, 0x0f2a40ff);
+    S('s:glow', 836, 48, 250, 270, 0x3d1017ff);
+    R(70, 118, 4, 130, 2, 0x62b4eaff);
+    R(1022, 118, 4, 130, 2, 0xd2343cff);
+    // where the map goes: its window in the middle, or (full) the whole upper panel
     const full = s.mode === 'full';
     let x, y, w, h;
     if (full) {
@@ -239,47 +251,47 @@ function sketch(p, s, ox, oy, k) {
         w = 672 * size; h = 292 * size;
         x = 212 + (672 - w) * (2 + (s.dx || 0)) / 4;
         y = 37 + (292 - h) * (2 + (s.dy || 0)) / 4;
-        R(207, 32, 682, 302, 8, LINE);
-        R(209, 34, 678, 298, 6, INK);
     }
-    const under = full ? BLACK : INK;
+    const under = BLACK;
     if (s.mode === 'off' || s.mode === 'hidden' || s.mode === 'video') {
-        R(x, y, w, h, 4, full ? 0x0c1524ff : BLACK);
-        const cx = ox + (x + w / 2) * k, cy = oy + (y + h / 2) * k;
-        if (s.mode === 'video') {
-            const tw = p.size('label', 'Video')[0];
-            const left = cx - (tw + 62) / 2;
-            d.rect(left, cy - 23, 46, 46, 23, RED);
-            p.sprite('s:play', left + 12, cy - 12, 24, 24, WHITE);
-            p.text('label', 'Video', left + 62, cy, WHITE);
-        } else {
-            p.text(s.mode === 'off' ? 'label' : 'small', s.mode === 'off' ? 'Off' : 'Hidden by style', cx, cy, MUTED, 'c', w * k - 24);
+        const cx = ox + 548 * k, cy = oy + 183 * k;
+        if (s.mode === 'hidden') {
+            p.text('small', 'Hidden by style', cx, cy, MUTED, 'c', 620 * k);
+            return;
         }
+        const video = s.mode === 'video', word = video ? 'Video' : 'Off';
+        if (video) S('s:glow', 548 - 240, 183 - 150, 480, 300, 0x3a0d16ff);
+        d.rect(cx - 34, cy - 50, 68, 68, 34, video ? ACCENT : RAISED);
+        if (video) p.sprite('s:play', cx - 13, cy - 30, 30, 30, WHITE);
+        else p.icon('i:off', cx, cy - 16, 36, MUTED);
+        p.text('label', word, cx, cy + 44, video ? WHITE : MUTED, 'c', 620 * k);
         return;
     }
-    // the sample map: the middle of the phone's view, closer as the zoom goes up
+    // a soft light under the map, then the sample map: the middle of the
+    // phone's view, closer as the zoom goes up
+    if (!full) S('s:glow', x - w * 0.18, y - h * 0.28, w * 1.36, h * 1.56, 0x1b2d45ff);
     const mag = (s.zoom || 100) / 100;
-    R(x, y, w, h, 3, 0x19273aff);
+    R(x, y, w, h, 3, 0x141d28ff);
     const part = (u0, v0, u1, v1, r, c) => {
         const ax = Math.max(0, 0.5 + (u0 - 0.5) * mag), bx = Math.min(1, 0.5 + (u1 - 0.5) * mag);
         const ay = Math.max(0, 0.5 + (v0 - 0.5) * mag), by = Math.min(1, 0.5 + (v1 - 0.5) * mag);
         if (bx > ax && by > ay) R(x + ax * w, y + ay * h, (bx - ax) * w, (by - ay) * h, r, c);
     };
-    part(-0.2, -0.2, 0.3, 0.2, 10, 0x11588cff);                        // water
-    part(0.66, 0.6, 0.97, 0.9, 8, 0x204c49ff);                         // park
-    [0.24, 0.52, 0.8].forEach((v) => part(-1, v - 0.022, 2, v + 0.022, 0, 0x54657dff));
-    [0.12, 0.36, 0.62, 0.88].forEach((u) => part(u - 0.011, -1, u + 0.011, 2, 0, 0x54657dff));
-    part(0.36 - 0.016, 0.52 - 0.032, 0.36 + 0.016, 2, 3, 0x44cfffff);   // the route: up, right, up
-    part(0.36 - 0.016, 0.52 - 0.032, 0.62 + 0.016, 0.52 + 0.032, 3, 0x44cfffff);
-    part(0.62 - 0.016, -1, 0.62 + 0.016, 0.52 + 0.032, 3, 0x44cfffff);
+    part(-0.2, -0.2, 0.3, 0.2, 10, 0x143a58ff);                        // water
+    part(0.66, 0.6, 0.97, 0.9, 8, 0x17382fff);                         // park
+    [0.24, 0.52, 0.8].forEach((v) => part(-1, v - 0.018, 2, v + 0.018, 0, 0x33414fff));
+    [0.12, 0.36, 0.62, 0.88].forEach((u) => part(u - 0.009, -1, u + 0.009, 2, 0, 0x33414fff));
+    part(0.36 - 0.016, 0.52 - 0.032, 0.36 + 0.016, 2, 3, ROUTE);        // the route: up, right, up
+    part(0.36 - 0.016, 0.52 - 0.032, 0.62 + 0.016, 0.52 + 0.032, 3, ROUTE);
+    part(0.62 - 0.016, -1, 0.62 + 0.016, 0.52 + 0.032, 3, ROUTE);
     const ax = x + w * (0.5 + (0.36 - 0.5) * mag), ay = y + h * Math.min(0.9, 0.5 + (0.74 - 0.5) * mag);
     const dot = 34 * Math.max(0.6, Math.min(w / 672, 1.3));
     if (ax > x + dot / 2 && ax < x + w - dot / 2) {
         R(ax - dot / 2 - 2, ay - dot / 2 - 2, dot + 4, dot + 4, dot / 2 + 2, WHITE);
-        R(ax - dot / 2, ay - dot / 2, dot, dot, dot / 2, 0x1166dcff);
-        S('s:arrow', ax - dot / 3, ay - dot / 3, dot * 2 / 3, dot * 2 / 3, WHITE);
+        R(ax - dot / 2, ay - dot / 2, dot, dot, dot / 2, ACCENT);
+        S('s:arrow', ax - dot * 0.3, ay - dot * 0.32, dot * 0.6, dot * 0.6, WHITE);
     }
-    // its shape and soft edges, as the Layout preview masks them
+    // its shape and soft edges: the field's colour over the corners and edges
     const shape = s.shape || 0;
     const source = s.windowWidth || (s.hosted ? 1632 : 1088) * (s.size || 100) / 100;
     const fade = Math.min(h / 4, (s.feather || 0) * w / source);
@@ -306,16 +318,17 @@ function sketch(p, s, ox, oy, k) {
         }
     }
     if (s.card === 'top' || s.card === 'bottom') {
-        const f = Math.min((w - 28) / 224, (s.cardScale || 100) / 100);
-        const cw = 224 * f, ch = (s.card === 'top' ? 46 : 38) * f;
+        const f = Math.min((w - 28) / 232, (s.cardScale || 100) / 100);
+        const cw = 232 * f, ch = (s.card === 'top' ? 46 : 38) * f;
         const cx = x + 10 + (w - cw - 20) * (s.align == null ? 1 : s.align) / 2;
         const cy = s.card === 'top' ? y + 9 : y + h - ch - 9;
-        R(cx, cy, cw, ch, 9, BLACK);
-        const G = (key, dx, sw, sh, c) => S(key, cx + dx * f, cy + (ch - sh * f) / 2, sw * f, sh * f, c);
-        G('s:turn', 12, 29, 28, MINT);
-        G('s:200 m', 55, 61, 17, WHITE);
-        R(cx + 135 * f, cy + 7 * f, 1, ch - 14 * f, 0, LINE);
-        G('s:14:08', 150, 58, 17, MINT);
+        R(cx, cy, cw, ch, 10 * f, LINE);
+        R(cx + 1.5, cy + 1.5, cw - 3, ch - 3, 8.5 * f, PANEL);
+        const mid = cy + ch / 2;
+        G('s:turn', cx + 12 * f, mid, 26 * f, ACCENT);
+        G('s:200 m', cx + 50 * f, mid, 17 * f, WHITE);
+        R(cx + 138 * f, cy + 8 * f, 1.5, ch - 16 * f, 0, EDGE);
+        G('s:14:08', cx + 152 * f, mid, 17 * f, OK);
     }
 }
 
@@ -361,6 +374,11 @@ function compose(model, ui, atlas) {
                 at += w + 1;
             });
         },
+        /* a sprite's width for a height of one */
+        aspect(key) {
+            const b = atlas.boxes[key];
+            return b && b[4] > 0 ? b[3] / b[4] : 1;
+        },
         icon(key, cx, cy, size, color) {
             p.sprite(key, cx - size / 2, cy - size / 2, size, size, color);
         }
@@ -378,9 +396,9 @@ function compose(model, ui, atlas) {
     };
     const pill = (id, x, y, w, h, o) => {
         const down = target(id, x, y, w, h, h / 2, o.under, o.enabled !== false, o.action, o.value);
-        const fill = o.selected ? CHOSEN : down ? PRESSED : o.enabled === false ? o.under : RAISED;
-        if (o.selected) d.rect(x, y, w, h, h / 2, BLUE);
-        d.rect(o.selected ? x + 2 : x, o.selected ? y + 2 : y, o.selected ? w - 4 : w, o.selected ? h - 4 : h, h / 2, fill);
+        /* (chosen: the one red, whole - as the tab in use on MGU Styles' page) */
+        const fill = o.selected ? ACCENT : down ? PRESSED : o.enabled === false ? o.under : RAISED;
+        d.rect(x, y, w, h, h / 2, fill);
         const color = o.enabled === false && !o.selected ? DIM : o.selected ? WHITE : MUTED;
         if (o.icon) {
             const tw = p.size('label', o.label, w - 76)[0];
@@ -392,7 +410,7 @@ function compose(model, ui, atlas) {
         }
     };
     const toggle = (x, y, on, enabled) => {
-        d.rect(x, y, 84, 44, 22, !enabled ? RAISED : on ? MINT : LINE);
+        d.rect(x, y, 84, 44, 22, !enabled ? RAISED : on ? ACCENT : EDGE);
         d.rect(on ? x + 44 : x + 4, y + 4, 36, 36, 18, enabled ? WHITE : DIM);
     };
     /* [-] value [+] at the right of a row; value(cx, cy, color) draws what is between */
@@ -403,7 +421,7 @@ function compose(model, ui, atlas) {
         [[-1, right - 268, can.down], [1, right - 60, can.up]].forEach(([step, x, enabled]) => {
             const bid = id + (step < 0 ? ':down' : ':up');
             const down = target(bid, x, y - 26, 60, 52, 16, PANEL, enabled, id, step);
-            d.rect(x, y - 26, 60, 52, 16, down ? PRESSED : enabled ? RAISED : 0x1f2c42ff);
+            d.rect(x, y - 26, 60, 52, 16, down ? PRESSED : enabled ? RAISED : 0x161f2aff);
             const c = enabled ? WHITE : DIM;
             d.rect(x + 20, y - 2, 20, 4, 2, c);
             if (step > 0) d.rect(x + 28, y - 10, 4, 20, 2, c);
@@ -427,7 +445,7 @@ function compose(model, ui, atlas) {
     p.text('title', 'Maps on cluster', 24 + listW + 28, 44, WHITE, 'l', tabRects[0].x - (24 + listW + 28) - 28);
     tabRects.forEach((r) => pill('tab:' + r.id, r.x, 16, r.w, 56,
         { label: r.label, selected: ui.tab === r.id, under: INK, action: 'tab', value: r.id }));
-    const light = model.light === 'ok' ? MINT : model.light === 'warn' ? GOLD : MUTED;
+    const light = model.light === 'ok' ? OK : model.light === 'warn' ? GOLD : MUTED;
     const stateW = p.text('small', model.state, 1576, 44, light, 'r', 262);
     d.rect(1576 - stateW - 24, 37, 14, 14, 7, light);
 
@@ -455,7 +473,7 @@ function compose(model, ui, atlas) {
         POSITIONS.map((at, i) => [at, i]).sort((u, v) => u[0][1] - v[0][1] || u[0][0] - v[0][0]).forEach(([[dx, dy], i]) => {
             const x = 628 + dx * 72, y = top + 411 + dy * 40, id = 'position:' + i;
             const down = target(id, x, y, 64, 32, 10, PANEL, m.position.can, 'position', i);
-            d.rect(x, y, 64, 32, 10, m.position.i === i ? BLUE : down ? PRESSED : m.position.can ? RAISED : 0x1f2c42ff);
+            d.rect(x, y, 64, 32, 10, m.position.i === i ? ACCENT : down ? PRESSED : m.position.can ? RAISED : 0x161f2aff);
         });
     } else if (ui.tab === 'card') {
         d.rect(24, top, 760, bottom - top, 26, PANEL);
@@ -494,21 +512,21 @@ function compose(model, ui, atlas) {
             const down = target(id, 24, y, 760, rowH, 24, INK, row.enabled && !chosen, 'source', row.id);
             // the chosen row stays a place the controller can rest on
             if (row.enabled && chosen) target(id, 24, y, 760, rowH, 24, INK, true, null);
-            if (chosen) d.rect(24, y, 760, rowH, 24, BLUE);
+            if (chosen) d.rect(24, y, 760, rowH, 24, ACCENT);
             d.rect(chosen ? 26 : 24, chosen ? y + 2 : y, chosen ? 756 : 760, chosen ? rowH - 4 : rowH, chosen ? 22 : 24,
                 chosen ? CHOSEN : down ? PRESSED : PANEL);
             const live = row.enabled || row.shown || chosen;
             const side = Math.min(76, rowH - 28), cy = y + rowH / 2;
-            d.rect(48, cy - side / 2, side, side, 20, chosen ? BLUE : RAISED);
-            p.icon(row.icon, 48 + side / 2, cy, 44, chosen ? INK : live ? MUTED : DIM);
+            d.rect(48, cy - side / 2, side, side, 20, chosen ? ACCENT : RAISED);
+            p.icon(row.icon, 48 + side / 2, cy, 44, chosen ? WHITE : live ? MUTED : DIM);
             const tx = 48 + side + 26;
             p.text('label', row.title, tx, row.sub ? cy - 15 : cy, live ? WHITE : DIM, 'l', 500);
             if (row.sub) p.text('small', row.sub, tx, cy + 17, live ? MUTED : DIM, 'l', 520);
             if (chosen) {
-                d.rect(716, cy - 20, 40, 40, 20, BLUE);
-                p.icon('i:check', 736, cy, 24, INK);
+                d.rect(716, cy - 20, 40, 40, 20, ACCENT);
+                p.icon('i:check', 736, cy, 24, WHITE);
             } else if (row.enabled) {
-                d.rect(716, cy - 20, 40, 40, 20, LINE);
+                d.rect(716, cy - 20, 40, 40, 20, EDGE);
                 d.rect(719, cy - 17, 34, 34, 17, down ? PRESSED : PANEL);
             }
         });
@@ -522,7 +540,7 @@ function compose(model, ui, atlas) {
     d.rect(808, top, 768, cardBottom - top, 26, PANEL);
     p.text('small', model.hosted ? 'Style window' : 'Cluster', 836, top + 27, MUTED, 'l', 400);
     const k = 736 / 1096;
-    sketch(p, model.sketch, 824, top + 48 + Math.max(0, (cardBottom - top - 64 - 366 * k) / 2), k);
+    preview(p, model.sketch, 824, top + 48 + Math.max(0, (cardBottom - top - 64 - 366 * k) / 2), k);
     if (extra && extra.id === 'hud') {
         const h = model.hud;
         const down = target('hud', 808, 484, 768, 100, 26, INK, h.can, 'hud');
