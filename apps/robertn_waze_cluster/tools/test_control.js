@@ -680,7 +680,7 @@ test('MGU Maps waits for service identity after an invitation and never writes t
     assert(!c.renderStatus);
     render.legacy = false;
     render._onConnect = function (socket) {
-        this._send(socket, {ev:'status', maps_priority:1, reason:'busy', state:'error'});
+        this._send(socket, Object.assign(this._status(), {reason:'busy', state:'error'}));
     };
     render.dropClients();
     await until('invitation', () => render.claims.length);
@@ -705,6 +705,21 @@ test('the unsupported-car service retains its diagnosis and receives no commands
     c.render.send({cmd:'cluster', on:1});
     await sleep(30);
     assert.strictEqual(render.claims.length + render.received.length, 0);
+    c.close();
+});
+
+test('a mismatched phone revision and an unidentified settings daemon get no writes', async (render, patch) => {
+    patch.legacy = true;
+    const c = control();
+    render._onConnect = function (socket) {
+        this._send(socket, Object.assign(this._status(), {service_build:'f'.repeat(40)}));
+    };
+    c.open();
+    await until('both mismatches', () => c.render.incompatible && c.patch.incompatible);
+    c.render.send({cmd:'cluster', on:0});
+    c.patch.send({cmd:'profile', id:1});
+    await sleep(35);
+    assert.strictEqual(render.claims.length + render.received.length + patch.received.length, 0);
     c.close();
 });
 

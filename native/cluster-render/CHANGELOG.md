@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.9.27
+
+- Verify the renderer before replay in both clients. Reject mismatched phone producers and clear stale source reports.
+- Add on-demand capacity and shader-wait reports for style changes. Check panel effect capacity before compiling and preserve the current layer limits and shader pacing.
+- Add a four-component integration check and support pre-approved renderer pairs for staged Styles updates.
+
 ## 1.9.26
 
 - Match the build identifier of Phone map service 1.16.24. No drawing or scheduling changes.

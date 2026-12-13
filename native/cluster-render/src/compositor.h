@@ -262,6 +262,16 @@ public:
     /* A layer that waited for its shaders' turn is attached now (the loss
      * guard counts it as the owner's change on target). */
     std::function<void(uint64_t owner, int target, int64_t now_ms)> on_admitted;
+
+    // On demand only. Free regular slots count reveals. New layers must
+    // also fit the client's total and the global pool.
+    struct Capacity {
+        size_t total = 0, mine = 0, regular = 0;
+        size_t hidden_free = 0, regular_free = 0;
+        size_t waiting_shaders = 0, unattached_effects = 0, failed_layers = 0;
+        uint64_t pixel_bytes_free = 0;
+    };
+    Capacity capacity(uint64_t owner) const;
     bool paces_shaders() const { return shader_pace_ms_ > 0; }
     /* The display service went away: the display compiles every shader
      * again. */
@@ -818,7 +828,9 @@ private:
         const char *error = nullptr;
     };
 
+    Capacity count_slots(uint64_t owner, bool detail) const;
     bool layers_fit(uint64_t owner, unsigned added, unsigned regular_added) const;
+    bool can_admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err, bool staged) const;
     uint32_t admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err, bool staged = false);
     /* real: every video's own composability, no hold (as once the holds
      * are over). */

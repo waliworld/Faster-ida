@@ -1,3 +1,4 @@
+#include "../../cluster-render/kit/faster_build.h"
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Robert Nisipeanu
 /* Host test of the map feed (map_feed.h) against the shared cluster renderer
@@ -195,7 +196,7 @@ struct Rig {
         start();
         FeedConfig fc;
         fc.socket = path;
-        fc.service_version = "1.16.21";
+        fc.service_version = "1.16.25";
         fc.video.level_bits = 0;
         fc.video.stall_ms = stall_ms;
         fc.video.w = tex_w;
@@ -926,7 +927,7 @@ static void source_notice()
     poll_source();
     ok("map source: late subscriber receives size without a visible map", events.size() == 1 &&
        events[0]["source_w"] == "1632" && events[0]["native_large"] == "1" &&
-       events[0]["service_version"] == "1.16.21");
+       events[0]["service_version"] == "1.16.25");
     for (int i = 0; i < 500; i++)
         r.feed->observe_source(wide, true, true);
     r.feed->observe_source(standard, false, true);  // no new picture
@@ -1752,6 +1753,8 @@ struct OldRenderer {
             if (cr::parse_json(ops.back(), &j) && j["op"] == "hello") {
                 std::vector<std::pair<std::string, std::string>> kv = {
                     {"ev", cr::json_quote("hello")}, {"proto", "1"}, {"backend", cr::json_quote("id7")},
+                    {"provider", cr::json_quote("faster-ida")}, {"implementation", cr::json_quote("faster-ida")},
+                    {"renderer_version", cr::json_quote(FASTER_CR_VERSION)}, {"build_id", cr::json_quote(FASTER_BUILD_ID)},
                     {"targets", cr::json_quote(targets)}, {"repeat", "1"}};
                 if (packed)
                     kv.push_back({"always_packed", "1"});

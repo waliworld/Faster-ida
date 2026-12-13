@@ -8,7 +8,7 @@ const { performance } = require('perf_hooks');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ClusterRender } = require('../cluster_render_client');
+const { ClusterRender, RELEASE } = require('../cluster_render_client');
 
 async function test() {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cr-source-'));
@@ -24,6 +24,11 @@ async function test() {
     const wait = (emitter, event) => Promise.race([once(emitter, event), timeout]);
     async function open(name, watch) {
         const client = new ClusterRender(name, socket);
+        if (name === 'waze-on-cluster') {
+            const greet = client._greeting.bind(client);
+            client._greeting = () => Object.assign(greet(), {service_version:RELEASE.phone, service_build:RELEASE.build,
+                service_provider:'faster-ida',service_implementation:'faster-ida'});
+        }
         clients.push(client);
         if (watch) {
             client.on('map_source', e => snapshots.push(e));
@@ -39,7 +44,7 @@ async function test() {
         client.status();
         await status;
     }
-    const publish = (p,w,h) => p._send({op:'map_source', service_version:'1.16.21',
+    const publish = (p,w,h) => p._send({op:'map_source', service_version:RELEASE.phone, service_build:RELEASE.build, service_provider:'faster-ida',
         source_w:w, source_h:h, native_large:w === 1632 ? 1 : 0});
     try {
         await wait(service.stdout, 'data');
@@ -52,7 +57,7 @@ async function test() {
         assert(style.mapSourceEvents && Object.isFrozen(style.mapSource));
         assert.strictEqual(style.provider,'faster-ida');
         assert(style.buildId);
-        assert.strictEqual(style.mapSource.service_build,undefined);
+        assert.strictEqual(style.mapSource.service_build,RELEASE.build);
         assert.strictEqual(style.mapSource.native_large,1);
         assert.strictEqual(style.mapSource.source_w,1632);
         for (let i=0; i<256; ++i) {
@@ -74,13 +79,16 @@ async function test() {
             action();
             return (await next)[0];
         }
-        const revision = 'abcd'.repeat(10);
-        const tagged = await change(() => phone._send({op:'map_source', service_version:'1.16.23',
-            service_provider:'faster-ida', service_build:revision, source_w:1632, source_h:720, native_large:1}));
-        assert.strictEqual(tagged.service_build, revision);
+        const invalid = wait(phone, 'refused');
+        const cleared = await change(() => phone._send({op:'map_source', service_version:RELEASE.phone,
+            service_provider:'faster-ida', service_build:'abcd'.repeat(10), source_w:1632, source_h:720, native_large:1}));
+        assert.strictEqual((await invalid)[0], 'map_source');
+        assert.strictEqual(cleared.available, 0);
+        const tagged = await change(() => publish(phone,1632,720));
+        assert.strictEqual(tagged.service_build, RELEASE.build);
         assert.strictEqual(tagged.service_provider,'faster-ida');
         const lost = await change(() => publish(phone,0,0));
-        assert.strictEqual(lost.service_build,undefined);
+        assert.strictEqual(lost.service_build,RELEASE.build);
         assert(lost.available && !('source_w' in lost) && !('native_large' in lost));
         assert.strictEqual((await change(() => publish(phone,1088,480))).native_large,0);
         const second = await open('waze-on-cluster');

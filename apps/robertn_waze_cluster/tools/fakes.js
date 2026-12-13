@@ -50,6 +50,8 @@ const EventEmitter = require('events');
 const fs = require('fs');
 const net = require('net');
 
+const STAMP = { service_provider: 'faster-ida', service_implementation: 'faster-ida',
+    service_version: '1.16.25', service_build: require('../src/waze_cluster_control').PHONE_BUILD };
 const STEP_MS = 40;
 const BACKLOG = 60;
 const RENDER_PAGE = 'map';
@@ -173,7 +175,7 @@ class FakeRender extends LineServer {
 
     _status() {
         const s = { ev: 'status', state: this.state, target: this.target, page: this.page, reason: this.reason };
-        if (!this.legacy) Object.assign(s, { maps_priority: 1, maps_exclusive: 1, service_provider: 'faster-ida', service_implementation: 'faster-ida' });
+        if (!this.legacy) Object.assign(s, STAMP, { maps_priority: 1, maps_exclusive: 1 });
         /* hud null: a tool without the HUD's fields (one refused by its head unit) */
         if (this.hud !== null) {
             Object.assign(s, { cluster: this.cluster, hud: this.hud, hud_state: this.hud ? this.hudState || this.state : 'off',
@@ -394,6 +396,7 @@ class FakePatch extends LineServer {
     }
 
     _onConnect(socket) {
+        if (!this.legacy) this._send(socket, Object.assign({ ev: 'identity' }, STAMP));
         this.backlog.forEach((line) => this._send(socket, { ev: 'log', line }));
         this._send(socket, this._status());
     }

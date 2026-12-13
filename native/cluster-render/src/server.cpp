@@ -3,7 +3,7 @@
 #include "server.h"
 #include "../kit/faster_build.h"
 #ifndef CR_VERSION
-#define CR_VERSION "host"
+#define CR_VERSION FASTER_CR_VERSION
 #endif
 
 #include "curves.h"
@@ -1446,10 +1446,20 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
     const std::string op = str(j, "op");
     if (c.parked)
         return;
-    if (op != "status")
+    if (op != "status" && op != "capacity")
         status_gen_++;
     if (op == "hello") {
-        c.app = str(j, "app", "?").substr(0, 64);
+        const std::string name = str(j, "app", "?").substr(0, 64);
+        // Refuse a stale producer before its first layer (including HUD).
+        // Other apps retain the normal public renderer protocol.
+        if (name == "waze-on-cluster" &&
+            (str(j, "service_provider") != "faster-ida" || str(j, "service_implementation") != "faster-ida" ||
+             str(j, "service_version") != FASTER_WOC_VERSION || str(j, "service_build") != FASTER_BUILD_ID)) {
+            c.parked = true;
+            error(c, op, 0, "update Phone map service and Cluster renderer together");
+            return;
+        }
+        c.app = name;
         c.watches_source = false;
         if (!c.source_event.empty()) {
             c.source_event.clear();
@@ -1481,7 +1491,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"renderer_version", cr::json_quote(CR_VERSION)},
                                  {"provider", cr::json_quote("faster-ida")},
                                  {"build_id", cr::json_quote(FASTER_BUILD_ID)},
-                                 {"map_ready", "1"},
+                                 {"map_ready", "1"}, {"capacity", "1"},
                                  {"map_source", "1"},
                                  {"solid_rects", "1"},
                                  {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"}, {"video_shape", "1"},
@@ -1518,6 +1528,20 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         log_info("client %llu: %s", (unsigned long long)c.id, c.app.c_str());
         return;
     }
+    if (op == "capacity") {
+        // Reply after queued visibility changes have settled. Only the
+        // most recent request on a connection remains relevant.
+        double ticket = 0;
+        std::string why;
+        if (!num(j, "ticket", 1, 2147483647, &ticket, &why) || ticket < 1 || ticket != std::floor(ticket)) {
+            error(c, op, 0, "positive integer ticket required");
+            return;
+        }
+        c.capacity_ticket = uint32_t(ticket);
+        c.capacity_sent = false;
+        c.wait_shaders = str(j, "wait_shaders") == "1";
+        return;
+    }
     if (op == "watch_map_source") {
         const std::string on = str(j, "on");
         if (c.app.empty() || (on != "0" && on != "1")) {
@@ -1533,9 +1557,16 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         const std::string version = str(j, "service_version");
         double w = 0, h = 0;
         std::string why;
-        if (c.app != "waze-on-cluster" || version.empty() || version.size() > 24 ||
-            version.find_first_not_of("0123456789.") != std::string::npos ||
-            !j.count("source_w") || !j.count("source_h") ||
+        if (c.app != "waze-on-cluster" || version != FASTER_WOC_VERSION ||
+            str(j, "service_provider") != "faster-ida" || str(j, "service_build") != FASTER_BUILD_ID) {
+            if (!c.source_event.empty()) {
+                c.source_event.clear();
+                refresh_map_source();
+            }
+            error(c, op, 0, "phone service identity mismatch");
+            return;
+        }
+        if (!j.count("source_w") || !j.count("source_h") ||
             !num(j, "source_w", 0, 1920, &w, &why) || !num(j, "source_h", 0, 720, &h, &why) ||
             w != std::floor(w) || h != std::floor(h) || ((!w || !h) && w != h)) {
             error(c, op, 0, "expected phone service version and decoded map dimensions");
@@ -1545,14 +1576,8 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
             {"ev", cr::json_quote("map_source")}, {"available", "1"},
             {"service_implementation", cr::json_quote("faster-ida")},
             {"service_version", cr::json_quote(version)}};
-        // A legacy publisher does not carry a revision. Never assign it
-        // the renderer's own build just because the socket implements v1.
-        const std::string build = str(j, "service_build");
-        if (str(j, "service_provider") == "faster-ida" && build.size() == 40 &&
-            build.find_first_not_of("0123456789abcdef") == std::string::npos) {
-            fields.emplace_back("service_provider", cr::json_quote("faster-ida"));
-            fields.emplace_back("service_build", cr::json_quote(build));
-        }
+        fields.emplace_back("service_provider", cr::json_quote("faster-ida"));
+        fields.emplace_back("service_build", cr::json_quote(FASTER_BUILD_ID));
         if (w) {
             fields.emplace_back("source_w", std::to_string((unsigned)w));
             fields.emplace_back("source_h", std::to_string((unsigned)h));
@@ -2750,6 +2775,25 @@ void Server::report(int64_t now_ms)
                                          {"placement_id", std::to_string(grant.placement_id)},
                                          {"x", std::to_string(box.x)}, {"y", std::to_string(box.y)},
                                          {"w", std::to_string(box.w)}, {"h", std::to_string(box.h)}}));
+            }
+        }
+        if (c.capacity_ticket) {
+            const auto room = comp_->capacity(c.id);
+            // No per-frame messages. One optional follow-up only while
+            // an actual shader backlog is draining for this client.
+            if (!c.capacity_sent || !room.waiting_shaders) {
+                send(c, cr::json_object({{"ev", cr::json_quote("capacity")},
+                    {"ticket", std::to_string(c.capacity_ticket)}, {"total", std::to_string(room.total)},
+                    {"mine", std::to_string(room.mine)}, {"regular", std::to_string(room.regular)},
+                    {"hidden_free", std::to_string(room.hidden_free)}, {"regular_free", std::to_string(room.regular_free)},
+                    {"regular_add", std::to_string(std::min(room.regular_free, room.hidden_free))},
+                    {"waiting_shaders", std::to_string(room.waiting_shaders)},
+                    {"unattached_effects", std::to_string(room.unattached_effects)},
+                    {"failed_layers", std::to_string(room.failed_layers)},
+                    {"pixel_bytes_free", std::to_string(room.pixel_bytes_free)}}));
+                c.capacity_sent = true;
+                if (!c.wait_shaders || !room.waiting_shaders)
+                    c.capacity_ticket = 0;
             }
         }
         if (c.target_sent.size() < ntargets)

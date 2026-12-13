@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.16.25
+
+- Verify the matching renderer before replaying layers or transmitting video. Identify both the phone producer and settings service at connect.
+- Keep map size notifications independent of first video and leave scaling, upload limits and media holds unchanged.
+
 ## 1.16.24
 
 - Reserve map changes for MGU Maps, including while its page is closed. Separate settings and log endpoints prevent the original interface changing saved profiles or diagnostics.

@@ -114,6 +114,8 @@ private:
         std::vector<TargetSent> target_sent;            /* by target index: the status last sent */
         std::map<std::string, std::string> host_sent;   /* by hosted target: its host event last sent */
         bool watches_source = false;
+        uint32_t capacity_ticket = 0;
+        bool capacity_sent = false, wait_shaders = false;
         std::string source_event;  // set only by the cluster phone feed
         int pending_map = -1;  // only checked while a caller wants confirmation
         uint32_t map_sent = 0;

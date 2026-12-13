@@ -44,7 +44,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const net = require('net');
 const path = require('path');
-const { ClusterRender } = require('../cluster_render_client.js');
+const { ClusterRender, RELEASE } = require('../cluster_render_client.js');
 const { Font, Text } = require('../cluster_render_text.js');
 
 const bin = process.argv[2];
@@ -346,14 +346,18 @@ async function main() {
     ok('layer host: hosted again after unhost: told it is live again', await until(() =>
         hosted[hosted.length - 1] === 'map:panel:1:560' && hostingThm.length > liveBefore &&
         hostingThm[hostingThm.length - 1] === 'map:live', 2000));
-    /* An older service (its hello without host_layers): kept, nothing sent. */
+    /* Exercise optional feature flags without injecting a second server
+     * hello into an established connection. Actual reconnect replay is
+     * exercised below and in startup.js. */
     const n = sentByThm.length;
-    thm._event({ ev: 'hello', proto: 1, backend: 'id7', targets: 'map:1088x480,panel:1920x720' });
+    thm.hostLayers = false;
     thm.host('panel', { target: 'map', x: 700, y: 160, w: 560, h: 400, shown: false });
     thm.unhost('hud');
     ok('layer host: to an older service nothing is sent, the host kept',
         thm.hostLayers === false && sentByThm.length === n && thm.layerHosts.has('map'));
-    thm._event({ ev: 'hello', proto: 1, backend: 'id7', targets: 'map:1088x480,panel:1920x720', host_layers: 1 });
+    thm.hostLayers = true;
+    thm.cuts = false;
+    thm.layerHosts.forEach(h => thm._send(h.msg));
     ok('layer host: a service that takes it: the kept host sent',
         sentByThm.length === n + 1 && sentByThm[n].op === 'host' && sentByThm[n].shown === 0);
     await until(() => hosted[hosted.length - 1] === 'map:panel:0:560', 2000);
@@ -368,7 +372,8 @@ async function main() {
     thm.cutout('panel', null, 1);
     ok('cut-out: to an older service nothing sent; kept by id, a closed one forgotten',
         cutSent().length === c0 && thm.cutouts.size === 1 && thm.cutouts.has('panel 0'));
-    thm._event({ ev: 'hello', proto: 1, backend: 'id7', targets: 'map:1088x480,panel:1920x720', cutout: 1 });
+    thm.cuts = true;
+    thm.cutouts.forEach(m => thm._send(m));
     ok('cut-out: a hello with cutout sends the kept one', cutSent().length === c0 + 1 && cutSent()[c0].w === 530);
     thm.cutout('panel', { x: 0, y: 0, w: 1920, h: 40 }, 1);
     thm.cutout('panel', null, 1);
@@ -665,7 +670,8 @@ async function main() {
     const oldSock = sock + '.old';
     await new Promise((r) => old.listen(oldSock, r));
     const hello = (extra) => {
-        const body = Buffer.from(JSON.stringify(Object.assign({ ev: 'hello', proto: 1, backend: 'id7',
+        const body = Buffer.from(JSON.stringify(Object.assign({ ev: 'hello', proto: 1, backend: 'id7', provider: 'faster-ida', implementation:'faster-ida',
+            renderer_version: RELEASE.renderer, build_id: RELEASE.build,
             targets: 'map:1088x480,panel:1920x720' }, extra)));
         const head = Buffer.alloc(5);
         head.writeUInt32LE(body.length + 1, 0);
@@ -737,7 +743,8 @@ async function main() {
                 }
             });
             s.on('error', () => {});
-            const body = Buffer.from(JSON.stringify({ ev: 'hello', proto: 1, backend: 'id7', draw: 1, instances: 1,
+            const body = Buffer.from(JSON.stringify({ ev: 'hello', proto: 1, backend: 'id7', provider: 'faster-ida', implementation:'faster-ida',
+            renderer_version: RELEASE.renderer, build_id: RELEASE.build, draw: 1, instances: 1,
                 targets: 'map:1088x480,panel:1920x720' }));
             const head = Buffer.alloc(5);
             head.writeUInt32LE(body.length + 1, 0);

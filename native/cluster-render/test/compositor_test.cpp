@@ -1654,6 +1654,15 @@ static void hidden_panel_overlap()
     if (!prepared)
         return;
     ok("center overlap: a seventeenth extra effect is refused", !make(1, r.panel, false) && err == "too many layers");
+    const auto room = r.comp->capacity(1);
+    ok("capacity counts canvas children, 64 regular and 16 staged", room.regular == 64 && room.mine == 80 &&
+       room.total == 80 && room.regular_free == 0 && room.hidden_free == 0);
+    const auto compiled = r.comp->compiled_programs();
+    LayerParams hidden = params(Klass::Overlay, R(0, 0, 16, 16));
+    hidden.visible = false;
+    ok("a refused unique panel effect never reaches the compiler",
+       !r.comp->add_effect(1, r.panel, hidden, "", std::string(kFill) + "\n// over limit", 0, r.now, &err) &&
+       err == "too many layers" && r.comp->compiled_programs() == compiled);
     Layer *child = r.comp->layer(1, next.front());
     LayerParams reveal = child->params;
     reveal.visible = true;
@@ -1665,6 +1674,8 @@ static void hidden_panel_overlap()
     ok("center overlap: 16 slots remain for another client", other == 16);
     ok("center overlap: every staged layer counts toward the service limit",
        !make(2, r.panel, false) && err == "too many layers");
+    ok("capacity includes other clients even when this client could use more",
+       r.comp->capacity(2).hidden_free == 0 && r.comp->capacity(2).regular_free == 48);
     Layer *old = r.comp->layer(1, live.back());
     old->params.visible = false;
     r.comp->changed(old);

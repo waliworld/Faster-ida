@@ -222,6 +222,47 @@ bool Compositor::map_mask_effects()
 /* Only hidden panel effects can use the overlap allowance. A reveal needs
  * a regular slot even though it does not allocate a layer. Canvas children
  * count just like standalone effects. */
+Compositor::Capacity Compositor::count_slots(uint64_t owner, bool detail) const
+{
+    Capacity r;
+    auto count = [&](const auto &entries) {
+        r.total += entries.size();
+        for (const auto &kv : entries) {
+            const Entry &e = kv.second;
+            if (e.owner != owner)
+                continue;
+            ++r.mine;
+            const Layer &l = *e.layer;
+            if (l.params.visible || l.layer_kind() != LayerKind::Effect || slots_->targets()[l.target()].name != "panel")
+                ++r.regular;
+            if (detail) {
+                if (e.fx_wait)
+                    ++r.waiting_shaders;
+                else if (!e.error.empty())
+                    ++r.failed_layers;
+                else if (l.layer_kind() == LayerKind::Effect && !l.attached())
+                    ++r.unattached_effects;
+            }
+        }
+    };
+    count(layers_);
+    for (const auto &ck : canvases_)
+        count(ck.second.layers);
+    auto spare = [](size_t limit, size_t used) { return used < limit ? limit - used : size_t(0); };
+    const size_t reserve = std::min(16u, limits_.per_client / 4);
+    r.regular_free = spare(limits_.per_client, r.regular);
+    r.hidden_free = std::min(spare(limits_.layers, r.total), spare(limits_.per_client + reserve, r.mine));
+    return r;
+}
+
+Compositor::Capacity Compositor::capacity(uint64_t owner) const
+{
+    Capacity r = count_slots(owner, true);
+    const uint64_t used = memory();
+    r.pixel_bytes_free = used < limits_.pixel_bytes ? limits_.pixel_bytes - used : 0;
+    return r;
+}
+
 bool Compositor::layers_fit(uint64_t owner, unsigned added, unsigned regular_added) const
 {
     size_t total = layers_.size() + added;
@@ -231,40 +272,31 @@ bool Compositor::layers_fit(uint64_t owner, unsigned added, unsigned regular_add
         return false;
     if (total <= limits_.per_client)
         return true;
+    const auto slots = count_slots(owner, false);
+    return added <= slots.hidden_free && regular_added <= slots.regular_free;
+}
 
-    size_t mine = added, regular = regular_added;
-    auto count = [&](const auto &entries) {
-        for (const auto &kv : entries) {
-            const Entry &e = kv.second;
-            if (e.owner != owner)
-                continue;
-            ++mine;
-            const Layer &l = *e.layer;
-            if (l.params.visible || l.layer_kind() != LayerKind::Effect || slots_->targets()[l.target()].name != "panel")
-                ++regular;
-        }
-    };
-    count(layers_);
-    for (const auto &ck : canvases_)
-        count(ck.second.layers);
-    const size_t reserve = std::min(16u, limits_.per_client / 4);
-    return regular <= limits_.per_client && mine <= limits_.per_client + reserve;
+bool Compositor::can_admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err, bool staged) const
+{
+    if (target < 0 || target >= (int)targets_.size()) {
+        *err = "unknown target";
+        return false;
+    }
+    if (!layers_fit(owner, 1, staged ? 0 : 1)) {
+        *err = "too many layers";
+        return false;
+    }
+    if ((int64_t)memory() + pixel_bytes > (int64_t)limits_.pixel_bytes) {
+        *err = "the service's pixel memory is full";
+        return false;
+    }
+    return true;
 }
 
 uint32_t Compositor::admit(uint64_t owner, int target, int64_t pixel_bytes, std::string *err, bool staged)
 {
-    if (target < 0 || target >= (int)targets_.size()) {
-        *err = "unknown target";
+    if (!can_admit(owner, target, pixel_bytes, err, staged))
         return 0;
-    }
-    if (!layers_fit(owner, 1, staged ? 0 : 1)) {
-        *err = "too many layers";
-        return 0;
-    }
-    if ((int64_t)memory() + pixel_bytes > (int64_t)limits_.pixel_bytes) {
-        *err = "the service's pixel memory is full";
-        return 0;
-    }
     mark_arrangement_dirty();
     return next_id_++;
 }
@@ -759,15 +791,16 @@ uint32_t Compositor::add_effect(uint64_t owner, int target, const LayerParams &l
     CanvasEntry *in = nullptr;
     if (lp.canvas && !(in = canvas_for(owner, target, lp.canvas, err)))
         return 0;
+    // Check room before compiling. No layer is inserted on a compiler
+    // error. The owner cannot race another admission on the service thread.
+    const bool staged = !lp.visible && slots_->targets()[target].name == "panel";
+    if (!can_admit(owner, target, 0, err, staged))
+        return 0;
     const int fx = compile(vs.empty() ? kQuadVertexShader : vs, fs, err);
     if (!fx)
         return 0;
-    const bool staged = !lp.visible && slots_->targets()[target].name == "panel";
-    const uint32_t id = admit(owner, target, 0, err, staged);
-    if (!id) {
-        drop_effect(fx);
-        return 0;
-    }
+    mark_arrangement_dirty();
+    const uint32_t id = next_id_++;
     Entry &e = in ? in->layers[id] : layers_[id];
     e.layer.reset(new EffectLayer(id, target, ++seq_, pacer_for(target), fx, time_fps, now_ms));
     e.layer->params = lp;

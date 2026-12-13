@@ -1,3 +1,4 @@
+#include "../kit/faster_build.h"
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Robert Nisipeanu */
 /* Host test of the whole service over its socket (service.h, server.h,
@@ -1289,6 +1290,9 @@ static void loss_guard()
 
 /* A service that answers the hello as told and keeps what the client
  * sends. */
+// Vary feature flags independently from the required release identity.
+#define TEST_IDENTITY "\"provider\":\"faster-ida\",\"implementation\":\"faster-ida\"," \
+                      "\"renderer_version\":\"" FASTER_CR_VERSION "\",\"build_id\":\"" FASTER_BUILD_ID "\","
 struct Answering {
     std::string path = "/tmp/crs-answering-" + std::to_string(getpid()) + "-" + std::to_string(next_rig()) + ".sock";
     int lfd = -1, fd = -1;
@@ -1510,7 +1514,7 @@ static void repeats()
     }
     int64_t now = 0;
     const std::string with_repeats =
-        "{\"ev\":\"hello\",\"proto\":1,\"backend\":\"fake\",\"targets\":\"map:1920x720\",\"repeat\":1}";
+        "{\"ev\":\"hello\",\"proto\":1," TEST_IDENTITY "\"backend\":\"fake\",\"targets\":\"map:1920x720\",\"repeat\":1}";
     {
         Answering s(with_repeats);
         cr::Client c("waze", s.path);
@@ -1595,7 +1599,7 @@ static void repeats()
         ok("to a service that takes repeats: a repeat message, no frame", m.size() == 1 && has(m, "\"op\":\"repeat\""));
     }
     {
-        Answering s("{\"ev\":\"hello\",\"proto\":1,\"backend\":\"fake\",\"targets\":\"map:1088x480\"}");
+        Answering s("{\"ev\":\"hello\",\"proto\":1," TEST_IDENTITY "\"backend\":\"fake\",\"targets\":\"map:1088x480\"}");
         cr::Client c("waze", s.path);
         s.pump(c, &now);
         const uint32_t map = c.video(lo, vo);
@@ -1620,7 +1624,7 @@ static void repeats()
     {
         /* A restart: the first service takes repeats, the next one has not
          * had the frame. */
-        Answering s("{\"ev\":\"hello\",\"proto\":1,\"backend\":\"fake\",\"targets\":\"map:1088x480\",\"repeat\":1}");
+        Answering s("{\"ev\":\"hello\",\"proto\":1," TEST_IDENTITY "\"backend\":\"fake\",\"targets\":\"map:1088x480\",\"repeat\":1}");
         cr::Client c("waze", s.path);
         s.pump(c, &now);
         const uint32_t map = c.video(lo, vo);
@@ -4006,7 +4010,7 @@ struct FakeService {
     }
     void hello(const std::string &extra)
     {
-        const std::string m = cr::encode(cr::kJson, "{\"ev\":\"hello\",\"proto\":1,\"backend\":\"id7\","
+        const std::string m = cr::encode(cr::kJson, "{\"ev\":\"hello\",\"proto\":1," TEST_IDENTITY "\"backend\":\"id7\","
                                                     "\"targets\":\"map:1088x480,panel:1920x720\"" + extra + "}");
         if (write(fd, m.data(), m.size()) != (ssize_t)m.size())
             std::printf("fake service: hello not written\n");
@@ -4027,6 +4031,37 @@ struct FakeService {
         return false;
     }
 };
+
+static void identity_before_replay()
+{
+    const std::string valid = "{\"ev\":\"hello\",\"proto\":1," TEST_IDENTITY "\"backend\":\"id7\"}";
+    for (const auto &fragment : {"\"provider\":\"faster-ida\"", "\"implementation\":\"faster-ida\"",
+                                 FASTER_BUILD_ID, FASTER_CR_VERSION, "\"proto\":1"}) {
+        FakeService bad("/tmp/crs-mismatch-" + std::to_string(getpid()));
+        cr::Client c("waze-on-cluster", bad.path);
+        cr::LayerOptions lo;
+        lo.target = "panel";
+        c.effect(lo, cr::EffectOptions{"void main(){}", "", 0});
+        int64_t now = 1000;
+        bad.pump(c, &now, 20);
+        c.request_status();
+        c.effect(lo, cr::EffectOptions{"void main(){}", "", 0});
+        bad.pump(c, &now, 20);
+        std::string wrong = valid;
+        const auto pos = wrong.find(fragment);
+        // Change one field, preserving valid JSON.
+        if (fragment[0] == '"')
+            wrong[pos + 1] = 'X';
+        else
+            wrong[pos] = wrong[pos] == '0' ? '1' : '0';
+        const auto wire = cr::encode(cr::kJson, wrong) + cr::encode(cr::kJson, valid);
+        const auto n = write(bad.fd, wire.data(), wire.size());
+        bad.pump(c, &now, 30);
+        ok("native renderer mismatch: only hello, even when followed by a valid greeting",
+           n == ssize_t(wire.size()) && bad.json.size() == 1 && bad.sent("\"op\":\"hello\"") &&
+           !bad.binary && !c.connected());
+    }
+}
 
 /* Rolled back to a service without canvases (its hello without canvas):
  * the client sends none of its canvases, nothing drawn in them (which that
@@ -4054,6 +4089,7 @@ static void canvases_to_an_older_service()
     c.uniform(art, "u_level", {0.5f});
     int64_t now = 1000;
     old.pump(c, &now, 100);
+    ok("only hello before the verified peer responds", old.json.size() == 1 && !old.binary && old.sent("hello"));
     old.hello("");
     old.pump(c, &now, 100);
     const uint32_t mesh = c.mesh_in(cv, in, cr::MeshOptions());
@@ -5837,6 +5873,7 @@ int main()
     others_fps();
     render_state_and_samplers();
     canvases_over_socket();
+    identity_before_replay();
     canvases_to_an_older_service();
     motion_over_socket();
     animations_after_a_reconnect();

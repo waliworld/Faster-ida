@@ -70,8 +70,16 @@ void Client::connect_now(int64_t now_ms)
     }
     fcntl(fd_, F_SETFD, FD_CLOEXEC);
     fcntl(fd_, F_SETFL, fcntl(fd_, F_GETFL) | O_NONBLOCK);
-    queue(json_object({{"op", json_quote("hello")}, {"app", json_quote(app_)}, {"proto", num(kProtocolVersion)}}));
-    replay(false);
+    std::vector<std::pair<std::string, std::string>> greeting{
+        {"op", json_quote("hello")}, {"app", json_quote(app_)}, {"proto", num(kProtocolVersion)}};
+    if (app_ == "waze-on-cluster") {
+        greeting.emplace_back("service_provider", json_quote("faster-ida"));
+        greeting.emplace_back("service_implementation", json_quote("faster-ida"));
+        greeting.emplace_back("service_version", json_quote(FASTER_WOC_VERSION));
+        greeting.emplace_back("service_build", json_quote(FASTER_BUILD_ID));
+    }
+    // This is the only write allowed before a verified renderer hello.
+    ctl_.push_back(encode(kJson, json_object(greeting)));
     write_out();
 }
 
@@ -261,7 +269,17 @@ void Client::read_events()
         if (type != kJson || !parse_json(std::string(body, n), &j))
             continue;
         const std::string ev = j["ev"];
+        if (!ready_ && ev != "hello" && ev != "quarantine" && ev != "error")
+            continue;
         if (ev == "hello") {
+            if (ready_ || !quarantine.empty() || j["proto"] != num(kProtocolVersion) || j["provider"] != "faster-ida" ||
+                j["implementation"] != "faster-ida" || j["renderer_version"] != FASTER_CR_VERSION ||
+                j["build_id"] != FASTER_BUILD_ID) {
+                disconnect(0);
+                if (on_error)
+                    on_error("hello", 0, "renderer identity mismatch, update both Faster-ida services");
+                return;
+            }
             backend = j["backend"];
             targets = j["targets"];
             repeats_ = j["repeat"] == "1";
@@ -296,7 +314,7 @@ void Client::read_events()
             over_order_ = j["over_order"] == "1";
             ready_ = true;
             backoff_ = 0;
-            /* after the layers, which went at connect */
+            replay(false);
             if (host_layers_)
                 for (const auto &kv : layer_hosts_)
                     queue(kv.second.second);
@@ -490,14 +508,14 @@ void Client::write_out()
 
 void Client::queue(const std::string &json)
 {
-    if (fd_ < 0 || !quarantine.empty())   /* quarantined: the service drops it */
+    if (!ready_ || fd_ < 0 || !quarantine.empty())   /* held for verified replay */
         return;
     ctl_.push_back(encode(kJson, json));
 }
 
 void Client::queue_message(const std::string &msg)
 {
-    if (fd_ >= 0 && quarantine.empty())   /* quarantined: the service drops it */
+    if (ready_ && fd_ >= 0 && quarantine.empty())   /* held for verified replay */
         ctl_.push_back(msg);
 }
 

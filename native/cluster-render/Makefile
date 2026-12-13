@@ -124,6 +124,7 @@ test-js: $(H)/host_service $(H)/rectangle_geometry_dump
 	$(NODE) js/test/integration.js
 	$(NODE) js/test/lane_mesh.js $(H)/host_service
 	$(NODE) js/test/map_source.js $(H)/host_service
+	$(NODE) js/test/startup.js $(H)/host_service
 	$(NODE) js/test/client_test.js $(H)/host_service
 	$(NODE) test/rectangle_client.js $(H)/rectangle_geometry_dump
 
@@ -446,7 +447,7 @@ $(T)/ramses_check27: test/ramses_check.cpp test/fake_port.h src/graph_ramses27.c
 		$(T)/stub/$(RAMSES27_SONAME)
 
 # The C++ client for native producers on the unit, as a static library.
-$(T)/libcluster_render_client.a: $(CLIENT_SRC) include/cluster_render/client.h include/cluster_render/protocol.h \
+$(T)/libcluster_render_client.a: $(CLIENT_SRC) kit/faster_build.h include/cluster_render/client.h include/cluster_render/protocol.h \
 		include/cluster_render/text.h
 	mkdir -p $(T)/client
 	g++ $(TARGET_CXXFLAGS) -Iinclude -c client/client.cpp -o $(T)/client/client.o

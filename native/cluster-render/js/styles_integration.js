@@ -4,7 +4,7 @@
 // Importing this file does not connect to any service, open a display or
 // subscribe to the car. Styles owns the subscriptions and their lifetimes.
 const requires = Object.freeze({
-    'cluster-render': '1.9.24', 'waze-on-cluster': '1.16.21', robertn_waze_cluster: '1.7.25'
+    'cluster-render': '1.9.27', 'waze-on-cluster': '1.16.25', robertn_waze_cluster: '1.7.29'
 });
 
 function current(version, minimum) {
@@ -24,22 +24,34 @@ function check(inventory, cr, status) {
             rows[0].repository && String(rows[0].repository).toLowerCase() !== 'waliworld/faster-ida' ? 'provider' :
             current(rows[0].version, requires[id]) ? 'ok' : 'update';
     }
-    const renderer = !!(cr && cr.ready && cr.implementation === 'faster-ida' && cr.mapReady &&
+    const renderer = !!(cr && cr.ready && cr.verified === true && cr.provider === 'faster-ida' &&
+        typeof cr.buildId === 'string' && /^[0-9a-f]{40}$/.test(cr.buildId) && cr.implementation === 'faster-ida' && cr.mapReady &&
         current(cr.rendererVersion, requires['cluster-render']));
     // A connected direct publisher can confirm its version even before the
     // phone produces a picture. Do not override an explicit provider conflict.
     const event = cr && cr.ready && cr.mapSource;
-    const peer = event && (event.conflict || event.available === 1) ? event : status;
+    // A withdrawal supersedes the last file read. Do not revive a stale
+    // provider during a restart or a media handoff.
+    const peer = event || status;
     const phone = !!(peer && !peer.conflict && (peer.ev === 'status' ||
         (peer.ev === 'map_source' && peer.available === 1)) &&
-        peer.service_implementation === 'faster-ida' && current(peer.service_version, requires['waze-on-cluster']));
-    // Preserve legacy feature checks during rolling updates. A matching
-    // pair is an extra diagnostic, independent of the Store inventory.
-    const matchedBuild = !!(renderer && phone && cr.provider === 'faster-ida' &&
-        peer.service_provider === cr.provider && /^[0-9a-f]{40}$/.test(cr.buildId) &&
-        peer.service_build === cr.buildId);
+        peer.service_provider === 'faster-ida' && peer.service_implementation === 'faster-ida' &&
+        current(peer.service_version, requires['waze-on-cluster']) && !!cr && peer.service_version === cr.phoneVersion);
+    // Independent of the inventory. Never hold verified gauges for a phone.
+    const matchedBuild = !!(renderer && phone && peer.service_build === cr.buildId);
+    const exactNative = matchedBuild && Array.isArray(inventory) &&
+        inventory.some(r => r && r.id === 'cluster-render' && r.version === cr.rendererVersion) &&
+        inventory.some(r => r && r.id === 'waze-on-cluster' && r.version === peer.service_version);
     return { installed, renderer, phone, matchedBuild,
-        verified: renderer && phone && Object.keys(installed).every(id => installed[id] === 'ok') };
+        verified: exactNative && Object.keys(installed).every(id => installed[id] === 'ok') };
+}
+
+// Pass the running Styles version from its own package. The full result is
+// for installation diagnostics. Gauges depend only on a verified renderer.
+function checkFamily(stylesVersion, inventory, cr, status) {
+    const report = check(inventory, cr, status);
+    const styles = current(stylesVersion, '3.30.15');
+    return Object.assign({}, report, { styles, verified: styles && report.verified });
 }
 
 // Field and direction names from BMW Guidance and ProjectedModeGuiding.
@@ -149,13 +161,14 @@ function mapGate(cr, changed) {
         else if (live || state === 'ready') clear();
     }
     function refused(op) { if (op === 'host') clear(); }
-    const handlers = { map_ready:ready, hosting:ownership, disconnected:clear, refused };
+    function source(event) { if (event.conflict || (event.available === 0 && (live || state === 'ready'))) clear(); }
+    const handlers = { map_ready:ready, hosting:ownership, disconnected:clear, mismatch:clear, map_source:source, refused };
     Object.keys(handlers).forEach(name => cr.on(name, handlers[name]));
     return {
         // Call on a placement change, never in the frame loop. The client
         // validates the rectangle and keeps its existing compatibility path.
         place(view, options, waitMs) {
-            if (closed) return false;
+            if (closed || !cr.ready || !cr.verified || (cr.mapSource && cr.mapSource.conflict)) return false;
             const opts = Object.assign({}, options);
             const show = view === 'window' || view === 'wide';
             const gate = show && cr.ready && cr.mapReady;
@@ -242,4 +255,4 @@ function laneGeometry(row, width, height) {
     }
     return g.indices.length ? g : null;
 }
-module.exports = { requires, check, mapGate, lanes, watchLanes, laneGeometry, activeLimit };
+module.exports = { requires, check, checkFamily, mapGate, lanes, watchLanes, laneGeometry, activeLimit };

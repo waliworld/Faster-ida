@@ -1016,12 +1016,12 @@ class WazeClusterApp extends OnlineApp {
         // A saved preference alone says nothing about the actual destination.
         const panel = !hosted && !failed && rs.upper_panel === 1 && rs.target === 'panel' ? 1 : 0;
         const source = clusterOn === null ? null : !on ? 'off' : held ? 'video' : panel === 1 ? 'full' : 'map';
-        const state = c.render.incompatible ? 'Update needed' : rs.state === 'unsupported' ? 'Unavailable'
+        const state = (c.render.incompatible || c.patch.incompatible) ? 'Update needed' : rs.state === 'unsupported' ? 'Unavailable'
             : clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
             : held ? 'Paused for media' : c.hiddenByStyle() ? 'Hidden by style'
             : this._pageWish ? 'Starting…' : rs.state === 'showing' ? 'Showing' : rs.state === 'starting' ? 'Starting…' : rs.state === 'frozen' ? 'Frozen'
             : rs.state === 'error' ? 'Unavailable' : 'Waiting for the phone';
-        const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' || c.render.incompatible ? 'warn' : 'idle';
+        const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' || state === 'Update needed' ? 'warn' : 'idle';
 
         const zoom = c.mapZoom(), layout = c.clusterLayout();
         const limited = !!rs.cluster_layout_limited;
@@ -1270,7 +1270,7 @@ class WazeClusterApp extends OnlineApp {
         this._setSelected(PROFILE_NAME, profiles.ownShown());
         this._setEnabled(PROFILE_NAME, profiles.canChooseOwn());
         const unreadable = c.ownSettings === true && profiles.unreadable();
-        const notice = unreadable ? t("Driver profile can't be read") : c.render.incompatible
+        const notice = unreadable ? t("Driver profile can't be read") : (c.render.incompatible || c.patch.incompatible)
             ? t('Update needed') : this._secondInstall() ? 'Close the original Maps on cluster. Use MGU Maps only.' : '';
         this._write(PROFILE_STATUS_NAME, notice);
         this._setVisibleComp(PROFILE_STATUS_NAME, !!notice);

@@ -55,6 +55,19 @@ const EventEmitter = require('events');
 
 const DEFAULT_PATH = '/dev/shm/cluster-render/render.sock';
 const PROTO = 1;
+// Bundled with the Store release. A Styles installer can also provide
+// approved adjacent native pairs while rolling out its next catalog.
+const RELEASE = Object.freeze({ renderer: '1.9.27', phone: '1.16.25',
+    build: '98524bbc36c11d673966571047b32af164f93f3f' });
+
+function rendererMismatch(ev, releases) {
+    if (ev.proto !== PROTO) return 'protocol';
+    if (ev.provider !== 'faster-ida') return 'provider';
+    if (ev.implementation !== 'faster-ida') return 'implementation';
+    if (!releases.some(r => r.renderer === ev.renderer_version)) return 'renderer_version';
+    if (!releases.some(r => r.renderer === ev.renderer_version && r.build === ev.build_id)) return 'build_id';
+    return '';
+}
 const JSON_T = 0x4a;    /* 'J' */
 const FRAME_T = 0x46;   /* 'F' */
 const MESH_T = 0x4d;    /* 'M' */
@@ -229,9 +242,19 @@ function textFields(o) {
 }
 
 class ClusterRender extends EventEmitter {
-    constructor(app, socketPath) {
+    constructor(app, socketPath, approvedPairs) {
         super();
         this.app = app;
+        this._releases = [RELEASE];
+        if (Array.isArray(approvedPairs)) approvedPairs.forEach(r => {
+            if (!r || typeof r.renderer !== 'string' || typeof r.phone !== 'string' || typeof r.build !== 'string' || !/^[0-9a-f]{40}$/.test(r.build) ||
+                !/^1\.9\.[0-9]{2,6}$/.test(r.renderer) || +r.renderer.split('.')[2] < 27 ||
+                !/^1\.16\.[0-9]{2,6}$/.test(r.phone) || +r.phone.split('.')[2] < 25)
+                throw Error('invalid approved native pair');
+            this._releases.push(Object.freeze({ renderer: r.renderer, phone: r.phone, build: r.build }));
+        });
+        this._nextTicket = 0;
+        this._resetIdentity();
         this.path = socketPath || DEFAULT_PATH;
         this.sock = null;
         this.ready = false;
@@ -263,12 +286,25 @@ class ClusterRender extends EventEmitter {
         this.cutouts = new Map();   /* this app's cut-outs: target and id -> message */
     }
 
+    _resetIdentity() {
+        this.verified = false;
+        this.implementation = '';
+        this.capacityEvents = false;
+        this._ticket = 0;
+        this._statusWanted = false;
+        this._pair = null;
+        this.phoneVersion = '';
+    }
+
     connect() {
         this.closed = false;
         this._open();
     }
 
     close() {
+        this._resetIdentity();
+        this.pendingFrames.clear();
+        this.connected = false;
         this.closed = true;
         if (this.timer) clearTimeout(this.timer);
         this.timer = null;
@@ -285,6 +321,8 @@ class ClusterRender extends EventEmitter {
         this._releaseQuarantine();
     }
 
+    _greeting() { return { op: 'hello', app: this.app, proto: PROTO }; }
+
     _open() {
         if (this.closed || this.sock) return;
         const sock = net.connect(this.path);
@@ -293,10 +331,10 @@ class ClusterRender extends EventEmitter {
         this.connected = false;
         this.inbuf = Buffer.alloc(0);
         sock.on('connect', () => {
-            /* Everything made before now goes in the replay below. */
+            if (this.sock !== sock) return;
             this.connected = true;
-            this._send({ op: 'hello', app: this.app, proto: PROTO });
-            this._replay(false);
+            // The sole pre-verification write. No replay or binary frames.
+            if (!sock.write(jsonMessage(this._greeting()))) this.blocked = true;
         });
         /* A socket close() let go is not this.sock any more: its late events
          * are ignored. */
@@ -306,6 +344,7 @@ class ClusterRender extends EventEmitter {
         sock.on('close', () => {
             if (this.sock !== sock) return;
             const wasReady = this.ready;
+            this._resetIdentity();
             this.sock = null;
             this.ready = false;
             this.connected = false;
@@ -372,6 +411,7 @@ class ClusterRender extends EventEmitter {
     }
 
     _data(d) {
+        const peer = this.sock;
         this.inbuf = this.inbuf.length ? Buffer.concat([this.inbuf, d]) : d;
         let off = 0;
         while (this.inbuf.length - off >= 5) {
@@ -384,13 +424,28 @@ class ClusterRender extends EventEmitter {
             if (type !== JSON_T) continue;
             let ev;
             try { ev = JSON.parse(body.toString('utf8')); } catch (e) { continue; }
+            if (!ev || typeof ev !== 'object') continue;
             this._event(ev);
+            if (this.sock !== peer || (peer && peer.destroyed)) return;
         }
         this.inbuf = this.inbuf.slice(off);
     }
 
     _event(ev) {
+        if (!this.ready && ev.ev !== 'hello' && ev.ev !== 'quarantine') return;
+        if (this.quarantine && ev.ev === 'hello') return;
         if (ev.ev === 'hello') {
+            const reason = this.ready ? 'duplicate hello' : rendererMismatch(ev, this._releases);
+            if (reason) {
+                this.verified = false;
+                if (this.sock) this.sock.destroy();
+                this.emit('mismatch', reason);
+                return;
+            }
+            this._pair = this._releases.find(r => r.renderer === ev.renderer_version && r.build === ev.build_id);
+            this.phoneVersion = this._pair.phone;
+            this.verified = true;
+            this.capacityEvents = ev.capacity === 1;
             this.implementation = ev.implementation || '';
             this.rendererVersion = ev.renderer_version || '';
             this.provider = ev.provider || '';
@@ -422,21 +477,16 @@ class ClusterRender extends EventEmitter {
             this.cuts = ev.cutout === 1;   /* takes cut-outs (cutout()) */
             this.ready = true;
             this.backoff = 0;
-            /* after the layers, which went at connect */
+            this._replay(false);
             if (this._watchMapSource && this.mapSourceEvents) this._send({ op: 'watch_map_source', on: 1 });
             if (this.hostLayers) this.layerHosts.forEach((h) => this._send(h.msg));
             if (this.cuts) this.cutouts.forEach((m) => this._send(m));
-            // The first replay created normal parts before hello. Their
-            // rectangle encoding can now be selected for this connection.
-            this.layers.forEach(l => {
-                if (l.kind !== 'mesh' || ClusterRender._late(l)) return;
-                l.parts.forEach(p => {
-                    if (p.rectangles) this._writeRectangles(p);
-                });
-            });
             if (this.canvases || this.texts) this._replay(true);
             this._pump();
-            this.emit('ready');
+            if (this._statusWanted) this.status();
+            const peer = this.sock;
+            this.emit('verified', this._pair);
+            if (this.sock === peer && this.ready) this.emit('ready');
         } else if (ev.ev === 'layer') {
             this.emit('layer', ev.ref, ev.state, ev.reason);
         } else if (ev.ev === 'target') {
@@ -461,8 +511,18 @@ class ClusterRender extends EventEmitter {
             this.emit('refused', ev.op, ev.ref, ev.reason, ev.line);
         } else if (ev.ev === 'status') {
             this.emit('status', ev.text);
+        } else if (ev.ev === 'capacity') {
+            if (this._ticket && ev.ticket === this._ticket) {
+                if (!ev.waiting_shaders || !this._waitShaders) this._ticket = 0;
+                this.emit('capacity', Object.freeze(ev));
+            }
         } else if (ev.ev === 'map_source') {
             if (this.ready && this._watchMapSource && this.mapSourceEvents) {
+                if (ev.available === 1 && (ev.service_provider !== 'faster-ida' ||
+                    ev.service_implementation !== 'faster-ida' || ev.service_build !== this.buildId ||
+                    ev.service_version !== this._pair.phone || ev.conflict)) {
+                    ev = { ev: 'map_source', available: 0, conflict: 1 };
+                }
                 this.mapSource = Object.freeze(ev);
                 this.emit('map_source', this.mapSource);
             }
@@ -500,14 +560,14 @@ class ClusterRender extends EventEmitter {
     }
 
     _write(m) {
-        if (!this.sock || !this.connected || this.quarantine) return;   /* quarantined: the service drops it */
+        if (!this.sock || !this.ready || !this.verified || this.quarantine) return;   /* quarantined: the service drops it */
         if (!this.sock.write(m)) this.blocked = true;
     }
 
     /* Writes frames while the socket takes them: image changes first, then
      * the newest video frame of each layer. */
     _pump() {
-        if (!this.sock || !this.ready) return;
+        if (!this.sock || !this.ready || !this.verified || this.quarantine) return;
         this.layers.forEach((l, ref) => {
             if (this.blocked || (l.kind !== 'image' && l.kind !== 'asset') || !(l.whole || l.dirty.length) ||
                 this._held(ref)) return;
@@ -1241,7 +1301,20 @@ class ClusterRender extends EventEmitter {
         return true;
     }
 
-    status() { this._send({ op: 'status' }); }
+    // Most recent request wins. Ask at a switch, and again after staging
+    // with waitShaders=true for a final response when pacing clears.
+    requestCapacity(waitShaders) {
+        if (!this.ready || !this.verified || !this.capacityEvents || this.quarantine) return 0;
+        this._ticket = this._nextTicket = this._nextTicket % 2147483647 + 1;
+        this._waitShaders = waitShaders === true;
+        this._send({ op: 'capacity', ticket: this._ticket, wait_shaders: flag(this._waitShaders) });
+        return this._ticket;
+    }
+
+    status() {
+        this._statusWanted = !!this.sock && !this.ready;
+        if (this.ready) this._send({ op: 'status' });
+    }
 
     // Opt in once, including before connect. No extra control owner, file
     // reads or timers. A size is a layout hint, never a visibility signal.
@@ -1257,4 +1330,4 @@ class ClusterRender extends EventEmitter {
     }
 }
 
-module.exports = { ClusterRender, DEFAULT_PATH };
+module.exports = { ClusterRender, DEFAULT_PATH, RELEASE };

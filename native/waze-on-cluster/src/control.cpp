@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Robert Nisipeanu
 #include "control.h"
+#include "../../cluster-render/kit/faster_build.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -192,7 +193,9 @@ void Control::on_listen_readable(int64_t now_ms, bool offer)
         // Legacy clients see busy immediately. Only a new Maps client
         // answers. No command from this connection runs before promotion.
         static const char invite[] = "{\"ev\":\"status\",\"state\":\"error\",\"target\":null,\"page\":null,"
-                                     "\"reason\":\"busy\",\"maps_priority\":1}\n";
+                                     "\"reason\":\"busy\",\"maps_priority\":1,\"maps_exclusive\":1,"
+                                     "\"service_provider\":\"faster-ida\",\"service_implementation\":\"faster-ida\","
+                                     "\"service_version\":\"" FASTER_WOC_VERSION "\",\"service_build\":\"" FASTER_BUILD_ID "\"}\n";
         if (::send(fd, invite, sizeof invite - 1, MSG_NOSIGNAL) == (ssize_t)sizeof invite - 1) {
             candidate_fd_ = fd;
             deadline_ = now_ms + 250;
