@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.21
+
+- Announce the decoded phone map size on the existing renderer connection. Keep the size while hidden on the same stream and clear it on loss. The HUD stays silent. No new status polling or frame uploads.
+
 ## 1.16.20
 
 - Echo the renderer's active placement token when the hosted map is created or moved, allowing the requesting style to distinguish a real picture from the earlier window status.

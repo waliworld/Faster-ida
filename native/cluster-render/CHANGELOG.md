@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.9.24
+
+- Let a style subscribe to the phone service version and current source size before it opens a map. Send changes and replay the latest snapshot to new subscribers. Invalidate the size on stream loss, publisher loss or conflicting feeds.
+- The client supports watchMapSource() and the installer helper can use the direct service identity. Existing map_ready and fallback behavior stay in place.
+
 ## 1.9.23
 
 - Confirm requested map placement after a matching picture flushes. Expose renderer identity and version. Supply the MGU Styles install and navigation helpers.

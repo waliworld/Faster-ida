@@ -113,6 +113,8 @@ private:
         std::map<uint32_t, LayerSent> layer_sent;       /* by ref: the state last sent */
         std::vector<TargetSent> target_sent;            /* by target index: the status last sent */
         std::map<std::string, std::string> host_sent;   /* by hosted target: its host event last sent */
+        bool watches_source = false;
+        std::string source_event;  // set only by the cluster phone feed
         int pending_map = -1;  // only checked while a caller wants confirmation
         uint32_t map_sent = 0;
         uint64_t host_gen = 0;                          /* the Server's hosts_gen_ it was compared with */
@@ -227,6 +229,8 @@ private:
     bool own_path_ = false;
     std::string path_;
     std::vector<Client> clients_;
+    void refresh_map_source();
+    std::string map_source_ = R"({"ev":"map_source","available":0})";
     // One command at a time. Uniforms::set copies the values before the
     // next message. At most 1024 numbers, independent of client count.
     std::vector<float> uniform_scratch_;

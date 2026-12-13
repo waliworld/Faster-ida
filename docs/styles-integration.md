@@ -8,9 +8,9 @@ For an MGU Styles release using the full integration, merge these minimums into 
 
 ```json
 {
-  "cluster-render": "1.9.23",
-  "waze-on-cluster": "1.16.20",
-  "robertn_waze_cluster": "1.7.24"
+  "cluster-render": "1.9.24",
+  "waze-on-cluster": "1.16.21",
+  "robertn_waze_cluster": "1.7.25"
 }
 ```
 
@@ -31,6 +31,25 @@ const result = integration.check(installedRows, cr, phoneStatus);
 - Use the existing renderer connection and current phone service status from the active integration. Pass null on disconnect. The map control socket is single-owner. Do not take it from Maps or Beem-Net for a diagnostic.
 - The renderer hello reports implementation, renderer_version and map_ready. The phone status reports service_implementation and service_version. The Maps app logs the phone identity once per connection or change.
 - verified requires all three installation rows and both compatible live services. A version by itself cannot prove which service is active. Identity fields are compatibility hints, not cryptographic attestation. Missing inventory need not interrupt ordinary gauge rendering.
+
+## Receive the phone size before placing the map
+
+The renderer can relay phone service identity and decoded size changes over the same connection as host requests. Subscribe once at startup, even before connect. The first event is the current snapshot. Existing versions without this capability continue to support the status file.
+
+```js
+cr.on('map_source', event => {
+    // Use this only as a size hint for the next placement.
+    const known = event.available === 1 && event.source_w && event.source_h;
+    rememberSource(known ? { width: event.source_w, height: event.source_h,
+        large: event.native_large === 1 } : null);
+});
+cr.on('disconnected', () => rememberSource(null));
+if (typeof cr.watchMapSource === 'function') cr.watchMapSource();
+```
+
+The theme supplies rememberSource. Register listeners once. On ready, check cr.mapSourceEvents. A missing size means unknown. Never substitute Standard for a missing size, rebuild a style on a hint or treat a hint as a visible frame. Keep 1088 × 480 logical source coordinates and preserve the theme's default fit. Use map_ready for the actual presentation gate. Unsubscribe with cr.watchMapSource(false) on teardown if the client stays open. Remove the listeners too.
+
+The latest event is cr.mapSource. The installer check can use that snapshot for the running service version when the cluster feed is connected. A publisher conflict makes the runtime check fail. The status file remains available for startup, legacy and diagnostic use. An inactive cluster feed, including a media hold, may have no publisher even with the service installed. No extra control connection is needed.
 
 ## Switch the center without rebuilding the gauges
 
@@ -75,3 +94,17 @@ There were zero reported theme-layer losses in these runs. The full pan on the l
 Standard 1088 × 480 stays the default. Native Large 1632 × 720 can improve detail if the phone delivers it. It supplies 2.25 times as many source pixels and can increase load. The test compares representative output textures and excludes physical phone decoding and cluster scanout. Keep saved choices, including Large. Do not change phone mode on a BC press.
 
 Run `node js/test/cadence_replay.js build/host/host_service large bands` under native/cluster-render after a host build. Repeat with large pan, large light and standard pan. For iDrive 8.5, verify BC cycling between Waze, music, BMW and off, same-size moves, color changes and phone reconnect. Check first visible crop, longest gaps, label clarity and uninterrupted gauges on the actual display. Test video handoff and return only while parked.
+
+## Direct notification benchmark
+
+Run `node js/test/map_source.js build/host/host_service --time` under native/cluster-render after a host build. The host test times a synthetic change from the publisher through the renderer to a subscribed client. It excludes phone decode, Styles layout, upload and display latency. Across local runs of 1,000 changes each, every notification arrived. Median delivery took 0.033–0.051 ms. A quiet run peaked at 1.02 ms and a run alongside other tests peaked at 27.42 ms. These timings cannot establish the car's frame rate.
+
+## Previous Store baseline
+
+[Catalog at 224522d](https://github.com/waliworld/Faster-ida/blob/224522d709914675ea0a7368d38b6eb08e6b8102/catalog.json) pins [these original archives](https://github.com/waliworld/Faster-ida/tree/466ae97c48e5c5711d5f27e62f7c4333a259f9db/store-assets) for comparison before direct source notifications. This records the published versions. Confirm installed versions on each car separately.
+
+| Archive | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [cluster-render@1.9.23.tgz](https://raw.githubusercontent.com/waliworld/Faster-ida/466ae97c48e5c5711d5f27e62f7c4333a259f9db/store-assets/cluster-render@1.9.23.tgz) | 1208467 | `9e544e4ae6348f6ae567fcd7cdeb254f0b2ef5dca59585633733cb326155d4ea` |
+| [robertn_waze_cluster@1.7.24.tgz](https://raw.githubusercontent.com/waliworld/Faster-ida/466ae97c48e5c5711d5f27e62f7c4333a259f9db/store-assets/robertn_waze_cluster@1.7.24.tgz) | 1540737 | `3f66f19d76a8e06a205f6eeb98da8e218213c852e2be9edbe4f5569c2ab6c505` |
+| [waze-on-cluster@1.16.20.tgz](https://raw.githubusercontent.com/waliworld/Faster-ida/466ae97c48e5c5711d5f27e62f7c4333a259f9db/store-assets/waze-on-cluster@1.16.20.tgz) | 4220834 | `7cc0009790e7a7f38548717e72d237dfee0247dfc282278ff51286f18207f6d3` |

@@ -246,6 +246,9 @@ class ClusterRender extends EventEmitter {
         this.implementation = '';
         this.rendererVersion = '';
         this.mapReady = false;
+        this.mapSourceEvents = false;
+        this.mapSource = null;
+        this._watchMapSource = false;
         this.solidRects = false;
         this.backend = '';
         this.targets = '';
@@ -271,6 +274,8 @@ class ClusterRender extends EventEmitter {
         this.sock = null;
         this.ready = false;
         this.mapReady = false;
+        this.mapSourceEvents = false;
+        this.mapSource = null;
         this.rendererVersion = '';
         this._releaseFpsCap();
         this._releaseQuarantine();
@@ -302,6 +307,8 @@ class ClusterRender extends EventEmitter {
             this.connected = false;
             this.rendererVersion = '';
             this.mapReady = false;
+            this.mapSourceEvents = false;
+            this.mapSource = null;
             this.pendingFrames.clear();
             this._releaseFpsCap();
             this._releaseQuarantine();
@@ -381,6 +388,8 @@ class ClusterRender extends EventEmitter {
             this.implementation = ev.implementation || '';
             this.rendererVersion = ev.renderer_version || '';
             this.mapReady = ev.map_ready === 1;
+            this.mapSourceEvents = ev.map_source === 1;
+            this.mapSource = null;
             this.solidRects = ev.solid_rects === 1;
             this.backend = ev.backend;
             this.targets = ev.targets;
@@ -406,6 +415,7 @@ class ClusterRender extends EventEmitter {
             this.ready = true;
             this.backoff = 0;
             /* after the layers, which went at connect */
+            if (this._watchMapSource && this.mapSourceEvents) this._send({ op: 'watch_map_source', on: 1 });
             if (this.hostLayers) this.layerHosts.forEach((h) => this._send(h.msg));
             if (this.cuts) this.cutouts.forEach((m) => this._send(m));
             // The first replay created normal parts before hello. Their
@@ -443,6 +453,11 @@ class ClusterRender extends EventEmitter {
             this.emit('refused', ev.op, ev.ref, ev.reason, ev.line);
         } else if (ev.ev === 'status') {
             this.emit('status', ev.text);
+        } else if (ev.ev === 'map_source') {
+            if (this.ready && this._watchMapSource && this.mapSourceEvents) {
+                this.mapSource = Object.freeze(ev);
+                this.emit('map_source', this.mapSource);
+            }
         } else if (ev.ev === 'map_ready') {
             const active = this.layerHosts.get(ev.target);
             if (this.ready && this.mapReady && active && active.msg.shown && active.msg.placement_id &&
@@ -1219,6 +1234,19 @@ class ClusterRender extends EventEmitter {
     }
 
     status() { this._send({ op: 'status' }); }
+
+    // Opt in once, including before connect. No extra control owner, file
+    // reads or timers. A size is a layout hint, never a visibility signal.
+    watchMapSource(on) {
+        const enable = on !== false;
+        if (enable !== this._watchMapSource) {
+            this._watchMapSource = enable;
+            this.mapSource = null;
+            if (this.ready && this.mapSourceEvents)
+                this._send({ op: 'watch_map_source', on: flag(enable) });
+        }
+        return this.ready && this.mapSourceEvents;
+    }
 }
 
 module.exports = { ClusterRender, DEFAULT_PATH };

@@ -195,6 +195,7 @@ struct Rig {
         start();
         FeedConfig fc;
         fc.socket = path;
+        fc.service_version = "1.16.21";
         fc.video.level_bits = 0;
         fc.video.stall_ms = stall_ms;
         fc.video.w = tex_w;
@@ -883,6 +884,67 @@ static void standalone_upper()
 }
 
 // Same renderer connection and logical host across phone mode changes.
+static void source_notice()
+{
+    Rig r;
+    const MapSource wide{1632,720,1632,720}, standard{1088,480,1088,480};
+    r.feed->observe_source(wide, true, true);   // first picture before hello
+    r.pump(100);
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::snprintf(addr.sun_path, sizeof addr.sun_path, "%s", r.path.c_str());
+    if (fd < 0 || connect(fd, (sockaddr *)&addr, sizeof addr) != 0) {
+        ok("map source: connect", false);
+        if (fd >= 0) close(fd);
+        return;
+    }
+    const std::string hello = cr::encode(cr::kJson, R"({"op":"hello","app":"style","proto":1})") +
+                              cr::encode(cr::kJson, R"({"op":"watch_map_source","on":1})");
+    ok("map source: subscribe", write(fd, hello.data(), hello.size()) == (ssize_t)hello.size());
+    std::vector<cr::Json> events;
+    std::string pending;
+    auto poll_source = [&]() {
+        r.pump(100);
+        char buf[8192];
+        ssize_t n;
+        while ((n = recv(fd, buf, sizeof buf, MSG_DONTWAIT)) > 0)
+            pending.append(buf, (size_t)n);
+        while (!pending.empty()) {
+            size_t used = 0, len = 0;
+            uint8_t type = 0;
+            const char *body = nullptr;
+            bool bad = false;
+            if (!cr::next_message(pending.data(), pending.size(), &used, &type, &body, &len, &bad))
+                break;
+            cr::Json msg;
+            if (type == cr::kJson && cr::parse_json(std::string(body, len), &msg) && msg["ev"] == "map_source")
+                events.push_back(msg);
+            pending.erase(0, used);
+        }
+    };
+    poll_source();
+    ok("map source: late subscriber receives size without a visible map", events.size() == 1 &&
+       events[0]["source_w"] == "1632" && events[0]["native_large"] == "1" &&
+       events[0]["service_version"] == "1.16.21");
+    for (int i = 0; i < 500; i++)
+        r.feed->observe_source(wide, true, true);
+    r.feed->observe_source(standard, false, true);  // no new picture
+    poll_source();
+    ok("map source: unchanged frames and gaps are silent", events.size() == 1);
+    r.feed->observe_source(wide, false, false);
+    r.feed->observe_source(wide, false, true);      // transport only
+    poll_source();
+    ok("map source: stream loss invalidates size until a decoded frame", events.size() == 2 &&
+       !events[1].count("source_w") && events[1]["available"] == "1");
+    r.feed->observe_source(standard, true, true);
+    poll_source();
+    ok("map source: first new frame replaces large with standard", events.size() == 3 &&
+       events.back()["source_w"] == "1088" && events.back()["source_h"] == "480" &&
+       events.back()["native_large"] == "0");
+    close(fd);
+}
+
 static void placement_confirmation() {
     Rig r;
     r.feed->set_canvas(1632,720,true);
@@ -2266,6 +2328,7 @@ int main()
     layers_hosting();
     standalone_upper();
     wide_hosting();
+    source_notice();
     placement_confirmation();
     native_hosting();
     hosted_wake();

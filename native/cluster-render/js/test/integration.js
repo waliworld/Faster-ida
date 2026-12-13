@@ -3,9 +3,14 @@
 const assert = require('assert');
 const api = require('../styles_integration');
 const inventory = Object.keys(api.requires).map(id => ({ id, version: api.requires[id] }));
-const cr = { ready: true, implementation: 'faster-ida', mapReady: true, rendererVersion: '1.9.23' };
-const status = { ev: 'status', service_implementation: 'faster-ida', service_version: '1.16.20' };
+const cr = { ready: true, implementation: 'faster-ida', mapReady: true, rendererVersion: '1.9.24' };
+const status = { ev: 'status', service_implementation: 'faster-ida', service_version: '1.16.21' };
 assert(api.check(inventory, cr, status).verified);
+cr.mapSource = Object.assign({}, status, { ev:'map_source', available:1 });
+assert(api.check(inventory, cr, null).verified);
+cr.mapSource = { ev:'map_source', available:0, conflict:1 };
+assert(!api.check(inventory, cr, status).verified);
+cr.mapSource = null;
 const foreign = inventory.map(row => Object.assign({ repository:'other/source' },row));
 assert(!api.check(foreign,cr,status).verified);
 assert(!api.check(undefined, cr, status).verified);
@@ -14,7 +19,7 @@ assert(!api.check(inventory.concat(inventory), cr, status).verified);
 assert(!api.check(inventory, Object.assign({}, cr, { ready: false }), status).verified);
 assert(!api.check(inventory, Object.assign({}, cr, { implementation: 'other' }), status).verified);
 assert(!api.check(inventory, cr, { ev: 'status', service_version: '9.9.9' }).verified);
-for (const version of ['1.9.9','1.9.23-beta','',null,1]) {
+for (const version of ['1.9.9','1.9.24-beta','',null,1]) {
     assert(!api.check(inventory, Object.assign({}, cr, { rendererVersion: version }), status).verified);
 }
 

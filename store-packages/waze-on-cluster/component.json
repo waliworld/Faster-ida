@@ -1,14 +1,14 @@
 {
   "id": "waze-on-cluster",
   "kind": "tool",
-  "version": "1.16.20",
+  "version": "1.16.21",
   "title": "Phone map service",
   "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
   "files": [
     {
       "path": "waze-on-cluster",
       "mode": "0755",
-      "sha256": "f2a861b880d5dcbc52510165b59bec293d4e4a945bdedd0f986ea94e5f136f4b",
+      "sha256": "856fe4419390ec3df566c57bae062e6a5b01273bb232ad21fc6953bb193135af",
       "from": "files/waze-on-cluster"
     },
     {

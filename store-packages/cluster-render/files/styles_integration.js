@@ -4,7 +4,7 @@
 // Importing this file does not connect to any service, open a display or
 // subscribe to the car. Styles owns the subscriptions and their lifetimes.
 const requires = Object.freeze({
-    'cluster-render': '1.9.23', 'waze-on-cluster': '1.16.20', robertn_waze_cluster: '1.7.24'
+    'cluster-render': '1.9.24', 'waze-on-cluster': '1.16.21', robertn_waze_cluster: '1.7.25'
 });
 
 function current(version, minimum) {
@@ -26,8 +26,13 @@ function check(inventory, cr, status) {
     }
     const renderer = !!(cr && cr.ready && cr.implementation === 'faster-ida' && cr.mapReady &&
         current(cr.rendererVersion, requires['cluster-render']));
-    const phone = !!(status && status.ev === 'status' && status.service_implementation === 'faster-ida' &&
-        current(status.service_version, requires['waze-on-cluster']));
+    // A connected direct publisher can confirm its version even before the
+    // phone produces a picture. Do not override an explicit provider conflict.
+    const event = cr && cr.ready && cr.mapSource;
+    const peer = event && (event.conflict || event.available === 1) ? event : status;
+    const phone = !!(peer && !peer.conflict && (peer.ev === 'status' ||
+        (peer.ev === 'map_source' && peer.available === 1)) &&
+        peer.service_implementation === 'faster-ida' && current(peer.service_version, requires['waze-on-cluster']));
     return { installed, renderer, phone,
         verified: renderer && phone && Object.keys(installed).every(id => installed[id] === 'ok') };
 }

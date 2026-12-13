@@ -123,6 +123,7 @@ test-js: $(H)/host_service $(H)/rectangle_geometry_dump
 	$(NODE) js/test/map_window.js
 	$(NODE) js/test/integration.js
 	$(NODE) js/test/lane_mesh.js $(H)/host_service
+	$(NODE) js/test/map_source.js $(H)/host_service
 	$(NODE) js/test/client_test.js $(H)/host_service
 	$(NODE) test/rectangle_client.js $(H)/rectangle_geometry_dump
 

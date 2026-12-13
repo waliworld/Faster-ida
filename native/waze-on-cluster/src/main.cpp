@@ -357,6 +357,7 @@ int serve(Config cfg)
     vc.freeze.blank_ms = (unsigned)cfg.num("blank_ms");
 
     FeedConfig fc;
+    fc.service_version = WOC_VERSION;
     fc.socket = cfg.str("render_socket");
     if (const char *why = parse_map_rect(cfg.str("map_rect"), &fc.rect))
         log_warn("map_rect = %s is ignored: %s; the map area instead", cfg.str("map_rect").c_str(), why);
@@ -499,7 +500,8 @@ int serve(Config cfg)
         bool same = false;
         OutputPart part;
         const MapSource previous = source;
-        if (producer.take(&frame, &id, &same, &part, &source)) {
+        const bool decoded = producer.take(&frame, &id, &same, &part, &source);
+        if (decoded) {
             if (!same && !part.set())
                 feed.set_canvas(source.canvas_w, source.canvas_h,
                                 fc.vpp_scale || crk::wide_map_size(source.canvas_w, source.canvas_h));
@@ -538,6 +540,8 @@ int serve(Config cfg)
         }
         const VideoProducer::StreamState st = producer.update_live(live, now);
         producer.set_pictures(feed.wants_frames());
+        if (feed.cluster() && (decoded || live != last_live || st.stream_lost != last_stream_lost))
+            feed.cluster()->observe_source(source, decoded, live && !st.stream_lost);
         feed.set_stream(live, st.frozen, st.picture);
         feed.set_picture_coming(producer.picture_pending());
         const bool renderer_ev = feed.poll(now, p, feed_fds_from);

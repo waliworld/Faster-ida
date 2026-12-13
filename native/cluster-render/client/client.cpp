@@ -173,6 +173,7 @@ void Client::disconnect(int64_t now_ms)
     }
     for (auto &kv : layers_)
         kv.second.sent = false;
+    map_source_ = false;
     video_shape_ = video_feather_ = video_zoom_ = host_mask_ = false;
     repeats_ = always_packed_ = preload_ = others_fps_ = render_state_ = samplers_ = host_layers_ = host_hide_ = fresh_ms_ = canvas_ = curves_ = nodes_ = draw_ = instances_ = cube_ = values_ = shm_frames_ = bin_slot_ = scene_anim_ = over_order_ = text_ = false;
     shm_.clear();
@@ -269,6 +270,7 @@ void Client::read_events()
             render_state_ = j["render_state"] == "1";
             samplers_ = j["samplers"] == "1";
             host_layers_ = j["host_layers"] == "1";
+            map_source_ = j["map_source"] == "1";
             video_feather_ = j["video_feather"] == "1";
             video_shape_ = j["video_shape"] == "1";
             video_zoom_ = j["video_zoom"] == "1";
@@ -1435,6 +1437,15 @@ bool Client::link(uint32_t ref, const std::string &uniform, uint32_t value, uint
     queue_for(ref, m);
     send_now();
     return true;
+}
+
+void Client::map_source(const std::string &version, unsigned w, unsigned h, bool large)
+{
+    if (!ready_ || !map_source_ || version.empty())
+        return;
+    queue(json_object({{"op", json_quote("map_source")}, {"service_version", json_quote(version)},
+                       {"source_w", num(w)}, {"source_h", num(h)}, {"native_large", flag(large)}}));
+    write_out();
 }
 
 void Client::request_status()

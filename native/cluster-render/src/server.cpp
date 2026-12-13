@@ -652,7 +652,10 @@ void Server::drop_client(size_t i)
     for (int fd : c.fds)
         close(fd);
     close(c.fd);
+    const bool had_source = !c.source_event.empty();
     clients_.erase(clients_.begin() + i);
+    if (had_source)
+        refresh_map_source();
     status_gen_++;
 }
 
@@ -1408,6 +1411,30 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
              id, spec.name.c_str(), klass_name(lp.klass), lp.z);
 }
 
+// All data travels on existing connections. Only a publisher change or
+// disconnect runs this scan. A competing feed makes the size ambiguous.
+void Server::refresh_map_source()
+{
+    std::string event;
+    for (const Client &c : clients_) {
+        if (c.closing || c.parked || c.source_event.empty())
+            continue;
+        if (!event.empty()) {
+            event = R"({"ev":"map_source","available":0,"conflict":1})";
+            break;
+        }
+        event = c.source_event;
+    }
+    if (event.empty())
+        event = R"({"ev":"map_source","available":0})";
+    if (event == map_source_)
+        return;
+    map_source_ = std::move(event);
+    for (Client &c : clients_)
+        if (c.watches_source && !c.parked)
+            send(c, map_source_);
+}
+
 void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
 {
     cr::Json j;
@@ -1420,8 +1447,14 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         return;
     if (op != "status")
         status_gen_++;
-    if (op == "hello")
+    if (op == "hello") {
         c.app = str(j, "app", "?").substr(0, 64);
+        c.watches_source = false;
+        if (!c.source_event.empty()) {
+            c.source_event.clear();
+            refresh_map_source();
+        }
+    }
     if (!c.greeted && op != "status") {
         c.greeted = true;
         if (park_if_held(c))
@@ -1446,6 +1479,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"implementation", cr::json_quote("faster-ida")},
                                  {"renderer_version", cr::json_quote(CR_VERSION)},
                                  {"map_ready", "1"},
+                                 {"map_source", "1"},
                                  {"solid_rects", "1"},
                                  {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"}, {"video_shape", "1"},
                                  {"host_edge", "1"},
@@ -1479,6 +1513,45 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         c.hosting_sent.clear();
         c.host_gen = 0;
         log_info("client %llu: %s", (unsigned long long)c.id, c.app.c_str());
+        return;
+    }
+    if (op == "watch_map_source") {
+        const std::string on = str(j, "on");
+        if (c.app.empty() || (on != "0" && on != "1")) {
+            error(c, op, 0, "hello and on 0 or 1 required");
+            return;
+        }
+        if (on == "1" && !c.watches_source)
+            send(c, map_source_);
+        c.watches_source = on == "1";
+        return;
+    }
+    if (op == "map_source") {
+        const std::string version = str(j, "service_version");
+        double w = 0, h = 0;
+        std::string why;
+        if (c.app != "waze-on-cluster" || version.empty() || version.size() > 24 ||
+            version.find_first_not_of("0123456789.") != std::string::npos ||
+            !j.count("source_w") || !j.count("source_h") ||
+            !num(j, "source_w", 0, 1920, &w, &why) || !num(j, "source_h", 0, 720, &h, &why) ||
+            w != std::floor(w) || h != std::floor(h) || ((!w || !h) && w != h)) {
+            error(c, op, 0, "expected phone service version and decoded map dimensions");
+            return;
+        }
+        std::vector<std::pair<std::string, std::string>> fields{
+            {"ev", cr::json_quote("map_source")}, {"available", "1"},
+            {"service_implementation", cr::json_quote("faster-ida")},
+            {"service_version", cr::json_quote(version)}};
+        if (w) {
+            fields.emplace_back("source_w", std::to_string((unsigned)w));
+            fields.emplace_back("source_h", std::to_string((unsigned)h));
+            fields.emplace_back("native_large", w == 1632 && h == 720 && str(j, "native_large") == "1" ? "1" : "0");
+        }
+        const std::string event = cr::json_object(fields);
+        if (event != c.source_event) {
+            c.source_event = event;
+            refresh_map_source();
+        }
         return;
     }
     if (op == "layer") {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.25
+
+- Request Cluster renderer 1.9.24 and Phone map service 1.16.21 together so compatible styles can receive map dimensions directly. The controls, saved map size and optional Beem-Net handoff remain unchanged.
+
 ## 1.7.24
 
 - Require Cluster renderer 1.9.23 and Phone map service 1.16.20 for a matched Store update.

@@ -1295,3 +1295,11 @@ change the cluster upload budget or the map's resolution.
 Faster-ida 1.9.23 adds `renderer_version` and `map_ready:1` to hello. A shown layer host of map may include a positive 31-bit `placement_id`. Give each new placement a fresh ID. A live grant gives the producer a `host_token` to echo on its hosted video layer and move updates. The requester receives one `map_ready` event with target, placement_id, x, y, w and h after a matching direct picture is drawn and flushed. Discard stale IDs and invalidate on loss. Older hosts need no changes. See the [handoff and fallback rules](../../docs/styles-integration.md).
 
 The mgu_browser_video producer may request a 500 ms stall timeout. Its map or panel video fits inside the destination rectangle and above the lower strip on the 720-row panel. Other clients retain the 1000 ms minimum.
+
+### Direct map source notifications
+
+The 1.9.24 hello adds `map_source:1`. Send `{"op":"watch_map_source","on":1}` once after hello. Use 0 to unsubscribe. Each new subscription gets a snapshot followed by changes on that socket. The Node client exposes watchMapSource, mapSourceEvents and mapSource, and renews subscriptions on reconnect.
+
+The cluster phone feed publishes `op:map_source` with service_version, source_w, source_h and native_large. Width and height describe the decoded map bounded by the canvas, before any host crop. Two zeros withdraw the size. Only the cluster feed publishes. A HUD feed has no independent size authority.
+
+Consumers receive `ev:map_source` with available 1 and service_implementation plus service_version. The size fields are omitted until a decoded picture is known and on stream loss. A missing publisher sends available 0. Multiple publishers also set conflict 1. Service identity is a compatibility hint. A size event never grants window ownership or confirms a frame. Use the separate map_ready acknowledgment.

@@ -507,6 +507,8 @@ public:
     std::string quarantine;
     std::function<void(const std::string &reason)> on_quarantine;
     void request_status();
+    // Phone feed only. Publish while connected and on each new hello.
+    void map_source(const std::string &version, unsigned w, unsigned h, bool large);
     /* The service's hello: its backend ("id7", "id8") and targets ("map:1088x480,..."). */
     std::string backend, targets;
     /* The service's hello takes a video layer's always_packed (VideoOptions). */
@@ -644,6 +646,7 @@ private:
     std::string app_, path_;
     int fd_ = -1;
     bool ready_ = false;
+    bool map_source_ = false;
     int64_t retry_ms_ = 0;
     int backoff_ = 0;
     std::map<uint32_t, Layer> layers_;

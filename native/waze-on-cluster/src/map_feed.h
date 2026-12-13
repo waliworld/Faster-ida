@@ -89,6 +89,7 @@
 #include "cluster_render/client.h"
 #include "freeze_watch.h"
 #include "map_rect.h"
+#include "native_map.h"
 #include "map_geometry.h"
 #include "turn_card_setting.h"
 
@@ -144,6 +145,7 @@ struct FeedConfig {
      * and height are multiples of 4; else as pan_blocks decides, with one
      * log line */
     bool always_packed = false;
+    std::string service_version;
 };
 
 /* The status the app shows (its render socket's "status" event), with
@@ -250,6 +252,8 @@ public:
      * cluster-render. */
     bool takes_frames() const { return layer_ && !disabled(); }
     bool connected() const { return client_.connected(); }
+    // A layout hint for subscribers. It says nothing about picture visibility.
+    void observe_source(const MapSource &source, bool decoded, bool live);
     int fd() const { return client_.fd(); }
     int scale_fd() const { return worker_.done_fd(); }
     bool scaling_busy() const { return scaling_ && layer_ && !worker_.idle(); }
@@ -365,6 +369,8 @@ private:
 
     FeedConfig cfg_;
     cr::Client client_;
+    unsigned source_w_ = 0, source_h_ = 0;
+    bool source_large_ = false;
     cr::Host host_;   /* the feed's target's host, from the renderer's events */
     bool host_unusable_ = false;
     bool hosted_position_updated_ = false;

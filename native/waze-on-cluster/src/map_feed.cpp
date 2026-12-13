@@ -60,6 +60,8 @@ MapFeed::MapFeed(const FeedConfig &cfg)
 {
     client_.on_ready = [this] {
         connected_ = true;
+        if (cfg_.target == "map")
+            client_.map_source(cfg_.service_version, source_w_, source_h_, source_large_);
         /* The layer is made again on this connection, so only a refusal on it
          * counts, and no status request is outstanding on it. */
         refused_.clear();
@@ -179,6 +181,24 @@ const std::string &MapFeed::drawn_target() const
 
 // Change only the video input. Stay connected to the host, retain the style
 // placement and never reuse a cached picture or worker result of the old size.
+void MapFeed::observe_source(const MapSource &source, bool decoded, bool live)
+{
+    // Keep a decoded size across a hidden center, never across a lost stream.
+    // A live transport alone cannot bring back an earlier phone's dimensions.
+    if (cfg_.target != "map" || (live && !decoded))
+        return;
+    const unsigned w = live ? std::min(source.w, source.canvas_w) : 0;
+    const unsigned h = live ? std::min(source.h, source.canvas_h) : 0;
+    const bool large = live && crk::wide_map_size(source.w, source.h) &&
+                       crk::wide_map_size(source.canvas_w, source.canvas_h);
+    if (source_w_ == w && source_h_ == h && source_large_ == large)
+        return;
+    source_w_ = w;
+    source_h_ = h;
+    source_large_ = large;
+    client_.map_source(cfg_.service_version, w, h, large);
+}
+
 void MapFeed::set_canvas(uint32_t w, uint32_t h, bool gpu)
 {
     if (cfg_.video.w == w && cfg_.video.h == h)
