@@ -69,6 +69,12 @@ trap 'exit 1' INT TERM
 DIR=$STAGE/raw
 mkdir -p "$DIR" "$STAGE/$NAME"
 
+# The logs service validates these three values. Older apps and shell
+# exports send no page report. The file follows the usual scrub path.
+if [ -n "${WOC_MAPS_PAGE:-}" ]; then
+    printf '%s\n' "$WOC_MAPS_PAGE" > "$DIR/maps-page.txt"
+fi
+
 # copy SRC DEST_NAME: a regular file (never a link), silently skipped otherwise
 copy() {
     if [ -f "$1" ] && [ ! -L "$1" ]; then

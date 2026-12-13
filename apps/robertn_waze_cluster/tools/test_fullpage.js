@@ -12,7 +12,7 @@
  * page asks the atlas for nothing it lacks, uses only three operations
  * (clear, rounded rectangle, atlas quads), keeps every word and target on the page, and
  * lists no two targets over one another. The renderer: nothing is sent to
- * one that cannot run the page (no touch, no controller gate, another
+ * one that cannot run the page (no touch, no foreground gate, another
  * screen); to one that can, the layer mode, the whole screen as its place,
  * both atlases, then on show a frame, the claim of the whole page, SHOW and
  * the controller's grab; an unchanged state sends no frame; a tap, the knob,
@@ -169,7 +169,8 @@ async function main() {
     const page = new MguPage(log, [socketPath]);
     eq(await page.probe('maps-fixture'), false, 'no renderer: no page');
     let peer = null, caps = 7, screen = [1920, 720], touch = 1;
-    let received = [];
+    eq(page.report().status, 'no-socket', 'no renderer is distinguishable from a controller busy elsewhere');
+    let received = [], reply = 'normal';
     const server = net.createServer((s) => {
         peer = s;
         let input = Buffer.alloc(0);
@@ -183,8 +184,16 @@ async function main() {
                 received.push({ type, body });
                 if (type === 1) {
                     assert(body.toString().startsWith('maps-fixture\0proto=mgu-render/1\0'));
-                    const hello = Buffer.concat([message(0x4d520101, [1, 1, caps, 0, 0, 0, 0, 104, 82, 1796, 628]),
-                        message(101, [4, screen[0], screen[1], touch])]);
+                    const capabilities = message(0x4d520101, [1, 1, caps, 0, 0, 0, 0, 104, 82, 1796, 628]);
+                    const ready = message(101, [4, screen[0], screen[1], touch]);
+                    if (reply === 'silent') continue;
+                    if (reply === 'no-caps') { s.write(ready); continue; }
+                    if (reply === 'late') {
+                        s.write(ready);
+                        setTimeout(() => { if (!s.destroyed) s.write(capabilities); }, 470);
+                        continue;
+                    }
+                    const hello = Buffer.concat([capabilities, ready]);
                     s.write(hello.slice(0, 7));
                     s.write(hello.slice(7));
                 }
@@ -208,15 +217,73 @@ async function main() {
     };
     try {
         /* a renderer that cannot run the page gets nothing but the hello */
-        for (const [c, sc, t, why] of [[5, [1920, 720], 1, 'no controller gate'], [3, [1920, 720], 1, 'no foreground gate'],
-            [7, [1920, 720], 0, 'no touch'], [7, [2880, 960], 1, 'another screen']]) {
+        for (const [c, sc, t, why] of [[3, [1920, 720], 1, 'foreground'],
+            [7, [1920, 720], 0, 'touch-routing'], [7, [2880, 960], 1, 'screen']]) {
             caps = c; screen = sc; touch = t; received = [];
             eq(await page.probe('maps-fixture'), false, why + ': no page');
             await sleep(20);
             eq(types(), [1], why + ': nothing sent after the hello');
+            eq(page.report().status, why, 'report why the list opens');
+            ok(page.why, 'the reason has a human-readable label');
             ok(!page.ready && !page.socket, why + ': the connection is let go');
         }
         caps = 7; screen = [1920, 720]; touch = 1; received = [];
+        for (const test of ['silent', 'no-caps']) {
+            received = [];
+            reply = test;
+            eq(await page.probe('maps-fixture'), false, 'missing replies time out');
+            eq(page.report().status, test === 'silent' ? 'timeout' : test, 'which reply was missing');
+            eq(types(), [1], 'nothing drawn on an incomplete handshake');
+        }
+        reply = 'late';
+        const slow = page.probe('maps-fixture');
+        eq(slow, page.probe('maps-fixture'), 'one handshake when the tile and visibility event race');
+        eq(await slow, true, 'READY first and capabilities after the old 400 ms deadline');
+        ok(page.report().ms >= 400, 'the report includes the wait');
+        page.close();
+        const stale = page.probe('maps-fixture');
+        await sleep(25);
+        page.close();
+        reply = 'normal';
+        caps = 5;
+        received = [];
+        eq(await page.probe('maps-fixture'), true, 'touch with foreground works without the knob');
+        eq(await stale, false, 'closing during launch cancels that visit');
+        eq(page.report().status, 'touch', 'a late reply cannot replace the current session');
+        eq(page.why, null, 'touch-only is a working page');
+        page.show(fixtures.STATES.map());
+        await until('touch-only display', () => types().includes(3));
+        ok(!types().includes(0x4d520002), 'never grab a missing controller');
+        const hit = page.targets.find((r) => r.id === 'tab:map');
+        touchAt(1, hit.x + 10, hit.y + 10);
+        touchAt(3, hit.x + 10, hit.y + 10);
+        await until('touch before the controller', () => page.ui.tab === 'map');
+        controller(1, 1, 0);
+        await sleep(40);
+        ok(!page.ui.showFocus, 'no controller input without the grab');
+        const primary = page.socket;
+        await until('unsuccessful controller retry', () => page.retries === 1 && !page.pending && page.retryTimer);
+        ok(page.visible && page.socket === primary, 'a failed retry keeps the touch page');
+        page.hide();
+        ok(!page.retryTimer && !page.grabbing, 'a hidden page stops retries');
+        page.close();
+        await sleep(40);
+        received = [];
+        eq(await page.probe('maps-fixture'), true, 'second touch-only session');
+        page.show(fixtures.STATES.map());
+        await until('shown before retry', () => types().includes(3));
+        caps = 7;
+        const old = page.socket;
+        await until('controller acquired', () => page.grabbing && types().includes(0x4d520002));
+        ok(page.visible && page.socket !== old && old.destroyed, 'controller promoted and previous connection closed');
+        eq(page.ui.tab, 'map', 'no navigation reset on acquiring the controller');
+        eq(page.report().status, 'ready', 'successful upgrade reported');
+        eq(page.report().retries, 1, 'only one retry was required');
+        page.close();
+        await sleep(40);
+        received = [];
+        page.ui.tab = 'cluster';
+        page.ui.focus = null;
         const events = [];
         page.on('action', (name, value) => events.push([name, value]));
         page.on('back', () => events.push(['back']));

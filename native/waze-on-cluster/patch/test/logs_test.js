@@ -15,10 +15,15 @@ var tmp = require('./tmp.js').dir();
 var LO = Object.keys(os.networkInterfaces()).filter(function (n) {
     return os.networkInterfaces()[n].some(function (a) { return a.address === '127.0.0.1'; });
 })[0];
+var report = path.join(tmp, 'page');
+assert.strictEqual(logs.pageReport({ status: 'touch\ntext', ms: 4, retries: 1 }), '');
+assert.strictEqual(logs.pageReport({ status: 'touch', ms: -1, retries: 0 }), '');
+assert.strictEqual(logs.pageReport({ status: 'ready', ms: 30, retries: 4 }), '');
+assert.strictEqual(logs.pageReport(null), '');
 var collect = path.join(tmp, 'collect.sh'), df = path.join(tmp, 'df'), sizeFile = path.join(tmp, 'size');
 var freeFile = path.join(tmp, 'free'), runs = path.join(tmp, 'runs');
 /* writes an archive of $(cat size) bytes into the -o folder, as collect-logs.sh -o does */
-fs.writeFileSync(collect, '[ "$1" = -o ] || exit 2\necho run >> ' + runs + '\n' +
+fs.writeFileSync(collect, 'echo "$WOC_MAPS_PAGE" > ' + report + '\n[ "$1" = -o ] || exit 2\necho run >> ' + runs + '\n' +
     'n=woc-logs-$(date -u +%Y%m%dT%H%M%SZ).tar.gz\nhead -c "$(cat ' + sizeFile + ')" /dev/zero > "$2/.$n.part" && ' +
     'mv "$2/.$n.part" "$2/$n" && echo "$2/$n"\n');
 fs.writeFileSync(df, '#!/bin/sh\n[ -s ' + freeFile + ' ] || exit 1\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\n' +
@@ -111,10 +116,11 @@ function get(url, opts) {
     assert(m, 'url ' + a.state.url);
     assert.deepStrictEqual(a.state.archives, []);
     assert(s.out().indexOf(m[2]) < 0, 'the token is not logged');
-    a.send({ cmd: 'save' });
+    a.send({ cmd: 'save', page: { status: 'touch', ms: 14, retries: 1, extra: 'ignored' } });
     await until('saved', function () { return a.state.saved && !a.state.saving; });
     assert(a.states.some(function (x) { return x.saving; }), 'saving shown while it runs');
     assert.strictEqual(a.state.error, null);
+    assert.strictEqual(fs.readFileSync(report, 'utf8').trim(), 'status=touch probe_ms=14 controller_retries=1');
     assert(/^woc-logs-\d{8}T\d{6}Z\.tar\.gz$/.test(a.state.saved));
     assert.strictEqual(a.state.archives[0].name, a.state.saved);
     assert.strictEqual(a.state.archives[0].size, 2048);

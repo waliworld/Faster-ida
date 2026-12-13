@@ -61,9 +61,9 @@ class LogsControl extends EventEmitter {
         this.emit('change');
     }
 
-    save() {
+    save(page) {
         if (this.canSave()) {
-            this.socket.send({ cmd: 'save' });
+            this.socket.send(page ? { cmd: 'save', page } : { cmd: 'save' });
         }
     }
 

@@ -16,10 +16,8 @@
  * list ("All options": the HUD's size and place, Android Auto's zoom, the
  * capture). Colours and controls are MGU Styles' page's.
  *
- * Only where the renderer says all of: an iDrive 7 screen (1920x720), touch
- * routed to apps, the controller gate (so the knob can be held while the page
- * shows) and the foreground gate. Anywhere else probe() answers false and
- * nothing is sent: the app opens its list, without the row that opens this page.
+ * The screen, touch routing and foreground gate are required. A missing
+ * controller leaves touch available while Maps tries again in the background.
  *
  * The page is 1600x600 logical px (1.2 screen px each, as MGU Styles' page).
  * A frame is one small draw list (three operations: clear, rounded rectangles
@@ -50,7 +48,16 @@ const M = { HELLO: 1, PLACE: 2, SHOW: 3, ATLAS: 4, FRAME: 7, CLAIM: 9, READY: 10
 const CAP_CONTROLLER = 2, CAP_FRONT = 4;
 const SCREEN = { w: 1920, h: 720 };
 const WIDTH = 1600, HEIGHT = 600, SCALE = SCREEN.w / WIDTH;
-const PROBE_MS = 400, SHOW_MS = 1500, GRAB_MS = 500, FRONT_MS = 1500, REOPEN_MS = 700, TAP_MS = 120;
+// A ceiling, never a delay. Complete on the last required response.
+const RETRY_MS = [1500, 8000, 30000];
+const REASONS = {
+    'no-socket': 'Display service missing', connect: 'Display connection failed', closed: 'Display disconnected',
+    timeout: 'Display timed out', 'no-caps': 'Missing display capabilities', 'no-ready': 'Display not ready',
+    unsupported: 'Incompatible display service', screen: 'Unsupported screen size',
+    'touch-routing': 'Touch unavailable', foreground: 'Foreground gate missing',
+    assets: 'Page graphics unavailable', refused: 'Display request refused', 'bad-reply': 'Invalid display reply'
+};
+const PROBE_MS = 1500, SHOW_MS = 1500, GRAB_MS = 500, REOPEN_MS = 700, TAP_MS = 120;
 /* the controller's push directions (its deflection byte) */
 const BODY_TOP = 88;     // below the top bar
 const TILT = { 1: 'N', 2: 'N', 4: 'E', 5: 'E', 7: 'S', 8: 'S', 10: 'W', 11: 'W' };
@@ -203,13 +210,26 @@ function loadAtlases(code, done) {
             next(new Error(name + '.bin: ' + e.message));
         }
     });
-    read('shapes', (err, shapes) => {
-        if (err) return done(err);
-        read(code, (err2, own) => {
-            if (!err2) return done(null, joinAtlases(shapes, own), code);
-            if (code === 'en') return done(err2);
-            read('en', (err3, english) => (err3 ? done(err3) : done(null, joinAtlases(shapes, english), 'en')));
-        });
+    // Both files are independent. Decode each once and finish when both
+    // are available, even if the language read completes first.
+    let shapes, text, settled = false;
+    const got = (err, atlas, name) => {
+        if (settled) return;
+        if (err) {
+            settled = true;
+            return done(err);
+        }
+        if (name === 'shapes') shapes = atlas;
+        else { text = atlas; code = name; }
+        if (shapes && text) {
+            settled = true;
+            done(null, joinAtlases(shapes, text), code);
+        }
+    };
+    read('shapes', (err, atlas) => got(err, atlas, 'shapes'));
+    read(code, (err, atlas) => {
+        if (!err || code === 'en') return got(err, atlas, code);
+        read('en', (e, english) => got(e, english, 'en'));
     });
 }
 
@@ -618,6 +638,10 @@ class MguPage extends EventEmitter {
         super();
         this.log = log;
         this.paths = paths || SOCKETS;
+        this.visit = 0;
+        this.pending = null;
+        this.controller = false;
+        this.status = null;
         this.ready = false;
         this.socket = null;
         this.connecting = null;
@@ -638,72 +662,179 @@ class MguPage extends EventEmitter {
         return this.paths.some((f) => fs.existsSync(f));
     }
 
-    /* Connects and answers whether the page can run here (see the top). */
+    // Keep the last decoded language across visits, not the socket or its
+    // grab. The first disk reads run in parallel with HELLO.
+    _words(code) {
+        if (this.atlas && this.code === code) return Promise.resolve({ atlas: this.atlas, code });
+        return new Promise((resolve) => {
+            loadAtlases(code, (err, atlas, got) => resolve(err ? null : { atlas, code: got }));
+        });
+    }
+
+    report() {
+        return this.status ? { status: this.status, ms: this.probeMs, retries: this.retries } : null;
+    }
+
+    get why() {
+        return REASONS[this.status] || null;
+    }
+
     probe(appId) {
         if (this.ready) return Promise.resolve(true);
         if (this.connecting) return this.connecting;
-        const file = this.paths.find((f) => fs.existsSync(f));
-        if (!file) return Promise.resolve(false);
-        const socket = net.createConnection(file);
-        this.socket = socket;
-        let caps = null, input = Buffer.alloc(0), loading = false;
-        this.connecting = new Promise((resolve) => {
-            const timer = setTimeout(() => socket.destroy(), PROBE_MS);
-            socket.on('error', (err) => this.log.warn('Maps page connection: ' + err.message));
-            socket.once('close', () => {
+        this.status = null;
+        this.retries = this.probeMs = 0;
+        this.appId = appId;
+        const visit = ++this.visit;
+        const start = Date.now();
+        const files = this.paths.filter((f) => fs.existsSync(f));
+        this.wantCode = language();
+        const labels = files.length && this._words(this.wantCode);
+        const open = async () => {
+            let reason = 'no-socket';
+            for (const file of files) {
+                const result = await this._connect(file, labels, false);
+                if (this.visit !== visit) return false;
+                if (result === 'ready' || result === 'touch') {
+                    reason = result;
+                    break;
+                }
+                reason = result;
+                // An obsolete socket can remain beside a live one.
+                if (reason !== 'connect' && reason !== 'closed') break;
+            }
+            this.probeMs = Math.max(0, Math.min(60000, Date.now() - start));
+            this.status = reason;
+            if (this.ready) this.emit('ready', true);
+            return this.ready;
+        };
+        this.connecting = open().then((ok) => {
+            if (visit !== this.visit) return false;
+            this.connecting = null;
+            return ok;
+        });
+        return this.connecting;
+    }
+
+    // An optional controller check uses HELLO only. Keep the working
+    // touch session until a replacement has passed every gate.
+    _connect(file, labels, retry) {
+        return new Promise((resolve) => {
+            const socket = net.createConnection(file);
+            this.pending = socket;
+            let caps = null, screen = false, input = Buffer.alloc(0), loading = false, done = false;
+            let foreground = null;
+            const finish = (status) => {
+                if (done) return;
+                done = true;
                 clearTimeout(timer);
-                if (this.socket === socket) this._lost();
-                resolve(false);
+                if (this.pending === socket) this.pending = null;
+                if (this.socket !== socket) socket.destroy();
+                resolve(status);
+            };
+            const timer = setTimeout(() => finish(loading ? 'assets' : screen ? 'no-caps' :
+                caps !== null ? 'no-ready' : 'timeout'), PROBE_MS);
+            socket.on('error', () => finish('connect'));
+            socket.once('close', () => {
+                finish('closed');
+                if (this.socket === socket) {
+                    this.status = 'closed';
+                    this._lost();
+                }
             });
-            socket.once('connect', () => socket.write(packet(M.HELLO, Buffer.from(appId + '\0proto=mgu-render/1\0'))));
+            socket.once('connect', () => socket.write(packet(M.HELLO, Buffer.from(this.appId + '\0proto=mgu-render/1\0'))));
             socket.on('data', (chunk) => {
+                if (socket !== this.pending && socket !== this.socket) return;
                 input = input.length ? Buffer.concat([input, chunk]) : chunk;
                 while (input.length >= 8) {
                     const type = input.readUInt32LE(0), length = input.readUInt32LE(4);
-                    if (length > 8192) { socket.destroy(); return; }
+                    if (length > 8192) {
+                        if (done) socket.destroy();
+                        else finish('bad-reply');
+                        return;
+                    }
                     if (input.length < length + 8) return;
                     const body = input.slice(8, length + 8);
-                    input = input.slice(length + 8);
-                    if (this.ready) {
+                    input = input.slice(8 + length);
+                    if (done) {
                         if (socket === this.socket) this._message(type, body);
                         continue;
                     }
-                    if (type === M.ERROR) {
-                        this.log.warn('Maps page renderer: ' + body.toString('utf8').replace(/\0+$/, ''));
-                        socket.destroy();
-                        return;
-                    }
-                    if (type === M.CAPABILITIES && length >= 12 && body.readUInt32LE(0) === 1 && (body.readUInt32LE(4) & 1)) {
+                    if (type === M.ERROR) return finish('refused');
+                    if (type === M.CAPABILITIES) {
+                        if (length < 12 || body.readUInt32LE(0) !== 1 || !(body.readUInt32LE(4) & 1))
+                            return finish('unsupported');
                         caps = body.readUInt32LE(8);
+                        if (!(caps & CAP_FRONT)) return finish('foreground');
+                        if (retry && !(caps & CAP_CONTROLLER)) return finish('touch');
+                    } else if (type === M.READY) {
+                        if (length < 16) return finish('bad-reply');
+                        if (body.readUInt32LE(4) !== SCREEN.w || body.readUInt32LE(8) !== SCREEN.h)
+                            return finish('screen');
+                        if (!body.readUInt32LE(12)) return finish('touch-routing');
+                        screen = true;
+                    } else if (type === M.STATE && length >= 12) {
+                        foreground = !!body.readUInt32LE(8);
                     }
-                    if (type === M.READY && length >= 16 && !loading) {
-                        const whole = body.readUInt32LE(4) === SCREEN.w && body.readUInt32LE(8) === SCREEN.h &&
-                            body.readUInt32LE(12) !== 0 && caps !== null && (caps & CAP_CONTROLLER) && (caps & CAP_FRONT);
-                        if (!whole) { socket.destroy(); return; }
-                        loading = true;
-                        loadAtlases(language(), (err, atlas, code) => {
-                            if (socket !== this.socket || socket.destroyed) return;
-                            if (err) {
-                                this.log.warn('Maps page unavailable: ' + err.message);
-                                socket.destroy();
-                                return;
-                            }
-                            const place = words(0, 0, SCREEN.w, SCREEN.h, 0, 0, 0);
-                            place.writeFloatLE(SCALE, 16);
-                            socket.write(Buffer.concat([packet(M.MODE, words(1)), packet(M.PLACE, place)]));
-                            this.sent = new Set();
-                            this._useAtlas(atlas, code);
-                            clearTimeout(timer);
-                            this.connecting = null;
-                            this.ready = true;
-                            this.emit('ready', true);
-                            resolve(true);
-                        });
-                    }
+                    if (!screen || caps === null || loading) continue;
+                    loading = true;
+                    labels.then((wordsReady) => {
+                        if (done || this.pending !== socket || socket.destroyed) return;
+                        if (!wordsReady) return finish('assets');
+                        if (retry && (!this._canRetry() || foreground === false)) return finish('touch');
+                        const prior = this.socket;
+                        this.socket = socket;
+                        this.file = file;
+                        this.controller = !!(caps & CAP_CONTROLLER);
+                        this.front = foreground !== false;
+                        const place = words(0, 0, SCREEN.w, SCREEN.h, 0, 0, 0);
+                        place.writeFloatLE(SCALE, 16);
+                        socket.write(Buffer.concat([packet(M.MODE, words(1)), packet(M.PLACE, place)]));
+                        this.sent = new Set();
+                        this.loading = false;
+                        this._useAtlas(wordsReady.atlas, wordsReady.code);
+                        this.ready = true;
+                        this.status = this.controller ? 'ready' : 'touch';
+                        finish(this.status);
+                        if (retry) {
+                            // Re-send only to the new connection. No navigation,
+                            // HMI state change or map placement request.
+                            this.visible = false;
+                            this.last = null;
+                            this.ccu = null;
+                            this._paint();
+                            prior.destroy();
+                        }
+                        if (language() !== this.wantCode) this.relabel();
+                    });
                 }
             });
         });
-        return this.connecting;
+    }
+
+    _canRetry() {
+        return this.ready && this.wanted && this.visible && this.front && !this.controller;
+    }
+
+    _retryController() {
+        if (!this._canRetry() || this.retryTimer || this.pending || this.retries >= RETRY_MS.length) return;
+        this.retryTimer = setTimeout(() => {
+            this.retryTimer = null;
+            if (!this._canRetry()) return;
+            this.retries++;
+            const visit = this.visit;
+            this.wantCode = language();
+            this._connect(this.file, this._words(this.wantCode), true).then(() => {
+                if (visit === this.visit) this._retryController();
+            });
+        }, RETRY_MS[this.retries]);
+        this.retryTimer.unref();
+    }
+
+    _stopRetry() {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = null;
+        if (this.pending && this.ready) this.pending.destroy();
     }
 
     _useAtlas(atlas, code) {
@@ -724,8 +855,8 @@ class MguPage extends EventEmitter {
         const socket = this.socket, code = this.wantCode = language();
         this.loading = true;
         loadAtlases(code, (err, atlas, got) => {
-            this.loading = false;
             if (socket !== this.socket || !this.ready) return;
+            this.loading = false;
             if (err) { this.log.warn('Maps page words: ' + err.message); return; }
             this._useAtlas(atlas, got);
             this._paint();
@@ -781,7 +912,8 @@ class MguPage extends EventEmitter {
         clearInterval(this.showTimer);
         this.showTimer = setInterval(() => this.socket && this.socket.write(show), SHOW_MS);
         this.showTimer.unref();
-        this._grab(this.front);
+        this._grab(this.front && this.controller);
+        this._retryController();
     }
 
     /* The controller to the page alone, renewed while it shows (the renderer drops a grab that goes quiet). */
@@ -801,7 +933,7 @@ class MguPage extends EventEmitter {
     hide() {
         this.wanted = false;
         clearInterval(this.showTimer);
-        clearTimeout(this.frontTimer);
+        this._stopRetry();
         clearTimeout(this.reopenTimer);
         if (this.visible && this.ready && this.socket && !this.socket.destroyed) {
             this._grab(false);
@@ -817,11 +949,15 @@ class MguPage extends EventEmitter {
     }
 
     _lost() {
+        ++this.visit;
+        if (this.pending) this.pending.destroy();
+        this.pending = null;
         const was = this.ready;
         const socket = this.socket;
         this.hide();
         this.socket = null;
         this.ready = false;
+        this.controller = false;
         this.connecting = null;
         this.loading = false;
         this.wantCode = null;
@@ -838,12 +974,14 @@ class MguPage extends EventEmitter {
     _message(type, body) {
         if (type === M.TOUCH && body.length >= 12) {
             this._touch(body.readUInt32LE(0), body.readFloatLE(4), body.readFloatLE(8));
-        } else if (type === M.CCU && body.length >= 5) {
+        } else if (type === M.CCU && body.length >= 5 && this.grabbing && this.front) {
             this._controller(body.readUInt16BE(1), body[3], body[4]);
         } else if (type === M.STATE && body.length >= 12) {
             this._front(!!body.readUInt32LE(8));
         } else if (type === M.CLOSED) {
             // hidden by the renderer (a touch it gave to the HMI): shown again unless the page was left
+            this._stopRetry();
+            this._grab(false);
             this.visible = false;
             this.last = null;
             clearInterval(this.showTimer);
@@ -854,24 +992,14 @@ class MguPage extends EventEmitter {
         }
     }
 
-    /* The renderer shows an app only while its gate has it in front. If it says otherwise for a
-     * while as the page shows, the knob goes back to the HMI (its own page is what is seen then). */
     _front(front) {
-        clearTimeout(this.frontTimer);
-        if (front) {
-            if (!this.front) {
-                this.front = true;
-                if (this.visible) this._grab(true);
-            }
-            return;
-        }
-        this.frontTimer = setTimeout(() => {
-            this.front = false;
-            if (this.grabbing) {
-                this.log.warn('Maps page: the renderer does not have the app in front; the controller is left to the HMI');
-                this._grab(false);
-            }
-        }, FRONT_MS);
+        if (this.front === front) return;
+        this.front = front;
+        this.ccu = null;
+        this.ui.pressed = null;
+        if (!front) this._stopRetry();
+        if (this.visible) this._grab(front && this.controller);
+        if (front) this._retryController();
     }
 
     _at(x, y) {
@@ -879,7 +1007,7 @@ class MguPage extends EventEmitter {
     }
 
     _touch(phase, x, y) {
-        if (!this.visible) return;
+        if (!this.visible || !this.front) return;
         const hit = this._at(x, y);
         const before = this.ui.pressed, shown = this.ui.showFocus;
         if (phase === 1) {

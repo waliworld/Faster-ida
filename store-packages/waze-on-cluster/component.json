@@ -1,14 +1,14 @@
 {
   "id": "waze-on-cluster",
   "kind": "tool",
-  "version": "1.16.16",
+  "version": "1.16.17",
   "title": "Phone map service",
   "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
   "files": [
     {
       "path": "waze-on-cluster",
       "mode": "0755",
-      "sha256": "cdc2113d822bccc7c700bcc2826454a5d2ab2bc705737506853e829cf6d544a0",
+      "sha256": "ca0e577aa6a955ee99dd09feed75c722893828f482fd1e9c3033673de3b67c55",
       "from": "files/waze-on-cluster"
     },
     {
@@ -176,7 +176,7 @@
     {
       "path": "logs.js",
       "mode": "0644",
-      "sha256": "5dc7948d6fc3b48c3e79dc90252edf9c3401e30d8715a13124e07fba6c20442c",
+      "sha256": "533fae81b964c97cb65436ee462633474b21731b41c00170944bb085c4b5cbb6",
       "from": "files/logs.js"
     },
     {
@@ -206,7 +206,7 @@
     {
       "path": "collect-logs.sh",
       "mode": "0755",
-      "sha256": "3c5a7a72eb5e9900940fc65521920cfef0f99462f712e253fbdfe123e96f1291",
+      "sha256": "efa2054d83916ffafd2d35d2495cb873684b4486dd39ac88484fcff6671ad886",
       "from": "files/collect-logs.sh"
     },
     {

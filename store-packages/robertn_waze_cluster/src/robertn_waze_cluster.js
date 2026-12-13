@@ -205,13 +205,19 @@ class WazeClusterApp extends OnlineApp {
         this._previewUnavailable = false;
         /* the app's own page over the whole screen, where the renderer can run it (src/mgu_page.js) */
         this._page = new MguPage(logger);
+        this._visit = 0;
         this._pageUnfit = false;
         this._pageAsked = {};
         this._pageWish = null;
         this._page.on('ready', (ready) => {
-            if (!ready && this._pages.overview) {
-                this._bounced = true;
-                this._openPage(STATE_NAME);
+            if (!ready && this._page.why && this._visible && !this._shutdownPromise) {
+                this._pageUnfit = true;
+                this._pageWhy = this._page.why;
+                this._render();
+                if (this._pages.overview && !this._bounced) {
+                    this._bounced = true;
+                    this._openPage(STATE_NAME);
+                }
             }
         });
         this._page.on('action', (name, value) => this._pageAction(name, value));
@@ -417,7 +423,7 @@ class WazeClusterApp extends OnlineApp {
         this._bind(HUD_CENTRE_NAME, () => this._control.centreHud());
         this._bind(CAPTURE_NAME, () => this._control.capture());
         this._bind(LOGS_NAME, () => this._openPage(LOGS_STATE));
-        this._bind(LOGS_SAVE, () => this._logs.save());
+        this._bind(LOGS_SAVE, () => this._logs.save(this._page.report()));
         this._components[COMPARE].on('action', ev => this._press(COMPARE, () => {
             if (!ev || !this._pages.logs || this._shownPage !== 'logs' || !this._visible) return;
             delete this._written['cell:' + COMPARE + ':SelectedItem'];
@@ -515,6 +521,9 @@ class WazeClusterApp extends OnlineApp {
     }
 
     _press(name, handler, row) {
+        // A touch-only session leaves the knob with BMW. Never run an
+        // action from the invisible four-button state underneath the page.
+        if (this._page.visible && [OV_DOWN, OV_UP, OV_SETTINGS, OV_LOGS].includes(name)) return;
         const now = Date.now();
         const last = this._lastPress[name];
         // A different menu choice is a new action, even in the duplicate delivery window.
@@ -600,28 +609,35 @@ class WazeClusterApp extends OnlineApp {
         this._page.close();
         this._pageUnfit = false;
         this._render();
-        /* the renderer is asked while the entry state opens, so the page follows it without a wait:
-         * drawn over its own state once that shows (_showPage), or opened after the list where the
-         * list is still what the tile opens */
-        const first = page ? (this._pageFits(), null) : this._openFirst();
+        // Open the native state first. Its visible event can start the
+        // handshake immediately, even before openEntryState resolves.
+        const visit = ++this._visit;
         return Promise.resolve().then(() => this.rhmiApplication.openEntryState(uuid))
             .catch((err) => logger.warn(`openEntryState failed: ${err && err.message}`))
-            .then(() => first && first.open());
+            .then(() => {
+                if (visit !== this._visit || this._shutdownPromise || !this._visible) return;
+                if (!page) return this._openFirst();
+                if (!this._pages.overview) return this._pageFits();
+            });
     }
 
-    /* Whether the renderer can run the app's own page over the whole screen; asked once a visit. */
+    /* Ask once per visit unless the driver chooses Retry page. */
     async _pageFits() {
         if (this._page.ready) return true;
         if (this._pageUnfit) return false;
+        const visit = this._visit;
         let fits = false;
         try {
             fits = await this._page.probe(this.getAppId());
         } catch (err) {
             logger.warn(`Maps page failed: ${err && err.message}`);
         }
+        if (visit !== this._visit || this._shutdownPromise) return false;
         this._pageUnfit = !fits;
-        /* (where it cannot run, the list's row that opens it goes: no option that does nothing) */
-        if (!fits) this._render();
+        const why = this._page.why;
+        if (!fits && why && why !== this._pageWhy) logger.warn('Maps page not shown: ' + why);
+        this._pageWhy = fits ? null : why;
+        this._renderOverviewLink();
         this._mapEntry(fits);
         return fits;
     }
@@ -631,34 +647,34 @@ class WazeClusterApp extends OnlineApp {
      * own four buttons, and back again leaves the app (never a state that cannot be left). */
     async _showPage() {
         if (this._page.ready) return this._renderPage();
+        const visit = this._visit;
         const fits = await this._pageFits();
-        if (!this._pages.overview || this._shutdownPromise) return;
+        if (visit !== this._visit || !this._pages.overview || this._shutdownPromise) return;
         if (fits) return this._renderPage();
         if (this._bounced) return;
         this._bounced = true;
         return this._openPage(STATE_NAME);
     }
 
-    /* The tile opens the app's own page where it can run; the settings list stays the first page
-     * anywhere else. open() is called once the entry state is open. */
-    _openFirst() {
+    async _openFirst() {
         const request = ++this._previewRequest;
-        const fits = this._pageFits();
-        return {
-            open: async () => {
-                const ready = await fits;
-                if (!ready || request !== this._previewRequest || !this._visible || this._shownPage !== 'main' ||
-                    this._shutdownPromise) return;
-                logger.info('opening the full-screen page');
-                return this._openPage(OVERVIEW_STATE);
-            }
-        };
+        const ready = await this._pageFits();
+        if (!ready || request !== this._previewRequest || !this._visible || this._shownPage !== 'main' ||
+            this._shutdownPromise) return;
+        logger.info('opening the full-screen page');
+        return this._openPage(OVERVIEW_STATE);
     }
 
     async _openPreview() {
         if (!this._visible || this._shownPage !== 'main' || this._shutdownPromise) return;
         const request = ++this._previewRequest;
-        // (asked once a visit: a renderer already known not to run the page costs no wait here)
+        // Explicit retry from the settings list. Never poll for a missing
+        // renderer or automatically open a page over another activity.
+        if (this._page.why) {
+            this._pageUnfit = false;
+            this._previewUnavailable = false;
+            this._bounced = false;
+        }
         const ready = this._pageUnfit ? false : await this._pageFits();
         if (request !== this._previewRequest || !this._visible || this._shutdownPromise) return;
         this._previewUnavailable = !ready;
@@ -720,6 +736,7 @@ class WazeClusterApp extends OnlineApp {
 
     _setVisible(visible) {
         if (!visible) {
+            this._visit++;
             this._previewRequest++;
             this._pages = { main: false, logs: false, overview: false };
             this._comparison.stop();
@@ -1014,14 +1031,18 @@ class WazeClusterApp extends OnlineApp {
         else this._page.update(model);
     }
 
+    _renderOverviewLink() {
+        const why = this._pageUnfit && this._page.why;
+        this._write(OVERVIEW, why ? 'Retry page · ' + why : t('Layout preview'));
+        this._setVisibleComp(OVERVIEW, !!why || (!this._previewUnavailable && !this._pageUnfit));
+    }
+
     _render() {
         if (!this._state || this._shutdownPromise) {
             return;
         }
         const c = this._control;
-        /* the list's way to the full-screen page: there only where that page can run */
-        this._write(OVERVIEW, t('Layout preview'));
-        this._setVisibleComp(OVERVIEW, !this._previewUnavailable && !this._pageUnfit);
+        this._renderOverviewLink();
         this._renderPage();
         /* the page's host state has four buttons of its own under the page: named and kept working */
         [[OV_DOWN, t('Zoom out')], [OV_UP, t('Zoom in')],
@@ -1249,7 +1270,8 @@ class WazeClusterApp extends OnlineApp {
             return;
         }
         this._write(LOGS_SAVE, t('Save logs'));
-        this._write(LOGS_STATUS, this._logs.statusText());
+        const reason = this._page.why || (this._page.status === 'touch' ? 'Touch only' : '');
+        this._write(LOGS_STATUS, this._logs.statusText() + (reason ? ' · ' + reason : ''));
         this._write(LOGS_URL, this._logs.urlText());
         this._setEnabled(LOGS_SAVE, this._logs.canSave());
         const rows = this._logs.rows();

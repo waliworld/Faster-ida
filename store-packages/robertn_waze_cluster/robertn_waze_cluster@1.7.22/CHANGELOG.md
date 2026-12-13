@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.22
+
+- Open the full-screen page with touch while the iDrive controller is busy. Maps retries the controller in the background and keeps the selected tab.
+- Handle display startup replies in either order. Reuse the page graphics on return visits.
+- If the settings list opens instead, the Retry page row gives the reason. Save logs includes the startup result with Phone map service 1.16.17.
+
 ## 1.7.21
 
 - General offers a choice of 1088 × 480 or Native Large (1632 × 720) for supported CarPlay configurations. The green dot marks the received picture. A request takes effect at the next normal CarPlay start.

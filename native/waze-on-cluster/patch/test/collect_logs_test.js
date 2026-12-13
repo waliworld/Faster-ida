@@ -41,6 +41,9 @@ function collect() {
     var archive = cp.execFileSync('sh', [SCRIPT, '-o', out], { env: ENV, encoding: 'utf8' }).trim();
     cp.execFileSync('tar', ['-xzf', archive, '-C', out]);
     var name = path.basename(archive).replace(/\.tar\.gz$/, '');
+    var page = path.join(out, name, 'maps-page.txt');
+    if (ENV.WOC_MAPS_PAGE) assert.strictEqual(fs.readFileSync(page, 'utf8').trim(), ENV.WOC_MAPS_PAGE);
+    else assert(!fs.existsSync(page));
     return fs.readFileSync(path.join(out, name, 'wifi.txt'), 'utf8');
 }
 
@@ -54,7 +57,9 @@ fs.writeFileSync(DEV, 'Inter-|   Receive\n face |bytes packets\n    lo: 1 1 0 0 
     '  p2p-wlan0-1: 9000000 1 0 0 0 0 0 0 400000 1 0 0 0 0 0 0\n');
 fs.writeFileSync(BAND, '{"band":"2.4","iface":"p2p-wlan0-1","freq":2462}\n');
 
+ENV.WOC_MAPS_PAGE = 'status=no-caps probe_ms=1200 controller_retries=0';
 var w = collect();
+delete ENV.WOC_MAPS_PAGE;
 var sections = w.split(/^-- /m).slice(1);
 assert.strictEqual(sections.length, 3, w);
 assert(/^CarPlay Wi-Fi band \(patchd, .*wifi-band\.json\)\n\{"band":"2\.4","iface":"p2p-wlan0-1","freq":2462\}\n$/.test(sections[0]), sections[0]);

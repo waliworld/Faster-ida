@@ -8,7 +8,7 @@
  * (waze-on-cluster-logs.socket, group tm_oap_app).
  *
  * Socket (newline-delimited JSON):
- *   app -> logs   {"cmd":"save"}
+ *   app -> logs   {"cmd":"save","page":{"status":"touch","ms":14,"retries":1}}  (page optional)
  *   logs -> app   {"ev":"state","url":"http://<address>:8475/<token>/"|null,"saving":bool,
  *                  "error":null|"no-space"|"too-large"|"failed","saved":"<name>"|null,
  *                  "archives":[{"name","size","mtime"}]}   (newest first)
@@ -105,11 +105,22 @@ function freeBytes(dir, cb) {
     });
 }
 
+// Only allow the page's fixed status vocabulary and bounded counters.
+// Do not pass any app-supplied text, socket names or error messages to the collector.
+function pageReport(p) {
+    var codes = ['ready', 'touch', 'no-socket', 'connect', 'closed', 'timeout', 'no-caps', 'no-ready',
+        'unsupported', 'screen', 'touch-routing', 'foreground', 'assets', 'refused', 'bad-reply'];
+    if (!p || codes.indexOf(p.status) < 0 || !Number.isInteger(p.ms) || p.ms < 0 || p.ms > 60000 ||
+        !Number.isInteger(p.retries) || p.retries < 0 || p.retries > 3) return '';
+    return 'status=' + p.status + ' probe_ms=' + p.ms + ' controller_retries=' + p.retries;
+}
+
 /* cmd in a process group of its own, killed whole (SIGKILL) after ms;
  * cb(err, stdout, stderr), each kept to its last 64 KiB. */
-function run(cmd, args, ms, cb) {
+function run(cmd, args, ms, report, cb) {
     var out = '', errText = '', timedOut = false, done = false;
-    var child = cp.spawn(cmd, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    var child = cp.spawn(cmd, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'],
+        env: Object.assign({}, process.env, { WOC_MAPS_PAGE: report }) });
     var timer = setTimeout(function () {
         timedOut = true;
         try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { /* gone */ }
@@ -304,7 +315,7 @@ function main() {
         prune(DIR, name, false);
         broadcast();
     }
-    function save() {
+    function save(page) {
         if (saving || Date.now() - lastAttempt < SAVE_GAP_MS) return;
         lastAttempt = Date.now();
         saving = true;
@@ -312,7 +323,7 @@ function main() {
         broadcast();
         freeBytes(DIR, function (free) {
             if (free === null || free < MIN_FREE) { say('not saved: ' + (free === null ? 'free space unknown' : free + ' B free')); return finish('no-space'); }
-            run('/bin/sh', [COLLECT, '-o', DIR], SAVE_TIMEOUT_MS, function (err, out, stderr) {
+            run('/bin/sh', [COLLECT, '-o', DIR], SAVE_TIMEOUT_MS, pageReport(page), function (err, out, stderr) {
                 var file = String(out || '').trim().split('\n').pop(), name = path.basename(file);
                 if (err || path.dirname(file) !== DIR || !NAME.test(name)) {
                     say('save failed: ' + String(stderr || (err && err.message) || out).trim().slice(0, 200));
@@ -346,7 +357,7 @@ function main() {
                 buf = buf.slice(i + 1);
                 var msg = null;
                 try { msg = JSON.parse(line); } catch (e) { /* not a request */ }
-                if (msg && msg.cmd === 'save') save();
+                if (msg && msg.cmd === 'save') save(msg.page);
             }
         });
         sock.on('error', function () { /* close follows */ });
@@ -380,5 +391,5 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { archives: archives, prune: prune, ARCHIVES: ARCHIVES, TOTAL_MAX: TOTAL_MAX,
+module.exports = { pageReport: pageReport, archives: archives, prune: prune, ARCHIVES: ARCHIVES, TOTAL_MAX: TOTAL_MAX,
     ARCHIVE_MAX: ARCHIVE_MAX, MIN_FREE: MIN_FREE };

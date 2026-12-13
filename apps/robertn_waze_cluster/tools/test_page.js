@@ -1040,11 +1040,19 @@ async function main() {
         const qrBeforeSave = byName.wocLogsQr.text;
         console.log('ok   rejected QR resource is retired and the same address can retry');
 
+        app._page.status = 'timeout';
+        app._page.probeMs = 1500;
+        app._page.retries = 0;
+        app._renderLogs();
+        assert(byName.wocLogsStatus.text.includes('Display timed out'), 'the Logs page shows the reason');
         byName.wocLogsSave.emit('action');
+        app._page.status = null;
         ['wocCaptureStatus', 'wocLogsStatus', 'wocLogsUrl'].forEach((n) => assert(/^[A-Z][a-z ]+: [A-Z0-9h]/.test(byName[n].text), byName[n].text));
         await until('saved', () => byName.wocLogsStatus.text === 'Saved logs: 1' &&
             /^woc-logs-\d{8}T\d{6}Z\.tar\.gz · 412 KB$/.test(byName.wocLogsRow1.text));
         assert.strictEqual(lserver.count('save'), 1);
+        assert.deepStrictEqual(lserver.received.find((m) => m.cmd === 'save').page,
+            { status: 'timeout', ms: 1500, retries: 0 }, 'the app passes the reason with Save logs');
         assert.strictEqual(byName.wocLogsRow2.text, '');
         console.log('ok   Save logs saves once and lists the archive');
 
@@ -1154,6 +1162,15 @@ async function main() {
             assert.strictEqual(last().video, false, 'no media source: no Video row');
             assert.deepStrictEqual(last().hud, { on: false, can: true, note: null });
             console.log('ok   the tile opens the full-screen page where the renderer runs it');
+            page.visible = true;
+            const oldCount = rhmi.opened.length;
+            render.received.length = 0;
+            for (const name of ['wocZoomDown', 'wocZoomUp', 'wocSettings', 'wocOverviewLogs'])
+                byName[name].emit('action');
+            await sleep(30);
+            assert.strictEqual(rhmi.opened.length, oldCount, 'covered HMI buttons cannot navigate');
+            assert.strictEqual(render.received.length, 0, 'covered HMI buttons cannot change zoom');
+            page.visible = false;
 
             const sent = async (what, act, want) => {
                 render.received.length = 0;
@@ -1316,6 +1333,16 @@ async function main() {
             main.emit('visible', { visible: true });
             console.log('ok   the page\'s state without a renderer: the list once, never a state that cannot be left');
 
+            page.status = 'timeout';
+            app._render();
+            assert(byName.wocOverview.visible && /Retry page.*timed out/.test(byName.wocOverview.text),
+                'the fallback explains the missing page');
+            const beforeRetry = rhmi.opened.length;
+            page.probe = () => { page.ready = true; page.status = 'ready'; return Promise.resolve(true); };
+            await app._openPreview();
+            assert.strictEqual(rhmi.opened[beforeRetry], previewName, 'manual retry works without another visit');
+            assert.strictEqual(byName.wocOverview.text, 'Layout preview');
+            page.status = null;
             Object.assign(page, { probe: kept.probe, show: kept.show, update: kept.update, hide: kept.hide, close: kept.close });
             page.ready = false;
             app._pageUnfit = true;      // (the rest of this run has no renderer)

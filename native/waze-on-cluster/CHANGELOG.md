@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.17
+
+- Save logs can include the Maps page startup result, display handshake time and number of controller retries. Older apps can still save logs.
+
 ## 1.16.16
 
 - Native Large keeps the last successful hardware crop while the style hides the map. Returning to the same window can use the latest picture straight away. A different crop or size discards the old picture.
