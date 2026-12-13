@@ -481,7 +481,7 @@ function compose(model, ui, atlas) {
         tabX -= 12;
         return rect;
     }).reverse();
-    p.text('title', 'Maps on cluster', 32, 44, WHITE, 'l', tabRects[0].x - 32 - 28);
+    p.text('title', 'MGU Maps', 32, 44, WHITE, 'l', tabRects[0].x - 32 - 28);
     tabRects.forEach((r) => pill('tab:' + r.id, r.x, 16, r.w, 56,
         { label: r.label, selected: ui.tab === r.id, under: INK, action: 'tab', value: r.id }));
     const light = model.light === 'ok' ? OK : model.light === 'warn' ? GOLD : MUTED;

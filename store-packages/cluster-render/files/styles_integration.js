@@ -33,7 +33,12 @@ function check(inventory, cr, status) {
     const phone = !!(peer && !peer.conflict && (peer.ev === 'status' ||
         (peer.ev === 'map_source' && peer.available === 1)) &&
         peer.service_implementation === 'faster-ida' && current(peer.service_version, requires['waze-on-cluster']));
-    return { installed, renderer, phone,
+    // Preserve legacy feature checks during rolling updates. A matching
+    // pair is an extra diagnostic, independent of the Store inventory.
+    const matchedBuild = !!(renderer && phone && cr.provider === 'faster-ida' &&
+        peer.service_provider === cr.provider && /^[0-9a-f]{40}$/.test(cr.buildId) &&
+        peer.service_build === cr.buildId);
+    return { installed, renderer, phone, matchedBuild,
         verified: renderer && phone && Object.keys(installed).every(id => installed[id] === 'ok') };
 }
 

@@ -244,6 +244,8 @@ class ClusterRender extends EventEmitter {
         this.blocked = false;
         this.inbuf = Buffer.alloc(0);
         this.implementation = '';
+        this.provider = '';
+        this.buildId = '';
         this.rendererVersion = '';
         this.mapReady = false;
         this.mapSourceEvents = false;
@@ -276,6 +278,8 @@ class ClusterRender extends EventEmitter {
         this.mapReady = false;
         this.mapSourceEvents = false;
         this.mapSource = null;
+        this.provider = '';
+        this.buildId = '';
         this.rendererVersion = '';
         this._releaseFpsCap();
         this._releaseQuarantine();
@@ -305,6 +309,8 @@ class ClusterRender extends EventEmitter {
             this.sock = null;
             this.ready = false;
             this.connected = false;
+            this.provider = '';
+            this.buildId = '';
             this.rendererVersion = '';
             this.mapReady = false;
             this.mapSourceEvents = false;
@@ -387,6 +393,8 @@ class ClusterRender extends EventEmitter {
         if (ev.ev === 'hello') {
             this.implementation = ev.implementation || '';
             this.rendererVersion = ev.renderer_version || '';
+            this.provider = ev.provider || '';
+            this.buildId = ev.build_id || '';
             this.mapReady = ev.map_ready === 1;
             this.mapSourceEvents = ev.map_source === 1;
             this.mapSource = null;

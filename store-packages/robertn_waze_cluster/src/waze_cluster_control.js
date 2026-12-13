@@ -493,7 +493,10 @@ class WazeClusterControl extends EventEmitter {
             this._clearAskedZoom();
             this.emit('change');
         };
-        this.render.on('connect', reset);
+        this.render.on('connect', () => {
+            this._mapsClaimed = false;
+            reset();
+        });
         this.render.on('close', reset);
         this.patch.on('connect', () => { this._forget(); this.emit('change'); });
         this.patch.on('close', () => { this._forget(); this._restartRequested = false; this.emit('change'); });
@@ -1703,6 +1706,13 @@ class WazeClusterControl extends EventEmitter {
 
     _onRender(msg) {
         if (msg.ev === 'status') {
+            // This service explicitly offers priority. Answer once on the
+            // existing socket, before sending stored layout or zoom commands.
+            if (!this._mapsClaimed && msg.maps_priority === 1 && !msg.map_held) {
+                this._mapsClaimed = true;
+                this.render.send({ cmd: 'maps-owner', provider: 'faster-ida' });
+                if (msg.reason === 'busy') return; // wait for the actual owner snapshot
+            }
             if (msg.fine_layout >= FINE_LAYOUT && layoutSupported(msg.fine_layout, msg)) {
                 msg.cluster_layout = msg.fine_layout;
                 if (msg.fine_upper && msg.upper_panel != null) msg.upper_panel = 1;
