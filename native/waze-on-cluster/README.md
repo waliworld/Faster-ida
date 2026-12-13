@@ -439,8 +439,10 @@ sources are left out.
 
 - The render's log: `/var/opt/waze-on-cluster/log/waze-on-cluster.log`
   (and `.log.1`), in UTC.
-- Its status, once a second: `/run/waze-on-cluster/status.json` (what the
-  app shows) and `probe.txt` (the sources, the decoder, losses, timing).
+- `/run/waze-on-cluster/status.json` carries the app status. Source size,
+  hosting, media handoff and map window changes update it promptly, grouping
+  changes within 50 ms. Other changes and `probe.txt` (sources, decoder,
+  losses and timing) use the one-second diagnostics interval.
 - The journal service keeps in RAM, in `/run/waze-on-cluster-journal/`
   (10 files of 384 KiB), the tools' journal, the lines of carplay, aapd,
   recmgr and the crash handler, systemd's lines about any unit that starts,

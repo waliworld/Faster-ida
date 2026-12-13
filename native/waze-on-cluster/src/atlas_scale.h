@@ -71,7 +71,16 @@ private:
         std::vector<uint16_t> weight;   /* concatenated, count[i] per output */
         std::vector<uint32_t> offset;   /* into weight */
         std::vector<int16_t> wt_pad;    /* dst * tap_stride zero-padded weights for horizontal SIMD */
+        // Eight output samples covered by one 16-byte source load. Each
+        // adjacent pair of bytes lines up with its own pair of weights.
+        struct Span {
+            uint32_t start;
+            uint8_t pairs[16], extra[16];
+            int16_t weights[16], third[16];
+        };
+        std::vector<Span> spans;
         void build(uint32_t src, uint32_t dst);
+        void prepare_spans();
     };
     void plane(const uint8_t *src, uint32_t sp, uint32_t sh, uint8_t *dst, uint32_t dp, const Axis &x, const Axis &y);
     /* The corner mask on one plane (pw x ph, pitch dp) of radius r with

@@ -130,7 +130,7 @@ void main() {
     float py = clamp(floor(u_edge.x), 0.0, u_size.y - 1.0);
     float blky = floor(py * 0.25);
     float qy = py - blky * 4.0;
-    vec2 inv_tex = vec2(2.0, 4.0) / u_size;
+    vec2 inv_tex = vec2(2.0 / u_size.x, 1.0 / ceil(u_size.y * 0.25));
     float ty = (blky + 0.5) * inv_tex.y;
     float xmax = u_size.x - 1.0;
     vec3 c;
@@ -155,9 +155,9 @@ VideoLayer::VideoLayer(uint32_t id, int target, uint64_t seq, crk::UploadPacer &
       planner_(p.w, crk::atlas_height(p.h), 1, crk::kTileSize, crk::kTileSize, p.dirty_threshold, p.dirty_settle_ms),
       motion_(p.w, crk::atlas_height(p.h), 1, crk::kTileSize, crk::kTileSize, p.dirty_threshold, 0)
 {
-    if (p_.h % 4)
-        p_.pan_blocks = false;
-    if (!p_.pan_blocks)
+    // Partial block rows are for transient motion only. The in-place
+    // always-packed updater still needs a complete 4x4 grid.
+    if (p_.h % 4 || !p_.pan_blocks)
         p_.always_packed = false;
     if (p_.always_packed)
         packed_.resize(crk::block_bytes(p_.w, p_.h));

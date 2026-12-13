@@ -216,6 +216,7 @@ void AtlasScaler::Axis::build(uint32_t src, uint32_t dst)
         ring_h <<= 1;
     tap_stride = max_k <= 4 ? 4 : max_k <= 8 ? 8 : 0;
     simd_end = 0;
+    spans.clear();
     wt_pad.clear();
     if (tap_stride) {
         wt_pad.assign((size_t)dst * tap_stride, 0);
@@ -226,6 +227,38 @@ void AtlasScaler::Axis::build(uint32_t src, uint32_t dst)
             simd_end++;
         simd_end &= ~3u;
     }
+}
+
+// Native Large usually shrinks by less than 2:1. For that range the
+// exact box weights have at most three taps. Gather whole groups with
+// byte shuffles instead of loading each overlapping pixel window again.
+// Keep the old path for the tail and for larger reduction factors.
+void AtlasScaler::Axis::prepare_spans()
+{
+#if defined(__SSSE3__)
+    if (src_len < 16 || src_len <= first.size() || src_len > first.size() * 2 || max_k > 3)
+        return;
+    spans.reserve(simd_end / 8);
+    for (unsigned i = 0; i + 8 <= simd_end; i += 8) {
+        const unsigned start = std::min(first[i], src_len - 16);
+        if (first[i + 7] + count[i + 7] > start + 16)
+            break;
+        Span span = {};
+        span.start = start;
+        for (unsigned j = 0; j < 8; ++j) {
+            const unsigned index = first[i + j] - start, off = offset[i + j];
+            span.pairs[2 * j] = index;
+            span.pairs[2 * j + 1] = index + 1;
+            span.weights[2 * j] = weight[off];
+            span.weights[2 * j + 1] = weight[off + 1];
+            if (count[i + j] == 3) {
+                span.extra[2 * j] = index + 2;
+                span.third[2 * j] = weight[off + 2];
+            }
+        }
+        spans.push_back(span);
+    }
+#endif
 }
 
 bool AtlasScaler::configure(uint32_t w, uint32_t h, uint32_t dw, uint32_t dh, unsigned level_bits, uint32_t crop_x,
@@ -266,6 +299,10 @@ bool AtlasScaler::configure(uint32_t w, uint32_t h, uint32_t dw, uint32_t dh, un
     yy_.build(crop_h, dh);
     cx_.build(crop_w / 2, dw / 2);
     cy_.build(crop_h / 2, dh / 2);
+    if (crop_w != dw && crop_w != 2 * dw && crop_h != dh) {
+        yx_.prepare_spans();
+        cx_.prepare_spans();
+    }
     const size_t y_rows = (size_t)yy_.ring_h * dw_;
     const size_t c_rows = (size_t)cy_.ring_h * (dw_ / 2);
     rows_.resize(y_rows > c_rows ? y_rows : c_rows);
@@ -324,6 +361,29 @@ void AtlasScaler::plane(const uint8_t *src, uint32_t sp, uint32_t sh, uint8_t *d
             const __m128i eight = _mm_set1_epi32(8);
             const uint32_t *xf = x.first.data();
             const int16_t *xw = x.wt_pad.data();
+#if defined(__SSSE3__)
+            for (const auto &span : x.spans) {
+                const auto load = [](const void *p) { return _mm_loadu_si128(static_cast<const __m128i *>(p)); };
+                const __m128i pixels = load(s + span.start);
+                const __m128i a = _mm_shuffle_epi8(pixels, load(span.pairs));
+                const __m128i b = _mm_shuffle_epi8(pixels, load(span.extra));
+                const __m128i lo = _mm_add_epi32(
+                    _mm_madd_epi16(_mm_unpacklo_epi8(a, zero), load(span.weights)),
+                    _mm_madd_epi16(_mm_unpacklo_epi8(b, zero), load(span.third)));
+                const __m128i hi = _mm_add_epi32(
+                    _mm_madd_epi16(_mm_unpackhi_epi8(a, zero), load(span.weights + 8)),
+                    _mm_madd_epi16(_mm_unpackhi_epi8(b, zero), load(span.third + 8)));
+                const __m128i left = _mm_srli_epi32(_mm_add_epi32(lo, eight), 4);
+                const __m128i right = _mm_srli_epi32(_mm_add_epi32(hi, eight), 4);
+#if defined(__SSE4_1__)
+                _mm_storeu_si128(reinterpret_cast<__m128i *>(o + i), _mm_packus_epi32(left, right));
+#else
+                _mm_storeu_si128(reinterpret_cast<__m128i *>(o + i),
+                                 _mm_unpacklo_epi64(pack_u32_to_u16(left), pack_u32_to_u16(right)));
+#endif
+                i += 8;
+            }
+#endif
             if (x.tap_stride == 4) {
                 for (; i < x.simd_end; i += 4) {
                     uint32_t u0, u1, u2, u3;
@@ -396,6 +456,24 @@ void AtlasScaler::plane(const uint8_t *src, uint32_t sp, uint32_t sh, uint8_t *d
 #if defined(__SSE2__)
         uint32_t i = 0;
         const __m128i half = _mm_set1_epi32(1 << 19);
+        if (yk == 2) {
+            // Shift the unsigned strip to signed lanes for pmaddwd. The
+            // weights sum to 4096, so the same bias restores every pixel.
+            const uint16_t *r0 = rows + (size_t)(yf & mask) * dw;
+            const uint16_t *r1 = rows + (size_t)((yf + 1) & mask) * dw;
+            const __m128i bias = _mm_set1_epi32((1 << 19) + (32768 * kOne));
+            const __m128i sign = _mm_set1_epi16((short)0x8000);
+            const __m128i weights = _mm_set1_epi32(wt[0] | (wt[1] << 16));
+            for (; i + 8 <= dw; i += 8) {
+                const __m128i a = _mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i *>(r0 + i)), sign);
+                const __m128i b = _mm_xor_si128(_mm_loadu_si128(reinterpret_cast<const __m128i *>(r1 + i)), sign);
+                const __m128i lo = _mm_madd_epi16(_mm_unpacklo_epi16(a, b), weights);
+                const __m128i hi = _mm_madd_epi16(_mm_unpackhi_epi16(a, b), weights);
+                const __m128i result = _mm_packs_epi32(_mm_srli_epi32(_mm_add_epi32(lo, bias), 20),
+                                                       _mm_srli_epi32(_mm_add_epi32(hi, bias), 20));
+                _mm_storel_epi64(reinterpret_cast<__m128i *>(o + i), _mm_packus_epi16(result, result));
+            }
+        }
         for (; i + 8 <= dw; i += 8) {
             __m128i a0 = half, a1 = half;
             for (uint32_t k = 0; k < yk; k++) {

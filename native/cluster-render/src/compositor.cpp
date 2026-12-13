@@ -695,15 +695,25 @@ uint32_t Compositor::add_video(uint64_t owner, int target, const LayerParams &lp
     uint64_t now_composites = 0;
     for (const Target &t : targets_)
         now_composites += t.composite_bytes;
-    const bool pan = vp.pan_blocks && vp.h % 4 == 0;
-    const bool packed_only = pan && vp.always_packed;
+    // Preserve other clients' admission and picture format. A hosted map
+    // such as 916x602 can pack heavy motion without changing its window.
+    // If the extra scratch would exceed the budget, admit it exact as before.
+    VideoParams settings = vp;
+    const bool partial = vp.h % 4 != 0;
+    const bool packed_only = vp.pan_blocks && vp.always_packed && !partial;
+    const int64_t delta = (int64_t)composites - (int64_t)now_composites;
     const size_t atlas = (size_t)vp.w * crk::atlas_height(vp.h);
-    const size_t bytes = atlas * (packed_only ? 3 : 4) + (pan ? crk::block_bytes(vp.w, vp.h) : 0);
-    const uint32_t id = admit(owner, target, (int64_t)bytes + (int64_t)composites - (int64_t)now_composites, err);
+    const size_t scratch = crk::block_bytes(vp.w, vp.h);
+    size_t bytes = atlas * (packed_only ? 3 : 4);
+    if (partial && (lp.hosted != "map" ||
+                    (int64_t)(memory() + bytes + scratch) + delta > (int64_t)limits_.pixel_bytes))
+        settings.pan_blocks = false;
+    if (settings.pan_blocks)
+        bytes += scratch;
+    const uint32_t id = admit(owner, target, (int64_t)bytes + delta, err);
     if (!id)
         return 0;
     Entry &e = layers_[id];
-    VideoParams settings = vp;
     settings.trim_exact_rows = trim_exact_video_rows_;
     e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, block_fx_, settings, now_ms));
     e.layer->params = lp;

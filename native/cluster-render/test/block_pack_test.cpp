@@ -260,8 +260,36 @@ static void test_rect_and_differs()
            !block_differs(a.data(), b.data(), W, H, 26, 10) && !block_differs(a.data(), b.data(), W, H, 25, 12));
 }
 
+static void test_partial_row()
+{
+    const unsigned w = 916, h = 602;
+    std::vector<uint8_t> a(w * (h + h / 2), 128);
+    std::fill(a.begin() + (h - 2) * w, a.begin() + (h - 1) * w, 0);
+    std::fill(a.begin() + (h - 1) * w, a.begin() + h * w, 255);
+    std::vector<uint8_t> packed(block_bytes(w, h)), scalar(packed.size()), row(w * 2);
+    pack_blocks(a.data(), w, h, packed.data(), 3);
+    pack_blocks_scalar(a.data(), w, h, scalar.data());
+    pack_block_rect(a.data(), w, h, 0, 150, w / 4, 151, row.data());
+    ok("602 visible rows fit in 151 block rows with a matching final row",
+       block_texels_h(h) == 151 && packed.size() == 276632 && scalar == packed &&
+       std::equal(row.begin(), row.end(), packed.end() - row.size()));
+    bool bottom = true;
+    for (unsigned x = 0; x < w; ++x) {
+        uint8_t dark[3], light[3];
+        block_rgb(packed.data(), w, x, 600, dark);
+        block_rgb(packed.data(), w, x, 601, light);
+        for (int k = 0; k < 3; ++k)
+            bottom = bottom && dark[k] < 10 && light[k] > 245;
+    }
+    ok("both final scan lines survive at full width", bottom);
+    auto b = a;
+    b[w * h - 1] ^= 255;
+    ok("last pixel belongs to the final partial row", block_differs(a.data(), b.data(), w, h, w / 4 - 1, 150));
+}
+
 int main()
 {
+    test_partial_row();
     test_rect_and_differs();
     test_rgb_matches_atlas_shader();
     test_simd_equals_scalar();

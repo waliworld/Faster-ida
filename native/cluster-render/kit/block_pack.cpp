@@ -39,7 +39,7 @@ void main() {
     vec2 p = clamp(floor(v_uv * u_size), vec2(0.0), u_size - 1.0);
     vec2 blk = floor(p * 0.25);
     vec2 q = p - blk * 4.0;
-    vec2 inv_tex = vec2(2.0, 4.0) / u_size;
+    vec2 inv_tex = vec2(2.0 / u_size.x, 1.0 / ceil(u_size.y * 0.25));
     float ty = (blk.y + 0.5) * inv_tex.y;
     vec4 e = texture2D(u_image, vec2((blk.x * 2.0 + 0.5) * inv_tex.x, ty));
     vec4 s = texture2D(u_image, vec2((blk.x * 2.0 + 1.5) * inv_tex.x, ty));
@@ -440,7 +440,10 @@ void pack_part(const uint8_t *atlas, uint32_t w, uint32_t h, uint32_t bx0, uint3
     for (uint32_t by = by0; by < by1; by++) {
         for (uint32_t j = 0; j < 4; j++) {
             uint8_t *r = planes + (size_t)j * span_w;
-            rgb_row_span(atlas, w, h, by * 4 + j, bx0 * 2, bx1 * 2, cu, cv, r, r + plane, r + 2 * plane, simd);
+            // A final half block repeats its two actual rows with equal
+            // weight. Never read into chroma or change the visible height.
+            const uint32_t y = by * 4 + j;
+            rgb_row_span(atlas, w, h, y < h ? y : y - 2, bx0 * 2, bx1 * 2, cu, cv, r, r + plane, r + 2 * plane, simd);
         }
         for (uint32_t bx = bx0; bx < bx1; bx++) {
             Block p;
@@ -493,7 +496,7 @@ public:
         }
         const uint32_t active_workers = std::min<uint32_t>(want, (uint32_t)workers_.size());
         const uint32_t parts = active_workers + 1;
-        const uint32_t rows = h / 4;
+        const uint32_t rows = block_texels_h(h);
         if (active_workers == 0) {
             pack_rows(atlas, w, h, 0, rows, out, true, &caller_scratch_);
             return;
@@ -591,12 +594,12 @@ void atlas_to_rgb_scalar(const uint8_t *atlas, uint32_t w, uint32_t h, uint8_t *
 
 void pack_blocks_scalar(const uint8_t *atlas, uint32_t w, uint32_t h, uint8_t *out)
 {
-    pack_rows(atlas, w, h, 0, h / 4, out, false, &local_scratch());
+    pack_rows(atlas, w, h, 0, block_texels_h(h), out, false, &local_scratch());
 }
 
 void pack_blocks(const uint8_t *atlas, uint32_t w, uint32_t h, uint8_t *out, unsigned threads)
 {
-    const uint32_t rows = h / 4;
+    const uint32_t rows = block_texels_h(h);
     const uint32_t n = std::max(1u, std::min(threads, rows));
     if (n <= 1) {
         pack_rows(atlas, w, h, 0, rows, out, true, &local_scratch());
@@ -613,7 +616,7 @@ void pack_block_rect(const uint8_t *atlas, uint32_t w, uint32_t h, uint32_t bx0,
 
 bool block_differs(const uint8_t *a, const uint8_t *b, uint32_t w, uint32_t h, uint32_t bx, uint32_t by)
 {
-    for (uint32_t y = 4 * by; y < 4 * by + 4; y++) {
+    for (uint32_t y = 4 * by; y < std::min(h, 4 * by + 4); y++) {
         uint32_t va, vb;
         const size_t off = (size_t)y * w + 4 * bx;
         std::memcpy(&va, a + off, 4);

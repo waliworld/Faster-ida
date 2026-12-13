@@ -116,6 +116,7 @@
 #include "test/fake_graph.h"
 #include "test/fake_port.h"
 #include "../src/map_feed.h"
+#include "../src/map_notice.h"
 #include "yuv_atlas.h"
 #include "src/log.h"
 #include "../src/map_feeds.h"
@@ -854,6 +855,30 @@ static void standalone_upper()
 // Same renderer connection and logical host across phone mode changes.
 static void native_hosting()
 {
+    MapNotice notice;
+    FeedStatus state;
+    const MapSource large{1632, 720, 1632, 720};
+    notice.observe(state, MapSource{1088, 480, 1088, 480}, true);
+    ok("notice: first source published", notice.due(10));
+    notice.attempted(10);
+    state.page = "29 FPS";
+    notice.observe(state, MapSource{1088, 480, 1088, 480}, true);
+    ok("notice: page counters alone do not trigger a write", !notice.due(100));
+    notice.observe(state, large, true);
+    ok("notice: new source published without waiting for diagnostics", notice.due(101));
+    notice.attempted(101);
+    state.hosted = true;
+    state.window_w = 916;
+    notice.observe(state, large, true);
+    state.window_x = 500;
+    notice.observe(state, large, true);
+    ok("notice: rapid placement changes are coalesced", !notice.due(150) && notice.due(151));
+    ok("notice: pending update wakes the loop even on a still map",
+       notice.limit_wait(110, 250) == 41 && notice.limit_wait(110, 5) == 5 && notice.limit_wait(151, 250) == 0);
+    notice.attempted(151);
+    ok("notice: no extra polling while stable", notice.limit_wait(160, 1000) == 1000);
+    notice.observe(state, large, false);
+    ok("notice: loss of the phone clears the size", notice.due(210));
     Rig r;
     std::vector<uint8_t> normal(1088 * 720, 120), wide(1632 * 1080, 144);
     r.pump(1500, &normal);
@@ -880,6 +905,71 @@ static void native_hosting()
     r.pump(500, &hosted);
     bool with = false;
     ok("native: 916x602 reaches the host pixel for pixel", r.drawing("panel", hosted, &with) && with);
+    // Hidden music interval with no host layer. The decoder should keep
+    // the last good crop at its idle rate. A still phone may never send
+    // another picture, so the first one back must be the latest held one.
+    cr::Host hidden = host;
+    hidden.shown = false;
+    hidden.hide = true;
+    hidden.x = hidden.y = 0;
+    hidden.w = 64;
+    hidden.h = 32;
+    bool kept = true, returned = true;
+    const auto requests = r.port.requests;
+    const auto jobs = r.feed->scaled_frames();
+    for (int cycle = 0; cycle < 16; ++cycle) {
+        theme.host(hidden);
+        r.pump(100);
+        kept = kept && r.feed->unseen() && r.st().state == "idle" && r.feed->part() == want;
+        hosted[0] = 25 + cycle;
+        r.pump(50, &hosted);
+        theme.host(host);
+        // Inspect the first visible map in the fake display, including
+        // the bound picture. A stale texture still in memory is not enough.
+        bool visible = false;
+        int elapsed = 0;
+        for (; elapsed < 200 && !visible; elapsed += 5) {
+            r.pump(5);
+            auto *panel = r.gpu.graph("panel");
+            if (!panel)
+                continue;
+            for (const auto &item : panel->shown.quads) {
+                const auto &q = item.second;
+                auto tex = q.textures.find("u_image");
+                if (!q.visible || tex == q.textures.end())
+                    continue;
+                visible = true;
+                returned = returned && q.r.x == host.x && q.r.y == host.y && q.r.w == host.w && q.r.h == host.h &&
+                           panel->shown.buffers.at(tex->second).px == hosted;
+            }
+        }
+        r.pump(200 - elapsed);
+        returned = returned && visible && r.st().hosted && r.st().window_x == host.x && r.st().window_y == host.y &&
+                   r.st().window_w == host.w && r.st().window_h == host.h &&
+                   r.drawing("panel", hosted, &with) && with && r.feed->fd() == socket;
+    }
+    ok("native: BC hides the layer and keeps the accepted GPU crop", kept);
+    ok("native: BC restores the latest still at the original placement without a CPU resize or panel request",
+       returned && r.port.requests == requests && r.feed->scaled_frames() == jobs);
+
+    theme.host(hidden);
+    r.pump(100);
+    r.pump(50, &hosted);
+    cr::Host smaller = host;
+    smaller.w = 800;
+    smaller.h = 520;
+    theme.host(smaller);
+    r.pump(150);
+    r.drawing("panel", hosted, &with);
+    const OutputPart resized{276, 0, 1080, 708, 800, 520};
+    ok("native: a different window discards the held part", !with && r.feed->part() == resized);
+    r.part = resized;
+    const std::vector<uint8_t> replacement(800 * 780, 106);
+    r.pump(300, &replacement);
+    ok("native: replacement has the new geometry and picture",
+       r.st().window_w == 800 && r.st().window_h == 520 && r.drawing("panel", replacement, &with) && with);
+    theme.host(host);
+    r.pump(100);
     r.part = OutputPart();
     r.feed->set_canvas(1088, 480, false);
     r.pump(1000, &normal);

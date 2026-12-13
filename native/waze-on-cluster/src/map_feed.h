@@ -267,8 +267,8 @@ public:
      * again. */
     void repeat(uint64_t id, int64_t now_ms);
     /* hosted_vpp_scale: the part of the decoded frame the layer shows, at
-     * the size it is sent at, for the decoder to make; unset unless hosted,
-     * shown and vpp_scale. */
+     * the size it is sent at, for the decoder to make. A hidden Native
+     * Large map can retain a successful crop without keeping its layer. */
     const OutputPart &part() const { return part_; }
     /* The newest decoded frame as that part (part's size), taken as offer()
      * takes it; dropped unless it is part(). */

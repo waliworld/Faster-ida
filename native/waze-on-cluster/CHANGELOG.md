@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.16.16
+
+- Native Large keeps the last successful hardware crop while the style hides the map. Returning to the same window can use the latest picture straight away. A different crop or size discards the old picture.
+- Publish changes to the usable phone resolution and map placement promptly for MGU Styles, coalescing rapid changes over 50 ms. The diagnostic probe still runs at most once a second.
+- Accelerate the CPU area filter used when the HUD needs the whole map or the GPU declines a crop. Keep the same sampling and rounding for every plane.
+
 ## 1.16.15
 
 Native Large accepts a real 1632 × 720 CarPlay map. Keep the existing 1088 × 480 style coordinates and crop before upload. Use the hardware scaler when available for the large input and fall back to the existing worker. Report the useful source pixels to MGU Styles. The normal CarPlay setting is unchanged unless the driver selects the larger request.

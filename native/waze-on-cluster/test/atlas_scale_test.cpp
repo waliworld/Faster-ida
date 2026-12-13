@@ -425,6 +425,36 @@ int main()
                 }
             }
         };
+        // Native Large. Compare all three cropped planes, including the
+        // odd chroma height and the incomplete final SIMD group.
+        std::vector<uint8_t> large(1632 * 1080);
+        uint32_t seed = 17;
+        for (auto &v : large) {
+            seed = seed * 1664525u + 1013904223u;
+            v = (uint8_t)(seed >> 24);
+        }
+        AtlasScaler native;
+        const struct { unsigned x, y, w, h, dw, dh; } regions[] = {
+            {276, 0, 1080, 708, 916, 602}, {216, 0, 1200, 720, 912, 548},
+            {0, 0, 1632, 720, 1088, 480}, {0, 60, 1632, 540, 1632, 540},
+            {4, 4, 1628, 716, 818, 360}, {2, 6, 1630, 714, 1480, 496}
+        };
+        bool exact = true;
+        for (const auto &r : regions) {
+            for (unsigned bits : {0u, 2u}) {
+                exact = exact && native.configure(1632, 720, r.dw, r.dh, bits, r.x, r.y, r.w, r.h);
+                native.scale(large.data(), &out);
+                std::vector<uint8_t> ref(r.dw * crk::atlas_height(r.dh));
+                ref_plane(large.data() + r.y * 1632 + r.x, r.w, 1632, r.h, ref.data(), r.dw, r.dw, r.dh);
+                for (unsigned c = 0; c < 2; ++c)
+                    ref_plane(large.data() + (720 + r.y / 2) * 1632 + c * 816 + r.x / 2, r.w / 2, 1632,
+                              r.h / 2, ref.data() + r.dw * r.dh + c * r.dw / 2, r.dw / 2, r.dw, r.dh / 2);
+                if (bits)
+                    crk::round_levels(ref.data(), ref.data(), ref.size(), bits);
+                exact = exact && out == ref;
+            }
+        }
+        ok("Native Large: iDrive 8.5, M Sport, stock and varied crops match scalar YUV", exact);
         std::vector<uint8_t> mix(1088 * 720, 52);
         for (uint32_t r = 0; r < 480; r++)
             for (uint32_t c = 0; c < 1088; c++)

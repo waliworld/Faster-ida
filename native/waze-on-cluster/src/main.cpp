@@ -48,6 +48,7 @@
 #include "log.h"
 #include "block_pack.h"
 #include "map_feed.h"
+#include "map_notice.h"
 #include "map_feeds.h"
 #include "map_geometry.h"
 #include "map_state.h"
@@ -420,6 +421,7 @@ int serve(Config cfg)
 
     std::vector<uint8_t> frame;
     StatusLog status_log;
+    MapNotice notice;
     int64_t last_status_write = -1;
     int64_t last_status_report = -1;
     uint32_t errs_logged = 0;
@@ -464,8 +466,9 @@ int serve(Config cfg)
          * renderer's socket and each scale worker's eventfd; otherwise poll
          * every 250 ms while active or disconnected, and every 1000 ms while
          * idle and connected. */
-        const int64_t wake = feed.wake_in_ms(now_ms());
-        const int base_poll = (!active && feed.connected()) ? 1000 : 250;
+        const int64_t before_poll = now_ms();
+        const int64_t wake = feed.wake_in_ms(before_poll);
+        const int base_poll = notice.limit_wait(before_poll, !active && feed.connected() ? 1000 : 250);
         int n = poll(p.data(), p.size(), wake >= 0 && wake < base_poll ? (int)wake : base_poll);
         if (n < 0 && errno != EINTR)
             break;
@@ -488,6 +491,7 @@ int serve(Config cfg)
         uint64_t id = 0;
         bool same = false;
         OutputPart part;
+        const MapSource previous = source;
         if (producer.take(&frame, &id, &same, &part, &source)) {
             if (!same && !part.set())
                 feed.set_canvas(source.canvas_w, source.canvas_h,
@@ -562,8 +566,11 @@ int serve(Config cfg)
         last_picture = st.picture;
         last_stream_lost = st.stream_lost;
         const bool status_write_due = last_status_write < 0 || now - last_status_write >= 1000;
+        const bool source_changed = previous.w != source.w || previous.h != source.h ||
+                                    previous.canvas_w != source.canvas_w || previous.canvas_h != source.canvas_h;
+        const bool source_live = live && !st.stream_lost;
         const bool status_due = last_status_report < 0 || now - last_status_report >= 500 ||
-                                control_ev || renderer_ev || stream_changed || status_write_due;
+                                control_ev || renderer_ev || stream_changed || source_changed || status_write_due;
         if (status_due) {
             const FeedStatus fs = feed.status(producer.decode_status(), producer.stream_reason());
             active = live || control.owner_fd() >= 0 || fs.state != "idle" ||
@@ -571,7 +578,8 @@ int serve(Config cfg)
             status = status_line(fs, card.name(),
                                  turn_card_blocked(guided && !guidance.on_hook() && card.mode() != TurnCardSetting::Off &&
                                                        feed.card_has_map(),
-                                                   guidance.guiding(), guidance.nav_view()), source, live && !st.stream_lost);
+                                                   guidance.guiding(), guidance.nav_view()), source, source_live);
+            notice.observe(fs, source, source_live);
             /* The frame rate changes the status every second; the log keeps
              * to its state, reason and target, so the app's last lines are not
              * all status. */
@@ -581,6 +589,16 @@ int serve(Config cfg)
             last_status_report = now;
         } else {
             server.report_logs();
+        }
+        // Publish layout/source transitions separately from the once-a-
+        // second diagnostics. Never assemble a probe or request a renderer
+        // report just because a style has moved its map.
+        bool status_changed = false;
+        if (status_write_due || notice.due(now)) {
+            status_changed = status != last_status_json;
+            if (status_changed && write_sibling_file(cfg.str("fifo_path"), "status.json", status))
+                last_status_json = status;
+            notice.attempted(now);
         }
         if (status_write_due) {
             FrameTally::Minute m;
@@ -616,9 +634,6 @@ int serve(Config cfg)
                 errs_logged = errs;
                 errs_logged_ms = now;
             }
-            const bool status_changed = status != last_status_json;
-            if (status_changed && write_sibling_file(cfg.str("fifo_path"), "status.json", status))
-                last_status_json = status;
             /* The framing probe and the renderer's own status (targets, the
              * map layer's writes, the upload cap), for the diagnostics. When
              * completely idle, skip the 1 s probe rebuild/rewrite and report

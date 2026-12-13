@@ -211,7 +211,15 @@ public:
         /* At identity the zoom vertex shader draws the same image as the old
          * quad shader. Compare the uploads, placement, and other calls as before. */
         const char *recorded_vs = std::strstr(vs, "uniform vec2 u_video_view;") ? kQuadVertexShader : vs;
-        trace.call("effect"), trace.str(recorded_vs), trace.str(fs);
+        // These reference scenes have complete four-row blocks. Only
+        // canonicalise the equivalent row-pitch expression for their old
+        // hash. Pass the real shader to the GPU and trace every upload.
+        std::string recorded_fs(fs);
+        const std::string pitch = "vec2(2.0 / u_size.x, 1.0 / ceil(u_size.y * 0.25))";
+        const size_t pos = recorded_fs.find(pitch);
+        if (pos != std::string::npos)
+            recorded_fs.replace(pos, pitch.size(), "vec2(2.0, 4.0) / u_size");
+        trace.call("effect"), trace.str(recorded_vs), trace.str(recorded_fs.c_str());
         const int e = fake.effect(vs, fs, err);
         trace.val(e);
         return e;

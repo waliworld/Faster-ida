@@ -9,7 +9,7 @@
  * the w x h picture is 8 bytes: two RGB565 endpoints c0 and c1 (bytes 0-1
  * and 2-3, little endian) and sixteen 2-bit selectors (bytes 4-7, one byte
  * a row, the left pixel in the low bits). A selector picks c0, c1,
- * (2 c0 + c1) / 3 or (c0 + 2 c1) / 3. The buffer is (w / 2) x (h / 4) RGBA8
+ * (2 c0 + c1) / 3 or (c0 + 2 c1) / 3. The buffer is (w / 2) x ceil(h / 4) RGBA8
  * texels: block (bx, by) is texels (2 bx, by), the endpoints, and
  * (2 bx + 1, by), the selectors; a 1088x480 map is 544x120, 261,120 B a
  * frame, a third of the R8 atlas.
@@ -36,10 +36,11 @@ namespace crk {
  * floor(s * 255 + 0.5) in highp floats, a selector byte at a time. */
 extern const char *const kBlockFragmentShader;
 
-/* The buffer's size for a w x h picture (both multiples of 4). */
+/* The buffer for a width divisible by 4 and an even height. The final
+ * two scan lines, when present, repeat inside the final block only. */
 inline uint32_t block_texels_w(uint32_t w) { return w / 2; }
-inline uint32_t block_texels_h(uint32_t h) { return h / 4; }
-inline size_t block_bytes(uint32_t w, uint32_t h) { return (size_t)w / 4 * (h / 4) * 8; }
+inline uint32_t block_texels_h(uint32_t h) { return (h + 3) / 4; }
+inline size_t block_bytes(uint32_t w, uint32_t h) { return (size_t)w / 4 * block_texels_h(h) * 8; }
 
 /* Packs the w x h picture of a w x atlas_height(h) atlas into out
  * (block_bytes(w, h)), its block rows split between `threads` threads (the

@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "text_layer.h"
+#include "block_pack.h"
 
 namespace {
 
@@ -102,7 +103,7 @@ unsigned shader(unsigned kind, const char *src)
     return good ? s : 0;
 }
 
-/* A text program of the service's, linked; 0 when it does not compile. */
+/* A shader program of the service's, linked; 0 when it does not compile. */
 unsigned program(const std::string &vs_src, const std::string &fs_src)
 {
     const unsigned vs = shader(GL_VERTEX_SHADER, vs_src.c_str());
@@ -238,6 +239,59 @@ crs::Font font_of(const std::vector<std::pair<uint32_t, std::vector<uint8_t>>> &
     return f;
 }
 
+// The historical trace tests cover full four-row blocks. Exercise the
+// actual fragment shader here too, including a half-filled final block.
+bool packed_rows(int w, int h)
+{
+    const unsigned prog = program("#version 100\nattribute vec2 a_position; varying highp vec2 v_uv;"
+                                  "void main(){v_uv=(a_position+1.0)*0.5;gl_Position=vec4(a_position,0.,1.);}",
+                                  crk::kBlockFragmentShader);
+    if (!prog)
+        return false;
+    const unsigned target = texture(w, h, GL_RGBA, nullptr);
+    unsigned fbo = 0;
+    gl<void (*)(int, unsigned *)>("glGenFramebuffers")(1, &fbo);
+    gl<void (*)(unsigned, unsigned)>("glBindFramebuffer")(GL_FRAMEBUFFER, fbo);
+    gl<void (*)(unsigned, unsigned, unsigned, unsigned, int)>("glFramebufferTexture2D")(
+        GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
+    if (gl<unsigned (*)(unsigned)>("glCheckFramebufferStatus")(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+        return false;
+    // Vary the pattern between blocks and make the last two lines
+    // distinct so a row sampled from the wrong block is detectable.
+    std::vector<uint8_t> atlas((size_t)w * (h + h / 2), 128);
+    for (int y = 0; y < h; ++y) {
+        const bool white = y >= h - 2 ? y == h - 1 : y * 7 % 11 < 5;
+        std::memset(atlas.data() + y * w, white ? 255 : 0, w);
+    }
+    std::vector<uint8_t> blocks(crk::block_bytes(w, h));
+    crk::pack_blocks(atlas.data(), w, h, blocks.data(), 1);
+    texture(crk::block_texels_w(w), crk::block_texels_h(h), GL_RGBA, blocks.data());
+    const int nearest = 0x2600;
+    auto param = gl<void (*)(unsigned, unsigned, int)>("glTexParameteri");
+    param(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, nearest);
+    param(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, nearest);
+    gl<void (*)(unsigned)>("glUseProgram")(prog);
+    auto loc = [&](const char *name) { return gl<int (*)(unsigned, const char *)>("glGetUniformLocation")(prog, name); };
+    gl<void (*)(int, int)>("glUniform1i")(loc("u_image"), 0);
+    gl<void (*)(int, float)>("glUniform1f")(loc("u_opacity"), 1.0f);
+    gl<void (*)(int, float, float)>("glUniform2f")(loc("u_size"), (float)w, (float)h);
+    gl<void (*)(int, int, int, int)>("glViewport")(0, 0, w, h);
+    const float vertices[] = {-1, -1, 3, -1, -1, 3};
+    gl<void (*)(unsigned, int, unsigned, unsigned char, int, const void *)>("glVertexAttribPointer")(
+        0, 2, GL_FLOAT, 0, 0, vertices);
+    gl<void (*)(unsigned)>("glEnableVertexAttribArray")(0);
+    gl<void (*)(unsigned)>("glDisableVertexAttribArray")(1);
+    gl<void (*)(unsigned, int, int)>("glDrawArrays")(GL_TRIANGLES, 0, 3);
+    std::vector<uint8_t> px((size_t)w * h * 4);
+    gl<void (*)(int, int, int, int, unsigned, unsigned, void *)>("glReadPixels")(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE,
+                                                                                  px.data());
+    for (int i = 0; i < w * h; ++i)
+        for (int k = 0; k < 3; ++k)
+            if (px[4 * i + k] != atlas[i])
+                return false;
+    return true;
+}
+
 }  // namespace
 
 int main()
@@ -329,6 +383,8 @@ int main()
         ok("text GL: a GLES 3 context for the GLSL ES 3.00 shader (CR_REQUIRE_GL)", !std::getenv("CR_REQUIRE_GL"));
         std::printf("skip the GLSL ES 3.00 distance shader: no GLES 3 context\n");
     }
+    ok("map GL: standard and Native Large packed rows draw at their original positions",
+       packed_rows(720, 472) && packed_rows(916, 600) && packed_rows(916, 602));
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);
     return failures ? 1 : 0;
 }

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.21
+
+Hosted maps with two extra scan lines such as the 916 × 602 iDrive 8.5 window can use temporary motion packing during fast pans. Keep the whole window and restore exact pixels after motion. Fall back to exact uploads when the extra buffer would exceed the memory budget.
+
 ## 1.9.20
 
 The shared renderer accepts compact batches of opaque rectangles from Scene clients. The bundled client negotiates the format on each connection and falls back to ordinary mesh geometry on older services.

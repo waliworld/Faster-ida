@@ -71,7 +71,7 @@ struct VideoParams {
     uint32_t dirty_threshold = 8;    /* dirty_tiles.h; 0: every difference */
     int dirty_settle_ms = 1000;      /* 0: never */
     uint32_t fps = 30;               /* updates a second at most; 0: no clock */
-    bool pan_blocks = true;          /* packed fast motion; needs h a multiple of 4 */
+    bool pan_blocks = true;          /* packed fast motion, including a hosted map with a final row pair */
     int stall_ms = 6000;             /* no frame for this long: not ready */
     /* Every write packed, the first and a still picture's too, never the
      * exact atlas; needs pan_blocks (without, off). */

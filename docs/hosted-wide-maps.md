@@ -69,6 +69,65 @@ road, record visible long frame gaps on the cluster, and save the map and
 renderer logs. Compare frame age, scale time, and upload holds with the same
 packing settings for each run.
 
+## Native Large handoff and moving maps
+
+With Phone map service 1.16.16, changes to the usable source and hosted
+window can reach `status.json` without waiting for the one-second diagnostic
+update. Bursts are coalesced over 50 ms. Read at the existing status cadence.
+Do not read files in the frame loop or reissue an unchanged host command.
+
+For Waze → music, send `shown: false, hide: true` on the same frame as the
+centre change. Restore the placement on the frame back. Keep the panel and
+gauges up. The hidden map releases its layer, but the service can keep the
+last accepted Native Large hardware crop at the unseen rate. A different
+crop or output size discards that picture. HUD sharing and software fallback
+still work from the full frame.
+
+Renderer 1.9.21 can use temporary motion compression for a hosted map
+916 × 602 pixels in size. The two final rows share one final four-row block.
+No visible row is trimmed or stretched. This uses 276,632 bytes per packed
+picture, within the existing upload policy. The first picture is exact.
+If many tiles change together, compressed updates can soften labels until
+the exact picture returns when motion settles. The map stays on the exact
+path if motion packing is off or there is no room for the extra scratch
+buffer at admission. Use 100% zoom for the most detail in the supplied crop.
+
+### Reproducing the host test
+
+Build `build/host/host_service` under `native/cluster-render` for the two
+versions. Run the same current test script with each service binary.
+
+```sh
+node js/test/cadence_replay.js build/host/host_service large
+node js/test/cadence_replay.js build/host/host_service large pan
+```
+
+Use `standard` to compare the same window with a smaller source, or `off`
+for the gauges alone. The fake display uses 64 synthetic layers and a
+30 Hz map in a 60 Hz client loop. The map inputs are already cropped.
+Four seven-second runs per case alternated the two versions. Counts are
+updates sent by the renderer out of 840 changes. One repeated initial
+picture per run is excluded.
+
+| Native Large replay | 1.9.20 | 1.9.21 |
+|---|---:|---:|
+| Moving stripe | 840 | 840 |
+| Moving grid across all tiles | 286 | 625 |
+| Longest client interval, stripe | 36.70 ms | 39.02 ms |
+| Longest client interval, grid | 48.88 ms | 29.58 ms |
+
+No synthetic gauge layer dropped out and no writes were refused. Each
+version had one stripe interval above 33.33 ms. The grid still exceeded
+the link budget and 215 updates were superseded with 1.9.21. These client
+intervals include host scheduling. They cannot tell when the instrument
+cluster presented a frame.
+
+Separately, alternating the 1.16.15 and 1.16.16 CPU filters on 16 generated
+frames per batch gave median times of 1.343 and 0.600 ms per 1080 × 708 to
+916 × 602 resize across 20 batches each. All 52,937,472 output bytes for
+that crop matched over four rounding settings. This measures the software
+filter alone. It excludes phone decoding, hardware scaling and display time.
+
 ## Turns and arrival time
 
 With an active route, Maps on cluster can draw the next arrow, distance,

@@ -217,9 +217,16 @@ void MapFeed::make_layer()
     layer_reason_.clear();
     target_state_.clear();
     holder_.clear();
-    /* Hidden by its host: no layer anywhere, nothing sent. */
-    if (hosted() && !host_.shown)
+    // A BC step to music releases the layer completely. Retain only a
+    // crop already delivered by the decoder. While hidden the phone stays
+    // at the unseen rate and VPP avoids two full-frame reconfigurations.
+    // MapFeeds still asks for whole frames for the HUD. On return the
+    // normal crop check below rejects a changed placement or size.
+    if (hosted() && !host_.shown) {
+        if (cfg_.vpp_scale && crk::wide_map_size(cfg_.video.w, cfg_.video.h))
+            part_ = held_part_;
         return;
+    }
     /* The map area: all of the map slot's scene, the centred 1088x480 of a
      * whole-panel one, a fitted centre on the HUD. */
     crk::QuadRect q = quad(tw, th);

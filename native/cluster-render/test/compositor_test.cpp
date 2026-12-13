@@ -470,6 +470,62 @@ static void warm_scene()
     ok("drawn at 0 until shown", v.atlas_quad && g->shown.quads[v.atlas_quad].uniforms["u_opacity"][0] == 0.0f);
 }
 
+static void partial_motion()
+{
+    Rig r(1000 * 1024);
+    std::string err;
+    VideoParams vp;
+    vp.w = 916;
+    vp.h = 602;
+    vp.level_bits = 0;
+    LayerParams lp = params(Klass::Content, R(500, 62, vp.w, vp.h));
+    lp.hosted = "map";
+    auto add = [&](Rig &rig) {
+        const uint32_t id = rig.comp->add_video(1, rig.panel, lp, vp, rig.now, &err);
+        return static_cast<VideoLayer *>(rig.comp->layer(1, id));
+    };
+    VideoLayer *vl = add(r);
+    ok("hosted 916x602 can use temporary motion packing", vl && vl->video().pan_blocks && !vl->video().always_packed);
+    if (!vl)
+        return;
+    const size_t size = (size_t)vp.w * crk::atlas_height(vp.h);
+    const std::vector<uint8_t> a(size, 88), b(size, 169);
+    vl->offer(a.data(), r.now);
+    r.step(10);
+    FakeGraph *g = r.g("panel");
+    ok("hosted 916x602 starts exact", g && video_view(g).atlas && video_view(g).atlas->px == a);
+    if (!g)
+        return;
+    vl->offer(b.data(), r.now);
+    for (int i = 0; i < 150 && g->flushes < 2; ++i)
+        r.step(10);
+    std::vector<uint8_t> expect(crk::block_bytes(vp.w, vp.h));
+    crk::pack_blocks(b.data(), vp.w, vp.h, expect.data(), 1);
+    bool packed = false;
+    for (const auto &item : g->shown.quads) {
+        const auto &q = item.second;
+        auto t = q.textures.find("u_image");
+        if (q.visible && t != q.textures.end()) {
+            const auto &buf = g->shown.buffers.at(t->second);
+            packed |= buf.w == 458 && buf.h == 151 && buf.px == expect;
+        }
+    }
+    ok("hosted motion uploads all 151 rows of blocks", packed);
+    r.run(1500);
+    ok("hosted 916x602 restores the exact picture after motion",
+       vl->stats().find("1 packed, 1 back to exact") != std::string::npos &&
+           video_view(g).atlas && video_view(g).atlas->px == b);
+    CompositorLimits lim;
+    lim.pixel_bytes = size * 4 + 1024;
+    Rig small(0, lim);
+    VideoLayer *fallback = add(small);
+    ok("the same hosted map still fits with room for exact only", fallback && !fallback->video().pan_blocks);
+    Rig other;
+    lp.hosted.clear();
+    VideoLayer *plain = add(other);
+    ok("unhosted 916x602 keeps its original exact path", plain && !plain->video().pan_blocks);
+}
+
 static void packed_motion()
 {
     Rig r(1000 * 1024);   /* 1000 KB/s: a whole atlas (783,360 B) is 0.77 s of budget */
@@ -4220,6 +4276,7 @@ int main()
     video_basics();
     sparse_exact_rows();
     packed_motion();
+    partial_motion();
     always_packed();
     always_packed_again();
     always_packed_scattered();
