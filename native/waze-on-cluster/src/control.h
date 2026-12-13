@@ -19,10 +19,13 @@
  *                   "turn_card":"off"|"bottom"|"top"}
  *                  {"ev":"log","line":...}
  *
- * One connection is the owner; a second one is told "busy" and closed. */
+ * One connection owns live settings. During contention a second client
+ * can identify MGU Maps before the normal busy response expires. A
+ * media hold or an existing Maps owner cannot be displaced. */
 #ifndef WOC_CONTROL_H
 #define WOC_CONTROL_H
 
+#include <cstdint>
 #include <map>
 #include <string>
 
@@ -56,16 +59,25 @@ public:
     int listen_fd() const { return listen_fd_; }
     int owner_fd() const { return owner_fd_; }
 
-    void on_listen_readable();
+    void on_listen_readable(int64_t now_ms = 0, bool offer = false);
+    int candidate_fd() const { return candidate_fd_; }
+    void check_candidate(int64_t now_ms, bool readable, bool held);
+    int limit_wait(int64_t now_ms, int timeout) const;
     void on_owner_readable();
     void send(const std::string &json_line);
 
 private:
     void drop_owner();
+    void drop_candidate();
+    void adopt(int fd, bool preferred);
 
     Handler *handler_;
     int listen_fd_ = -1;
     int owner_fd_ = -1;
+    int candidate_fd_ = -1;
+    bool preferred_ = false;
+    int64_t deadline_ = 0;
+    std::string candidate_line_;
     bool own_path_ = false;
     std::string path_;
     std::string inbuf_;

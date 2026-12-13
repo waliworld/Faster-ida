@@ -50,6 +50,9 @@ async function test() {
         const other = await open('unsubscribed');
         await sync(style);
         assert(style.mapSourceEvents && Object.isFrozen(style.mapSource));
+        assert.strictEqual(style.provider,'faster-ida');
+        assert(style.buildId);
+        assert.strictEqual(style.mapSource.service_build,undefined);
         assert.strictEqual(style.mapSource.native_large,1);
         assert.strictEqual(style.mapSource.source_w,1632);
         for (let i=0; i<256; ++i) {
@@ -71,7 +74,13 @@ async function test() {
             action();
             return (await next)[0];
         }
+        const revision = 'abcd'.repeat(10);
+        const tagged = await change(() => phone._send({op:'map_source', service_version:'1.16.23',
+            service_provider:'faster-ida', service_build:revision, source_w:1632, source_h:720, native_large:1}));
+        assert.strictEqual(tagged.service_build, revision);
+        assert.strictEqual(tagged.service_provider,'faster-ida');
         const lost = await change(() => publish(phone,0,0));
+        assert.strictEqual(lost.service_build,undefined);
         assert(lost.available && !('source_w' in lost) && !('native_large' in lost));
         assert.strictEqual((await change(() => publish(phone,1088,480))).native_large,0);
         const second = await open('waze-on-cluster');

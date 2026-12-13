@@ -6,6 +6,14 @@ const inventory = Object.keys(api.requires).map(id => ({ id, version: api.requir
 const cr = { ready: true, implementation: 'faster-ida', mapReady: true, rendererVersion: '1.9.24' };
 const status = { ev: 'status', service_implementation: 'faster-ida', service_version: '1.16.21' };
 assert(api.check(inventory, cr, status).verified);
+const stamp = 'a'.repeat(40);
+const stamped = Object.assign({},cr,{ provider:'faster-ida', buildId:stamp });
+const active = Object.assign({},status,{ service_provider:'faster-ida', service_build:stamp });
+assert(api.check(null, stamped, active).matchedBuild);
+assert(!api.check(null, stamped, active).verified);
+assert(!api.check(inventory, stamped, status).matchedBuild);
+assert(!api.check(inventory, stamped, Object.assign({},active,{service_build:'b'.repeat(40)})).matchedBuild);
+assert(!api.check(inventory, stamped, Object.assign({},active,{service_provider:'other'})).matchedBuild);
 cr.mapSource = Object.assign({}, status, { ev:'map_source', available:1 });
 assert(api.check(inventory, cr, null).verified);
 cr.mapSource = { ev:'map_source', available:0, conflict:1 };

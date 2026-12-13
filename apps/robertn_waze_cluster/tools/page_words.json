@@ -4,7 +4,7 @@
   "wrap": { "small": 520 },
   "derived": { "Turn card": "Turn card: {0}", "Size": "Size: {0}" },
   "words": {
-    "title": ["Maps on cluster"],
+    "title": ["MGU Maps"],
     "label": ["All options", "Cluster", "Map display", "Turn card", "Phone map", "Full screen", "Video", "Off", "On",
       "HUD (experimental)", "Map zoom", "Size", "Soft edges", "Map shape", "Position", "Standard", "Square", "Rounded",
       "Capsule", "Reset map view", "Below the arrow", "At the top", "Move left", "Centre", "Move right",

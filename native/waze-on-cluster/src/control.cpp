@@ -108,6 +108,7 @@ std::string json_escape(const std::string &s)
 
 Control::~Control()
 {
+    drop_candidate();
     if (owner_fd_ >= 0)
         close(owner_fd_);
     if (listen_fd_ >= 0)
@@ -159,24 +160,100 @@ bool Control::listen(const std::string &path, unsigned mode, const std::string &
     return true;
 }
 
-void Control::on_listen_readable()
+// Negotiation only selects the settings UI among clients already allowed
+// on ctl.sock. It grants no new privileges and never commands another app.
+static bool maps_claim(const std::map<std::string, std::string> &msg)
+{
+    auto cmd = msg.find("cmd"), provider = msg.find("provider");
+    return cmd != msg.end() && cmd->second == "maps-owner" &&
+           provider != msg.end() && provider->second == "faster-ida";
+}
+
+void Control::adopt(int fd, bool preferred)
+{
+    owner_fd_ = fd;
+    preferred_ = preferred;
+    inbuf_.clear();
+    log_info("control: %s connected", preferred ? "MGU Maps" : "owner");
+    handler_->on_owner_connected();
+}
+
+void Control::on_listen_readable(int64_t now_ms, bool offer)
 {
     int fd = accept4(listen_fd_, nullptr, nullptr, SOCK_CLOEXEC | SOCK_NONBLOCK);
     if (fd < 0)
         return;
-    if (owner_fd_ >= 0) {
+    if (owner_fd_ < 0 && candidate_fd_ < 0) {
+        adopt(fd, false);
+        return;
+    }
+    if (offer && !preferred_ && candidate_fd_ < 0) {
+        // Legacy clients see busy immediately. Only a new Maps client
+        // answers. No command from this connection runs before promotion.
+        static const char invite[] = "{\"ev\":\"status\",\"state\":\"error\",\"target\":null,\"page\":null,"
+                                     "\"reason\":\"busy\",\"maps_priority\":1}\n";
+        if (::send(fd, invite, sizeof invite - 1, MSG_NOSIGNAL) == (ssize_t)sizeof invite - 1) {
+            candidate_fd_ = fd;
+            deadline_ = now_ms + 250;
+            return;
+        }
+    } else {
         static const char busy[] = "{\"ev\":\"status\",\"state\":\"error\",\"target\":null,\"page\":null,"
                                    "\"reason\":\"busy\"}\n";
         ssize_t n = ::send(fd, busy, sizeof busy - 1, MSG_NOSIGNAL);
         (void)n;
-        close(fd);
-        log_info("control: second connection refused (busy)");
+    }
+    close(fd);
+}
+
+void Control::drop_candidate()
+{
+    if (candidate_fd_ >= 0)
+        close(candidate_fd_);
+    candidate_fd_ = -1;
+    candidate_line_.clear();
+}
+
+int Control::limit_wait(int64_t now_ms, int timeout) const
+{
+    if (candidate_fd_ < 0 || deadline_ - now_ms >= timeout)
+        return timeout;
+    return deadline_ > now_ms ? int(deadline_ - now_ms) : 0;
+}
+
+void Control::check_candidate(int64_t now_ms, bool readable, bool held)
+{
+    if (candidate_fd_ < 0)
+        return;
+    if (now_ms >= deadline_ || preferred_ || held) {
+        drop_candidate();
         return;
     }
-    owner_fd_ = fd;
-    inbuf_.clear();
-    log_info("control: owner connected");
-    handler_->on_owner_connected();
+    if (!readable)
+        return;
+    char buf[192];
+    ssize_t n = read(candidate_fd_, buf, sizeof buf);
+    if (n < 0 && (errno == EAGAIN || errno == EINTR))
+        return;
+    if (n <= 0 || candidate_line_.size() + size_t(n) > sizeof buf) {
+        drop_candidate();
+        return;
+    }
+    candidate_line_.append(buf, size_t(n));
+    size_t end = candidate_line_.find('\n');
+    if (end == std::string::npos)
+        return;
+    std::map<std::string, std::string> msg;
+    if (end + 1 != candidate_line_.size() || !parse_flat_json(candidate_line_.substr(0, end), &msg) ||
+        !maps_claim(msg)) {
+        drop_candidate();
+        return;
+    }
+    int fd = candidate_fd_;
+    candidate_fd_ = -1;
+    candidate_line_.clear();
+    drop_owner();
+    adopt(fd, true);
 }
 
 void Control::drop_owner()
@@ -185,6 +262,7 @@ void Control::drop_owner()
         return;
     close(owner_fd_);
     owner_fd_ = -1;
+    preferred_ = false;
     inbuf_.clear();
     log_info("control: owner disconnected");
     handler_->on_owner_gone();
@@ -211,7 +289,13 @@ void Control::on_owner_readable()
             drop_owner();
             return;
         }
-        handler_->on_command(msg);
+        if (maps_claim(msg)) {
+            if (!preferred_) log_info("control: MGU Maps owns map settings");
+            preferred_ = true;
+            drop_candidate();
+        } else {
+            handler_->on_command(msg);
+        }
     }
     if (inbuf_.size() > MAX_LINE) {
         log_warn("control: line too long, dropping owner");

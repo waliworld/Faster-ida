@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Dịch vụ bản đồ điện thoại",
-    "description": "Chạy bản đồ trên bảng đồng hồ ở chế độ nền. Được cài cùng ứng dụng Bản đồ trên bảng đồng hồ, nơi bạn điều khiển nó."
+    "description": "Chạy bản đồ trên bảng đồng hồ ở chế độ nền. Được cài cùng ứng dụng MGU Maps, nơi bạn điều khiển nó."
   },
   "robertn_waze_cluster": {
-    "title": "Bản đồ trên bảng đồng hồ",
+    "title": "MGU Maps",
     "description": "Hiển thị bản đồ CarPlay hoặc Android Auto trên bảng đồng hồ, và trên HUD nếu bạn chọn. Trên xe được hỗ trợ, tự bật sau khi cài đặt và khởi động lại hệ thống."
   }
 }

@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Karttjänst för telefon",
-    "description": "Kör kartan i kombiinstrumentet i bakgrunden. Installeras med appen Kartor i kombiinstrumentet, som du styr den från."
+    "description": "Kör kartan i kombiinstrumentet i bakgrunden. Installeras med appen MGU Maps, som du styr den från."
   },
   "robertn_waze_cluster": {
-    "title": "Kartor i kombiinstrumentet",
+    "title": "MGU Maps",
     "description": "Visar CarPlay- eller Android Auto-kartan i kombiinstrumentet och, om du vill, på HUD. På bilar som stöds slås den på av sig själv efter installationen och en omstart av huvudenheten."
   }
 }

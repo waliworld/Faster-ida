@@ -19,11 +19,11 @@
       "id": "robertn_waze_cluster",
       "kind": "app",
       "path": "store-packages/robertn_waze_cluster",
-      "title": "Maps on cluster",
+      "title": "MGU Maps",
       "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
       "requires": {
-        "cluster-render": "1.9.24",
-        "waze-on-cluster": "1.16.22"
+        "cluster-render": "1.9.25",
+        "waze-on-cluster": "1.16.23"
       },
       "mguHmi": [
         "ID7"
@@ -36,10 +36,10 @@
       "kind": "tool",
       "path": "store-packages/waze-on-cluster",
       "title": "Phone map service",
-      "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
+      "description": "Receives phone navigation for MGU Maps. Includes stream and picture diagnostics for Save logs.",
       "requires": {
         "mgu-deploy": "0.8.35",
-        "cluster-render": "1.9.24"
+        "cluster-render": "1.9.25"
       },
       "mguHmi": [
         "ID7"

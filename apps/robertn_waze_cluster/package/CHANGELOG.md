@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.27
+
+- Maps on cluster is now MGU Maps, with a new menu tile, the same app ID and the existing settings. The new artwork comes from the MGU Styles project.
+- Give the MGU Maps page first use of live settings on Phone map service 1.16.23. Release control when the page closes. Respect active Beem-Net playback.
+
 ## 1.7.26
 
 - Include Phone map service 1.16.22 for Native Large by default on new supported CarPlay installations. Existing setups keep their size. Use General → CarPlay → Size to switch while parked. The green dot shows the received size when the map is live.

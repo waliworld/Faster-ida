@@ -2,15 +2,15 @@
 
 ## Install once
 
-In MGU Store refresh **waliworld/Faster-ida → main** and update **Maps on cluster** while parked. Follow the Store's restart instructions. Use one renderer and one phone service. The normal renderer includes the compact mesh path. No Scene Lab, selector or second renderer is needed.
+In MGU Store refresh **waliworld/Faster-ida → main** and update **MGU Maps** while parked. Follow the Store's restart instructions. Use one renderer and one phone service. The normal renderer includes the compact mesh path. No Scene Lab, selector or second renderer is needed.
 
 To include the new CarPlay default in an MGU Styles release, merge these minimums into its Store requirements and keep any other existing requirements. The direct notification protocol still works with Phone map service 1.16.21 and Maps on cluster 1.7.25.
 
 ```json
 {
-  "cluster-render": "1.9.24",
-  "waze-on-cluster": "1.16.22",
-  "robertn_waze_cluster": "1.7.26"
+  "cluster-render": "1.9.25",
+  "waze-on-cluster": "1.16.23",
+  "robertn_waze_cluster": "1.7.27"
 }
 ```
 

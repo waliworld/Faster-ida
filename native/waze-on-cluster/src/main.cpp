@@ -37,6 +37,7 @@
 #include "card_choice.h"
 #include "config.h"
 #include "control.h"
+#include "faster_build.h"
 #include "opt_in.h"
 #include "guide_setting.h"
 #include "cluster_nav_view.h"
@@ -84,7 +85,8 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
     const bool precise = s.cluster_layout >= kFineLayout;
     const bool fine_upper = precise && s.style.upper_panel && !s.hosted;
     return "{\"ev\":\"status\",\"state\":" + json_escape(s.state) + ",\"target\":" + json_escape(s.target) +
-           ",\"service_implementation\":\"faster-ida\",\"service_version\":" + json_escape(WOC_VERSION) + source.fields(live) +
+           ",\"service_provider\":\"faster-ida\",\"service_build\":\"" FASTER_BUILD_ID "\""
+           ",\"maps_priority\":1,\"service_implementation\":\"faster-ida\",\"service_version\":" + json_escape(WOC_VERSION) + source.fields(live) +
            ",\"page\":" + json_escape(s.page) + ",\"reason\":" + json_escape(s.reason) +
            ",\"upload_cap_kb_per_s\":" + std::to_string(s.upload_cap_kb) +
            ",\"upload_reason\":" + json_escape(s.upload_reason) +
@@ -465,6 +467,8 @@ int serve(Config cfg)
         p.push_back(pollfd{control.listen_fd(), POLLIN, 0});
         p.push_back(pollfd{control.owner_fd(), POLLIN, 0});
         p.push_back(pollfd{producer.ready_fd(), POLLIN, 0});
+        if (control.candidate_fd() >= 0)
+            p.push_back(pollfd{control.candidate_fd(), POLLIN, 0});
         const size_t feed_fds_from = feed.poll_fds(&p);   /* each target's renderer socket and scale-worker wakeup fd */
         if (guided)
             p.push_back(pollfd{guidance.fd(), POLLIN, 0});   /* a new manoeuvre */
@@ -477,7 +481,8 @@ int serve(Config cfg)
         const int64_t before_poll = now_ms();
         const int64_t wake = feed.wake_in_ms(before_poll);
         const int base_poll = notice.limit_wait(before_poll, !active && feed.connected() ? 1000 : 250);
-        int n = poll(p.data(), p.size(), wake >= 0 && wake < base_poll ? (int)wake : base_poll);
+        const int delay = wake >= 0 && wake < base_poll ? (int)wake : base_poll;
+        int n = poll(p.data(), p.size(), control.limit_wait(before_poll, delay));
         if (n < 0 && errno != EINTR)
             break;
         if (p[0].revents & POLLIN)
@@ -487,8 +492,12 @@ int serve(Config cfg)
             control.on_owner_readable();
             control_ev = true;
         }
+        if (control.candidate_fd() >= 0) {
+            control.check_candidate(now_ms(), p[4].revents & (POLLIN | POLLHUP | POLLERR), feed.map_held());
+            control_ev = control_ev || p[4].revents != 0;
+        }
         if (p[1].revents & POLLIN) {
-            control.on_listen_readable();
+            control.on_listen_readable(now_ms(), !feed.map_held());
             control_ev = true;
         }
         Maneuver next;

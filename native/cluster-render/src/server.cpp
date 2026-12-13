@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Robert Nisipeanu */
 #include "server.h"
+#include "../kit/faster_build.h"
 #ifndef CR_VERSION
 #define CR_VERSION "host"
 #endif
@@ -1478,6 +1479,8 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"repeat", "1"},
                                  {"implementation", cr::json_quote("faster-ida")},
                                  {"renderer_version", cr::json_quote(CR_VERSION)},
+                                 {"provider", cr::json_quote("faster-ida")},
+                                 {"build_id", cr::json_quote(FASTER_BUILD_ID)},
                                  {"map_ready", "1"},
                                  {"map_source", "1"},
                                  {"solid_rects", "1"},
@@ -1542,6 +1545,14 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
             {"ev", cr::json_quote("map_source")}, {"available", "1"},
             {"service_implementation", cr::json_quote("faster-ida")},
             {"service_version", cr::json_quote(version)}};
+        // A legacy publisher does not carry a revision. Never assign it
+        // the renderer's own build just because the socket implements v1.
+        const std::string build = str(j, "service_build");
+        if (str(j, "service_provider") == "faster-ida" && build.size() == 40 &&
+            build.find_first_not_of("0123456789abcdef") == std::string::npos) {
+            fields.emplace_back("service_provider", cr::json_quote("faster-ida"));
+            fields.emplace_back("service_build", cr::json_quote(build));
+        }
         if (w) {
             fields.emplace_back("source_w", std::to_string((unsigned)w));
             fields.emplace_back("source_h", std::to_string((unsigned)h));

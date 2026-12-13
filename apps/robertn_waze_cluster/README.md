@@ -1,4 +1,8 @@
-# Maps on cluster
+# MGU Maps
+
+Faster-ida's version of Maps on cluster by Robert Nisipeanu. The MGU Styles
+project supplied the new menu tile. The package keeps its original ID and
+licence. See [installation and coexistence](../../docs/mgu-maps-install.md).
 
 Shows your phone's navigation map on the instrument cluster of a BMW with
 iDrive 7. It can also show it on the head-up display (experimental).

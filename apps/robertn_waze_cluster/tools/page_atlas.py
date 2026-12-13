@@ -129,7 +129,7 @@ def shapes(face):
         'classic': 'iDrive',
         'media1': 'Open Beem-Net in Park',
         'media2': 'Media & streaming  ›  Cluster',
-        'media3': 'Video in the Maps on Cluster layout',
+        'media3': 'Video in the MGU Maps layout',
         'media4': 'Play a YouTube video in full screen'
     }.items():
         line = bake(face, text, 26, False, 'en', None)

@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Serviço de mapas do celular",
-    "description": "Executa em segundo plano o mapa no painel. É instalado com o app Mapas no painel, de onde você o controla."
+    "description": "Executa em segundo plano o mapa no painel. É instalado com o app MGU Maps, de onde você o controla."
   },
   "robertn_waze_cluster": {
-    "title": "Mapas no painel",
+    "title": "MGU Maps",
     "description": "Mostra o mapa do CarPlay ou do Android Auto no painel de instrumentos e, se você quiser, no HUD. Em carros compatíveis, liga sozinho depois de instalar e reiniciar a unidade principal."
   }
 }

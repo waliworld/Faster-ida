@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Puhelimen karttapalvelu",
-    "description": "Ajaa mittariston karttaa taustalla. Asentuu Kartat mittaristossa -sovelluksen mukana, ja sitä ohjataan sovelluksesta."
+    "description": "Ajaa mittariston karttaa taustalla. Asentuu MGU Maps -sovelluksen mukana, ja sitä ohjataan sovelluksesta."
   },
   "robertn_waze_cluster": {
-    "title": "Kartat mittaristossa",
+    "title": "MGU Maps",
     "description": "Näyttää CarPlayn tai Android Auton kartan mittaristossa ja halutessasi HUD-näytössä. Tuetuissa autoissa se kytkeytyy päälle itsestään asennuksen ja pääyksikön uudelleenkäynnistyksen jälkeen."
   }
 }

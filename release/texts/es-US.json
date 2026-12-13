@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Servicio de mapas del teléfono",
-    "description": "Ejecuta en segundo plano el mapa en el tablero. Se instala con la aplicación Mapas en el tablero, desde la que lo controlas."
+    "description": "Ejecuta en segundo plano el mapa en el tablero. Se instala con la aplicación MGU Maps, desde la que lo controlas."
   },
   "robertn_waze_cluster": {
-    "title": "Mapas en el tablero",
+    "title": "MGU Maps",
     "description": "Muestra el mapa de CarPlay o Android Auto en el tablero de instrumentos y, si lo eliges, en el HUD. En los autos compatibles se activa solo después de instalarlo y reiniciar la unidad principal."
   }
 }

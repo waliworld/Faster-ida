@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "手机地图服务",
-    "description": "在后台运行仪表盘地图。随“地图仪表盘显示”应用一起安装，在应用中进行控制。"
+    "description": "在后台运行仪表盘地图。随“MGU Maps”应用一起安装，在应用中进行控制。"
   },
   "robertn_waze_cluster": {
-    "title": "地图仪表盘显示",
+    "title": "MGU Maps",
     "description": "在仪表盘上显示 CarPlay 或 Android Auto 地图，也可选择显示在 HUD 上。在支持的车辆上，安装并重启主机后自动开启。"
   }
 }

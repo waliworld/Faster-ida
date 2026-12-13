@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Kaartendienst voor telefoon",
-    "description": "Laat de kaart in het instrumentpaneel op de achtergrond draaien. Wordt geïnstalleerd met de app Kaarten in instrumentpaneel, waarmee je het bedient."
+    "description": "Laat de kaart in het instrumentpaneel op de achtergrond draaien. Wordt geïnstalleerd met de app MGU Maps, waarmee je het bedient."
   },
   "robertn_waze_cluster": {
-    "title": "Kaarten in instrumentpaneel",
+    "title": "MGU Maps",
     "description": "Toont de CarPlay- of Android Auto-kaart in het instrumentpaneel en, als je dat kiest, op de HUD. Op ondersteunde auto's gaat hij vanzelf aan na de installatie en een herstart van de headunit."
   }
 }

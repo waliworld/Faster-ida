@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.25
+
+- Identify the active Faster-ida renderer by provider and source revision in hello. Relay the phone service's own revision and let Styles compare the two without additional polling.
+
 ## 1.9.24
 
 - Let a style subscribe to the phone service version and current source size before it opens a map. Send changes and replay the latest snapshot to new subscribers. Invalidate the size on stream loss, publisher loss or conflicting feeds.

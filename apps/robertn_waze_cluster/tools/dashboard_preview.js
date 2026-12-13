@@ -28,7 +28,7 @@ async function main() {
     control.open();
     const server = createDashboard(control, true);
     server.listen(Number(process.env.MAPS_PREVIEW_PORT || 3000), process.env.MAPS_PREVIEW_HOST || '127.0.0.1', () => {
-        console.log('Maps on cluster simulator is listening on port ' + server.address().port);
+        console.log('MGU Maps simulator is listening on port ' + server.address().port);
     });
     process.on('SIGTERM', async () => {
         control.close();

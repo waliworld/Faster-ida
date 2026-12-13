@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Kartendienst fürs Smartphone",
-    "description": "Betreibt die Karte im Kombiinstrument im Hintergrund. Wird mit der App Karten im Kombiinstrument installiert, über die Sie es steuern."
+    "description": "Betreibt die Karte im Kombiinstrument im Hintergrund. Wird mit der App MGU Maps installiert, über die Sie es steuern."
   },
   "robertn_waze_cluster": {
-    "title": "Karten im Kombiinstrument",
+    "title": "MGU Maps",
     "description": "Zeigt die CarPlay- oder Android-Auto-Karte im Kombiinstrument und auf Wunsch im HUD. Bei unterstützten Fahrzeugen schaltet sie sich nach der Installation und einem Neustart der Headunit von selbst ein."
   }
 }

@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Telefon haritası hizmeti",
-    "description": "Gösterge haritasını arka planda çalıştırır. Haritalar göstergede uygulamasıyla birlikte kurulur ve o uygulamadan kontrol edilir."
+    "description": "Gösterge haritasını arka planda çalıştırır. MGU Maps uygulamasıyla birlikte kurulur ve o uygulamadan kontrol edilir."
   },
   "robertn_waze_cluster": {
-    "title": "Haritalar göstergede",
+    "title": "MGU Maps",
     "description": "CarPlay veya Android Auto haritasını göstergede, isterseniz HUD'da da gösterir. Desteklenen araçlarda kurulumdan ve ana ünitenin yeniden başlatılmasından sonra kendiliğinden açılır."
   }
 }

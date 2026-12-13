@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 Robert Nisipeanu */
 #include "cluster_render/client.h"
+#include "../kit/faster_build.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -1444,6 +1445,7 @@ void Client::map_source(const std::string &version, unsigned w, unsigned h, bool
     if (!ready_ || !map_source_ || version.empty())
         return;
     queue(json_object({{"op", json_quote("map_source")}, {"service_version", json_quote(version)},
+                       {"service_provider", json_quote("faster-ida")}, {"service_build", json_quote(FASTER_BUILD_ID)},
                        {"source_w", num(w)}, {"source_h", num(h)}, {"native_large", flag(large)}}));
     write_out();
 }

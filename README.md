@@ -3,7 +3,9 @@
 Apps for the iDrive 7 head unit of a BMW, installed from the
 [mgu Store](https://github.com/robertnisipeanu/mgu-store).
 
-## Maps on cluster
+## MGU Maps
+
+Previously Maps on cluster. [Installation and compatibility with the original app](docs/mgu-maps-install.md).
 
 Shows your phone's navigation map on the instrument cluster: CarPlay (Waze,
 Apple Maps or Google Maps) or Android Auto (Google Maps). It can also show it

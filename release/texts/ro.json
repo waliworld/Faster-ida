@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Serviciu hărți telefon",
-    "description": "Rulează în fundal harta de pe bord. Se instalează odată cu aplicația Hărți pe bord, din care îl controlați."
+    "description": "Rulează în fundal harta de pe bord. Se instalează odată cu aplicația MGU Maps, din care îl controlați."
   },
   "robertn_waze_cluster": {
-    "title": "Hărți pe bord",
+    "title": "MGU Maps",
     "description": "Afișează harta CarPlay sau Android Auto pe bord și, dacă alegeți, pe HUD. Pe mașinile compatibile pornește singură după instalare și repornirea unității."
   }
 }

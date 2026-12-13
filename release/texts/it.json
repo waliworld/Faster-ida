@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Servizio mappe del telefono",
-    "description": "Esegue in background la mappa sul quadro. Si installa con l'app Mappe sul quadro, da cui lo controlli."
+    "description": "Esegue in background la mappa sul quadro. Si installa con l'app MGU Maps, da cui lo controlli."
   },
   "robertn_waze_cluster": {
-    "title": "Mappe sul quadro",
+    "title": "MGU Maps",
     "description": "Mostra la mappa di CarPlay o Android Auto sul quadro strumenti e, se vuoi, sull'HUD. Sulle auto supportate si attiva da sola dopo l'installazione e il riavvio del sistema."
   }
 }

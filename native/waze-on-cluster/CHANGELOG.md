@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.16.23
+
+- Let MGU Maps take live control from an older Maps interface on the shared connection. Keep a single owner, protect active media holds and allow legacy clients back after release.
+- Report the service provider and source revision to the renderer and in phone diagnostics.
+
 ## 1.16.22
 
 - Request Native Large (1632 × 720) for new supported CarPlay installations. Preserve existing sizes on update and the Standard option for phones that perform better at 1088 × 480.

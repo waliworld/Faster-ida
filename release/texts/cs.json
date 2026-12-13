@@ -5,10 +5,10 @@
   },
   "waze-on-cluster": {
     "title": "Služba map telefonu",
-    "description": "Na pozadí spouští mapu na přístrojovém štítu. Instaluje se s aplikací Mapy na přístrojovém štítu, ve které ho ovládáte."
+    "description": "Na pozadí spouští mapu na přístrojovém štítu. Instaluje se s aplikací MGU Maps, ve které ho ovládáte."
   },
   "robertn_waze_cluster": {
-    "title": "Mapy na přístrojovém štítu",
+    "title": "MGU Maps",
     "description": "Zobrazí mapu CarPlay nebo Android Auto na přístrojovém štítu a podle volby i na HUD. U podporovaných vozů se zapne sám po instalaci a restartu hlavní jednotky."
   }
 }

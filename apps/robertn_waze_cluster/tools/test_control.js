@@ -656,6 +656,23 @@ test('extra status fields are ignored; an unrecognised state is not shown as pat
     c.close();
 });
 
+test('MGU Maps identifies once on invitation, waits for control and leaves a media hold alone', async (render, patch) => {
+    const c = control();
+    c.open();
+    await until('control up', () => c.renderStatus && c.connectedRender());
+    const previous = c.renderStatus;
+    c._onRender({ev:'status', maps_priority:1, map_held:1});
+    assert(!c._mapsClaimed);
+    c._onRender({ev:'status', maps_priority:1, reason:'busy', state:'error'});
+    assert.strictEqual(c.renderStatus.map_held,1);
+    const live = Object.assign({}, previous, {maps_priority:1, map_held:0});
+    for (let i=0; i<100; ++i) c._onRender(live);
+    await until('priority sent', () => render.received.some(m => m.cmd === 'maps-owner'));
+    assert.deepStrictEqual(render.received.filter(m => m.cmd === 'maps-owner'),
+        [{cmd:'maps-owner', provider:'faster-ida'}]);
+    c.close();
+});
+
 test('Native Large needs advertised support, changes once and preserves a custom setup', async (render, patch) => {
     const c = control();
     c.open();
