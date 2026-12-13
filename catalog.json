@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "ed3a92d284de053ed6d87cac07f67d376dba82db",
+  "commit": "b6560eda32ff08daf87bf3cc63e88eb5bae4b96a",
   "components": [
     {
       "id": "cluster-render",
@@ -12,7 +12,7 @@
         "name": "cluster-render@1.9.22.tgz",
         "size": 1194496,
         "sha256": "ae0a4feaa47dc2af7328fefaf0fa6c0270793d45a8dcdd33cb148fafc1464b64",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/ed3a92d284de053ed6d87cac07f67d376dba82db/store-assets/cluster-render@1.9.22.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b6560eda32ff08daf87bf3cc63e88eb5bae4b96a/store-assets/cluster-render@1.9.22.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -163,7 +163,7 @@
         "name": "robertn_waze_cluster@1.7.23.tgz",
         "size": 1540302,
         "sha256": "e7a0b022a059e0ede87611f59c01f7c97b4421783420fd6bea6399db74e67a3b",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/ed3a92d284de053ed6d87cac07f67d376dba82db/store-assets/robertn_waze_cluster@1.7.23.tgz"
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b6560eda32ff08daf87bf3cc63e88eb5bae4b96a/store-assets/robertn_waze_cluster@1.7.23.tgz"
       },
       "build": "unit",
       "requires": {
@@ -304,7 +304,7 @@
           "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
         }
       },
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/ed3a92d284de053ed6d87cac07f67d376dba82db/store-assets/robertn_waze_cluster.png",
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/b6560eda32ff08daf87bf3cc63e88eb5bae4b96a/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
       "highest": "1.7.23"
     },
@@ -313,12 +313,12 @@
       "kind": "tool",
       "title": "Phone map service",
       "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
-      "version": "1.16.18",
+      "version": "1.16.19",
       "artifact": {
-        "name": "waze-on-cluster@1.16.18.tgz",
-        "size": 4217734,
-        "sha256": "c90d0fb5839700060b04cf270a26a9fef89afd8c4b2fdb6385036c20d014c2ff",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/ed3a92d284de053ed6d87cac07f67d376dba82db/store-assets/waze-on-cluster@1.16.18.tgz"
+        "name": "waze-on-cluster@1.16.19.tgz",
+        "size": 4220238,
+        "sha256": "4fe24adfcee0dbdda6e5d2f5f477ca49c3da80f39e4629f36d5d6d43e01ef7eb",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b6560eda32ff08daf87bf3cc63e88eb5bae4b96a/store-assets/waze-on-cluster@1.16.19.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
@@ -458,7 +458,7 @@
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.18"
+      "highest": "1.16.19"
     }
   ]
 }
