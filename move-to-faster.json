@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "a439efb3edb12a6e3f15453a8d1cc1540e02ddd1",
+  "commit": "ddf62eb21b41cf0c79787aac7b54e41de34b2084",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
-      "description": "Faster-ida upgrade to Cluster renderer 1.9.26. Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.26",
+      "description": "Faster-ida upgrade to Cluster renderer 1.9.27. Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
+      "version": "1.9.27",
       "artifact": {
-        "name": "cluster-render@1.9.26.tgz",
-        "size": 1215185,
-        "sha256": "0cbda0458c6b79d3a0e784a8f4ceaedf5de95f823f89b8d4ba171725ae6782be",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a439efb3edb12a6e3f15453a8d1cc1540e02ddd1/store-assets/cluster-render@1.9.26.tgz"
+        "name": "cluster-render@1.9.27.tgz",
+        "size": 1222711,
+        "sha256": "bf3e94d192e2aa63e1c5e955983be2ec162cbdf68f2983a38f9105d22f375d49",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/ddf62eb21b41cf0c79787aac7b54e41de34b2084/store-assets/cluster-render@1.9.27.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -21,54 +21,54 @@
         "ID7"
       ],
       "uninstallable": true,
-      "highest": "1.9.26"
+      "highest": "1.9.27"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
-      "description": "Faster-ida upgrade to MGU Maps 1.7.28. Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.28",
+      "description": "Faster-ida upgrade to MGU Maps 1.7.29. Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
+      "version": "1.7.29",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.28.tgz",
-        "size": 1540432,
-        "sha256": "0501d3443c85d8d121de18e335be1d5b927d96bc96b9e344a64c4504918ed4a3",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a439efb3edb12a6e3f15453a8d1cc1540e02ddd1/store-assets/robertn_waze_cluster@1.7.28.tgz"
+        "name": "robertn_waze_cluster@1.7.29.tgz",
+        "size": 1540827,
+        "sha256": "66046d95bec4e1b41ac5d99e0599b4f354854e4530a17770701c0258dbb396a4",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/ddf62eb21b41cf0c79787aac7b54e41de34b2084/store-assets/robertn_waze_cluster@1.7.29.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.26",
-        "waze-on-cluster": "1.16.24"
+        "cluster-render": "1.9.27",
+        "waze-on-cluster": "1.16.25"
       },
       "mguHmi": [
         "ID7"
       ],
       "uninstallable": true,
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/a439efb3edb12a6e3f15453a8d1cc1540e02ddd1/store-assets/robertn_waze_cluster.png",
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/ddf62eb21b41cf0c79787aac7b54e41de34b2084/store-assets/robertn_waze_cluster.png",
       "iconSha256": "7a72d7162ef61df8781fbd2af2e3cf18a25cb4971ed9828bd959059de172fe22",
-      "highest": "1.7.28"
+      "highest": "1.7.29"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Maps on cluster",
-      "description": "Faster-ida upgrade to Phone map service 1.16.24. Receives phone navigation for MGU Maps. Includes stream and picture diagnostics for Save logs.",
-      "version": "1.16.24",
+      "description": "Faster-ida upgrade to Phone map service 1.16.25. Receives phone navigation for MGU Maps. Includes stream and picture diagnostics for Save logs.",
+      "version": "1.16.25",
       "artifact": {
-        "name": "waze-on-cluster@1.16.24.tgz",
-        "size": 4223640,
-        "sha256": "5b21344202a0c14dc592aa8401a2b8a63be360b987cd2f6a03a7b049018e047b",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/a439efb3edb12a6e3f15453a8d1cc1540e02ddd1/store-assets/waze-on-cluster@1.16.24.tgz"
+        "name": "waze-on-cluster@1.16.25.tgz",
+        "size": 4223746,
+        "sha256": "59306f463e90397deeda3a3e985c2b946e559a03a4540da39a017e8c753e8d1d",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/ddf62eb21b41cf0c79787aac7b54e41de34b2084/store-assets/waze-on-cluster@1.16.25.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
-        "cluster-render": "1.9.26"
+        "cluster-render": "1.9.27"
       },
       "mguHmi": [
         "ID7"
       ],
       "uninstallable": true,
-      "highest": "1.16.24"
+      "highest": "1.16.25"
     }
   ]
 }

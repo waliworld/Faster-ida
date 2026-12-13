@@ -10,7 +10,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'faster-start-'));
 const file = path.join(dir, 'renderer');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const good = { ev:'hello', proto:1, provider:'faster-ida', implementation:'faster-ida',
-    renderer_version:RELEASE.renderer, build_id:RELEASE.build, capacity:1 };
+    renderer_version:RELEASE.renderer, build_id:RELEASE.build, capacity:1, host_layers:1, cutout:1, map_source:1 };
 function wire(value) {
     const body = Buffer.from(JSON.stringify(value)), header = Buffer.alloc(5);
     header.writeUInt32LE(1 + body.length, 0);
@@ -28,6 +28,8 @@ async function handshake() {
     const c = new ClusterRender('style', file);
     for (let i = 1; i <= 48; ++i) add(c, i, true);
     c.watchMapSource();
+    c.host('panel',{ target:'map', x:640, y:60, w:640, h:300, placement_id:42 });
+    c.cutout('panel',{ x:0, y:628, w:1920, h:16 });
     const events = [];
     c.on('verified', () => events.push('verified'));
     c.on('ready', () => events.push('ready'));
@@ -64,16 +66,25 @@ async function handshake() {
     peer.write(wire(good).slice(8));
     await ready;
     assert.deepStrictEqual(events,['verified','ready']);
+    const source = once(c,'map_source');
+    peer.write(wire({ev:'map_source',available:1,service_version:RELEASE.phone,
+        service_implementation:'faster-ida', service_provider:'faster-ida',
+        service_build:'1'.repeat(40), source_w:1632, source_h:720}));
+    assert.deepStrictEqual((await source)[0],{ev:'map_source',available:0,conflict:1});
     const end = once(peer,'end');
     c.close();
     await end;
-    const data = Buffer.concat(chunks), layers = [];
+    const data = Buffer.concat(chunks), layers = [], ops = [];
     for (let off = 0; off < data.length;) {
         const next = off + 4 + data.readUInt32LE(off);
         const msg = JSON.parse(data.slice(off+5,next));
+        ops.push(msg.op);
         if (msg.op === 'layer') layers.push(msg);
         off = next;
     }
+    for (const op of ['hello','watch_map_source','host','cutout'])
+        assert.strictEqual(ops.filter(name => name === op).length,1);
+    assert(ops.indexOf('host') > ops.lastIndexOf('layer'));
     assert.strictEqual(layers.length,48);
     assert.strictEqual(layers[0].x,25);
     peer.destroy();
