@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestFasterStore(t *testing.T) {
+	const app = "robertn_waze_cluster"
+	const rend = "cluster-render"
+	const svc = "waze-on-cluster"
+	var cat struct{ Components []O }
+	root := os.Getenv("FASTER_ROOT") + string(os.PathSeparator)
+	b, err := os.ReadFile(root + "catalog.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = json.Unmarshal(b, &cat); err != nil {
+		t.Fatal(err)
+	}
+	req := O{}
+	for _, r := range cat.Components {
+		req[str(r, "id")] = r["version"]
+	}
+	style := resolvedRow{entry: O{"kind": "app", "id": "styles", "requires": req}, source: "link"}
+	for _, c := range []string{"fresh", "linkOnly", "legacy", "same", "newerLink", "behindGithub", "foreignHigher", "oldInUse", "linkOwner"} {
+		t.Run(c, func(t *testing.T) {
+			u := &updater{conf: map[string]string{}, unit: O{"hmi": "ID7"}, src: map[string]*runtime{}, origins: O{}, aliases: O{}, providers: map[string][]O{}}
+			inst := map[string]*installedComp{"mgu-deploy": {id: "mgu-deploy", kind: "tool", version: "0.8.42"}}
+			u.stub.installedOf = func(id string) *installedComp { return inst[id] }
+			for _, s := range []string{"legacy", "github", "link"} {
+				if s == "legacy" && c != "legacy" && c != "foreignHigher" {
+					continue
+				}
+				if s == "github" && c == "linkOnly" {
+					continue
+				}
+				d := O{"id": s, "type": "github", "repo": "company/" + s}
+				r := &runtime{def: d, reader: &githubReader{}}
+				if s == "link" {
+					d["type"] = "https"
+					d["url"] = "https://example.invalid/catalog"
+					r.reader = &httpsReader{}
+				}
+				u.stored = append(u.stored, d)
+				u.src[s] = r
+				for _, row := range cat.Components {
+					e := merged(row)
+					id := str(e, "id")
+					if s != "link" {
+						e["path"] = "store-packages/" + id
+						e["script"] = nil
+					}
+					if s == "link" && c == "newerLink" {
+						e["version"] = "3.0.1"
+					}
+					if s == "legacy" || s == "github" && c == "behindGithub" {
+						e["version"] = "0.1.1"
+					}
+					if s == "legacy" && c == "foreignHigher" {
+						e["version"] = "9.9.9"
+					}
+					if s == "legacy" || s == "github" && (c == "same" || c == "newerLink" || c == "behindGithub" || c == "oldInUse") || s == "link" && c == "linkOwner" {
+						v := str(e, "version")
+						if c == "oldInUse" {
+							v = "0.1.1"
+						}
+						inst[id] = &installedComp{id: id, kind: str(e, "kind"), version: v}
+						u.origins[id] = O{"source": s}
+					}
+					r.components = append(r.components, e)
+				}
+			}
+			rows := u.resolved()
+			blocked := []string{}
+			for _, r := range rows.values() {
+				if truthy(r.entry["blocked"]) {
+					blocked = append(blocked, str(r.entry, "id"))
+				}
+			}
+			steps, err := u.installPlan(style, nil)
+			_, alias := rows.get(app + "2")
+			t.Logf("blocked=%v alias=%v plan=%v err=%v", blocked, alias, steps, err)
+			switch c {
+			case "legacy", "behindGithub":
+				if err == nil || !strings.Contains(err.Error(), "which no source has") {
+					t.Fatal("expected missing required version")
+				}
+				if c == "legacy" && !alias {
+					t.Fatal("expected alias")
+				}
+			case "fresh", "linkOnly":
+				if err != nil || len(steps) != 4 || !(steps[0].id == rend || steps[0].unit == rend) || !(steps[1].id == svc || steps[1].unit == svc) || steps[2].id != app {
+					t.Fatal("wrong order")
+				}
+			case "oldInUse":
+				if err != nil || len(steps) != 4 || steps[0].source != "github" || steps[2].source != "github" {
+					t.Fatal("wrong update origin")
+				}
+			default:
+				if err != nil || len(steps) != 1 {
+					t.Fatal("unexpected install")
+				}
+				if (c == "same" || c == "newerLink") && (len(blocked) != 3 || alias) {
+					t.Fatal("duplicate open")
+				}
+			}
+		})
+	}
+	for _, row := range cat.Components {
+		if row["id"] != app {
+			continue
+		}
+		row["path"] = "store-packages/" + app
+		var files []tarFile
+		path := root + str(row, "path")
+		err = filepath.Walk(path, func(p string, f os.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			if f.IsDir() {
+				return nil
+			}
+			data, e := os.ReadFile(p)
+			if e != nil {
+				return e
+			}
+			files = append(files, tarFile{strings.TrimPrefix(p, path+"/"), data, 0644})
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		x, err := renameApp(row, files, app+"2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		pkg, err := packComponent(x.entry, x.files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if x.entry["id"] != app+"2" || len(pkg) == 0 {
+			t.Fatal("missing alias artifact")
+		}
+		renamed := map[string]bool{}
+		for _, f := range x.files {
+			var doc O
+			if f.name == "mgu-app.json" || strings.HasSuffix(f.name, "/package.json") || strings.HasSuffix(f.name, "/rhmiData/application.json") {
+				if err := json.Unmarshal(f.data, &doc); err != nil {
+					t.Fatal(err)
+				}
+				switch {
+				case f.name == "mgu-app.json":
+					renamed["manifest"] = doc["id"] == app+"2"
+				case strings.HasSuffix(f.name, "/package.json"):
+					renamed["app"] = doc["name"] == app+"2"
+				default:
+					renamed["rhmi"] = obj(doc["application"])["name"] == app+"2"
+				}
+			}
+		}
+		if !renamed["manifest"] || !renamed["app"] || !renamed["rhmi"] {
+			t.Fatal("incomplete Store rename", renamed)
+		}
+		fmt.Println("alias packed", len(pkg), x.entry["id"])
+	}
+}

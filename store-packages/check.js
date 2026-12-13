@@ -103,5 +103,26 @@ if (process.argv.includes('--catalog')) {
         assert.strictEqual(row.artifact.url,
             'https://raw.githubusercontent.com/waliworld/Faster-ida/' + catalog.commit + '/store-assets/' + file);
     }
-    console.log('Store branch and HTTPS catalog agree');
+    const maps = components.get('robertn_waze_cluster');
+    const iconPath = 'store-assets/robertn_waze_cluster.png';
+    const icon = fs.readFileSync(path.join(root, iconPath));
+    const app = catalog.components.find(c => c.id === maps.id);
+    assert.strictEqual(app.iconSha256, crypto.createHash('sha256').update(icon).digest('hex'));
+    assert.strictEqual(app.icon, 'https://raw.githubusercontent.com/waliworld/Faster-ida/' + catalog.commit + '/' + iconPath);
+    const tree = json(path.join(root, maps.path, 'mgu-app.json')).tree;
+    const common = path.join(root, maps.path, tree, 'rhmiData/variantGroups/Common');
+    assert(icon.equals(fs.readFileSync(path.join(common, 'images/robertn_waze_cluster_icon.png'))));
+    assert.strictEqual(json(path.join(common, 'texts/en_GB.json')).SID_WOC_TITLE, maps.title);
+    const buildHeader = path.join(root, 'native/cluster-render/kit/faster_build.h');
+    if (fs.existsSync(buildHeader)) {
+        const match = fs.readFileSync(buildHeader, 'utf8').match(/#define FASTER_BUILD_ID "([a-f0-9]{40})"/);
+        assert(match, 'Set the release source revision before packaging');
+        for (const binary of ['cluster-render-idrive7', 'cluster-render-idrive8', 'waze-on-cluster']) {
+            const id = binary.startsWith('cluster-render-') ? 'cluster-render' : 'waze-on-cluster';
+            const data = fs.readFileSync(path.join(root, components.get(id).path, 'files', binary));
+            assert(data.includes(match[1]), 'wrong source revision in ' + binary);
+        }
+    }
+    require('./transfer')(catalog, true);
+    console.log('Store branch, HTTPS catalog and transfer feeds agree');
 }

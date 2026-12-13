@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Run in an isolated copy of mgu-store/native/mgu-updater/go with
+// FASTER_ROOT set to the absolute Faster-ida checkout. No network or deployment.
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestFasterTransfer(t *testing.T) {
+	const app = "robertn_waze_cluster"
+	const service = "waze-on-cluster"
+	const renderer = "cluster-render"
+	const upstream = "robertnisipeanu/idrive-apps"
+	root := os.Getenv("FASTER_ROOT")
+	read := func(file string) []O {
+		b, err := os.ReadFile(filepath.Join(root, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cat, err := parseCatalog(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cat.components
+	}
+	all := read("catalog.json")
+	for _, mode := range []string{"keep-original", "in-place", "source-still-active", "title-mismatch"} {
+		t.Run(mode, func(t *testing.T) {
+			d := t.TempDir()
+			conf := map[string]string{"oap_root": d, "tool_root": d, "mainapp_uid": "100", "deploy_tool": "mgu-deploy"}
+			write := func(file string, data O) {
+				p := filepath.Join(d, file)
+				if err := os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+					t.Fatal(err)
+				}
+				b, err := json.Marshal(data)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err = os.WriteFile(p, b, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tool := func(id, title, v string) {
+				write(id+"/current/component.json", O{"id": id, "version": v, "title": title})
+			}
+			tool("mgu-deploy", "Deploy", "0.8.42")
+			tool(renderer, "Cluster renderer", "0.9.7")
+			tool(service, "Maps on cluster", "0.16.6")
+			if mode == "title-mismatch" {
+				tool(service, "Unrelated service", "0.16.6")
+			}
+			write("oap_100/data/apps/"+app+".json", O{"userId": 123})
+			write("oap_123/source/package.json", O{"name": app, "version": "0.7.1"})
+			write("oap_123/rhmiData/application.json", O{"application": O{"entryPoints": []O{{"textId": "SID_WOC_TITLE"}}}})
+			write("oap_123/rhmiData/strings/en_GB.json", O{"SID_WOC_TITLE": "Maps on cluster"})
+			u := &updater{conf: conf, unit: O{"hmi": "ID7"}, src: map[string]*runtime{}, origins: O{}, aliases: O{}, providers: map[string][]O{}}
+			add := func(id string, def O, rows []O) {
+				def["id"] = id
+				r := &runtime{def: def, reader: &githubReader{}, components: rows}
+				if def["type"] == "https" {
+					r.reader = &httpsReader{}
+				}
+				u.stored = append(u.stored, def)
+				u.src[id] = r
+			}
+			var old, branch []O
+			for _, row := range all {
+				id := str(row, "id")
+				c := u.installedOf(id, "", false)
+				if c == nil {
+					t.Fatal("missing legacy component", id)
+				}
+				title := "Maps on cluster"
+				if id == renderer {
+					title = "Cluster renderer"
+				}
+				old = append(old, merged(row, O{"title": title, "version": c.version, "requires": O{}}))
+				branch = append(branch, merged(row, O{"path": "store-packages/" + id}))
+				u.origins[id] = O{"source": "legacy", "removed": upstream}
+			}
+			restore := func() {
+				id := u.freeSourceID("legacy", upstream)
+				if id != "legacy" {
+					t.Fatal("lost original public source ID", id)
+				}
+				add(id, O{"type": "github", "repo": upstream, "channel": "releases"}, old)
+			}
+			feed := "move-services.json"
+			if mode == "in-place" {
+				feed = "move-to-faster.json"
+			}
+			if mode == "source-still-active" {
+				restore()
+			}
+			entries := read(feed)
+			add("move", O{"type": "https", "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/main/" + feed}, entries)
+			rows := u.resolved()
+			if mode == "title-mismatch" || mode == "source-still-active" {
+				r, _ := rows.get(service)
+				if r.source == "move" {
+					t.Fatal("unexpected transfer")
+				}
+				return
+			}
+			target := service
+			want := []string{renderer, service}
+			if mode == "in-place" {
+				target = app
+				want = append(want, app)
+			}
+			row, ok := rows.get(target)
+			if !ok || row.source != "move" || truthy(row.entry["blocked"]) {
+				t.Fatal("transfer blocked", target, row.source)
+			}
+			steps, err := u.installPlan(row, nil)
+			if err != nil || len(steps) != len(want) {
+				t.Fatal("wrong transfer", steps, err)
+			}
+			for i, s := range steps {
+				if s.id != want[i] || s.source != "move" {
+					t.Fatal(steps)
+				}
+			}
+			t.Log("planned", steps)
+			// Model successful installs and the recorded origins after Store deployment.
+			for _, row := range entries {
+				id := str(row, "id")
+				v := str(row, "version")
+				u.origins[id] = O{"source": "move"}
+				if id == app {
+					write("oap_123/source/package.json", O{"name": app, "version": v})
+					write("oap_123/rhmiData/strings/en_GB.json", O{"SID_WOC_TITLE": "MGU Maps"})
+				} else {
+					for _, c := range all {
+						if str(c, "id") == id {
+							tool(id, str(c, "title"), v)
+						}
+					}
+				}
+			}
+			if mode == "in-place" { // old source might need a fresh local ID
+				add("legacy2", O{"type": "github", "repo": upstream, "channel": "releases"}, old)
+			} else {
+				restore()
+				add("github", O{"type": "github", "repo": "waliworld/Faster-ida", "channel": "branch"}, branch)
+			}
+			rows = u.resolved()
+			for _, id := range []string{renderer, service} {
+				r, ok := rows.get(id)
+				if !ok || r.source != "move" || truthy(r.entry["blocked"]) {
+					t.Fatal("lost tool after restoring public source", id, r.source)
+				}
+			}
+			primary, _ := rows.get(app)
+			style := func(appID string) ([]planStep, error) {
+				req := O{}
+				for _, row := range all {
+					id := str(row, "id")
+					if id == app {
+						id = appID
+					}
+					req[id] = row["version"]
+				}
+				return u.installPlan(resolvedRow{entry: O{"id": "styles", "kind": "app", "requires": req}, source: "paid"}, nil)
+			}
+			if mode == "in-place" {
+				if primary.source != "move" {
+					t.Fatal("lost canonical app")
+				}
+				if steps, err := style(app); err != nil || len(steps) != 1 {
+					t.Fatal("canonical plan", steps, err)
+				}
+				return
+			}
+			if primary.source != "legacy" {
+				t.Fatal("changed original app", primary.source)
+			}
+			second, ok := rows.get(app + "2")
+			if !ok || second.source != "github" || truthy(second.entry["blocked"]) {
+				t.Fatal("no side-by-side option", second.source)
+			}
+			steps, err = u.installPlan(second, nil)
+			if err != nil || len(steps) != 1 || steps[0].id != app+"2" {
+				t.Fatal("wrong second install", steps, err)
+			}
+			t.Log("kept original and planned", steps)
+			// Model the Store's recorded alias and install the test inventory.
+			alias := str(second.entry, "id")
+			u.origins[alias] = O{"source": "github"}
+			u.aliases["github:"+app] = alias
+			write("oap_100/data/apps/"+alias+".json", O{"userId": 124})
+			write("oap_124/source/package.json", O{"name": alias, "version": second.entry["version"]})
+			add("paid", O{"type": "https", "url": "https://example.invalid/catalog.json"}, all)
+			if steps, err := style(app); err == nil {
+				t.Fatal("alias incorrectly satisfied original ID", steps)
+			}
+			if steps, err := style(alias); err != nil || len(steps) != 1 {
+				t.Fatal("explicit alias dependency", steps, err)
+			}
+			if r, ok := u.resolved().get(alias); !ok || r.source != "github" {
+				t.Fatal("alias update origin")
+			}
+			t.Log("confirmed explicit second app ID satisfies per-car requirements")
+		})
+	}
+}

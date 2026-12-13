@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "249e5cddf578dff0f8dd5d8662066ca82f854ba2",
+  "commit": "d68e24cba513bf61467f0441ebff7dae727c91b3",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.24",
+      "version": "1.9.25",
       "artifact": {
-        "name": "cluster-render@1.9.24.tgz",
-        "size": 1213110,
-        "sha256": "8a73b738d23bd36c78feaa091281f24d7a315780fd0328292a6ba2a3a54d9cff",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/249e5cddf578dff0f8dd5d8662066ca82f854ba2/store-assets/cluster-render@1.9.24.tgz"
+        "name": "cluster-render@1.9.25.tgz",
+        "size": 1215170,
+        "sha256": "8c8df98dbbf5c43c29d4072d62ad8675215b1080c61a0c69b9700cd16f18e215",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/d68e24cba513bf61467f0441ebff7dae727c91b3/store-assets/cluster-render@1.9.25.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,24 +151,24 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.24"
+      "highest": "1.9.25"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
-      "title": "Maps on cluster",
+      "title": "MGU Maps",
       "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.26",
+      "version": "1.7.27",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.26.tgz",
-        "size": 1540838,
-        "sha256": "f4edf181c12c1cb728fe12afd1a3680b00f208f0a73906e2c794bde2b34d7a41",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/249e5cddf578dff0f8dd5d8662066ca82f854ba2/store-assets/robertn_waze_cluster@1.7.26.tgz"
+        "name": "robertn_waze_cluster@1.7.27.tgz",
+        "size": 1537302,
+        "sha256": "1f1144d97ad4168ac33f7c90d92f9907dcd43cd3894c611432e35e27d1aa1aaf",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/d68e24cba513bf61467f0441ebff7dae727c91b3/store-assets/robertn_waze_cluster@1.7.27.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.24",
-        "waze-on-cluster": "1.16.22"
+        "cluster-render": "1.9.25",
+        "waze-on-cluster": "1.16.23"
       },
       "mguHmi": [
         "ID7"
@@ -176,153 +176,153 @@
       "uninstallable": true,
       "texts": {
         "ar": {
-          "title": "الخرائط على لوحة العدادات",
+          "title": "MGU Maps",
           "description": "يعرض خريطة CarPlay أو Android Auto على لوحة العدادات، وعلى HUD إذا اخترت ذلك. في السيارات المدعومة يعمل تلقائيًا بعد تثبيته وإعادة تشغيل الوحدة الرئيسية."
         },
         "cs": {
-          "title": "Mapy na přístrojovém štítu",
+          "title": "MGU Maps",
           "description": "Zobrazí mapu CarPlay nebo Android Auto na přístrojovém štítu a podle volby i na HUD. U podporovaných vozů se zapne sám po instalaci a restartu hlavní jednotky."
         },
         "da": {
-          "title": "Kort i instrumentpanelet",
+          "title": "MGU Maps",
           "description": "Viser CarPlay- eller Android Auto-kortet i instrumentpanelet og, hvis du vælger det, på HUD. På understøttede biler slår det sig selv til, når du har installeret det og genstartet hovedenheden."
         },
         "de": {
-          "title": "Karten im Kombiinstrument",
+          "title": "MGU Maps",
           "description": "Zeigt die CarPlay- oder Android-Auto-Karte im Kombiinstrument und auf Wunsch im HUD. Bei unterstützten Fahrzeugen schaltet sie sich nach der Installation und einem Neustart der Headunit von selbst ein."
         },
         "el": {
-          "title": "Χάρτες στα όργανα",
+          "title": "MGU Maps",
           "description": "Εμφανίζει τον χάρτη του CarPlay ή του Android Auto στα όργανα και, αν το επιλέξετε, στο HUD. Στα υποστηριζόμενα αυτοκίνητα ενεργοποιείται μόνο του μετά την εγκατάσταση και την επανεκκίνηση της μονάδας."
         },
         "es-US": {
-          "title": "Mapas en el tablero",
+          "title": "MGU Maps",
           "description": "Muestra el mapa de CarPlay o Android Auto en el tablero de instrumentos y, si lo eliges, en el HUD. En los autos compatibles se activa solo después de instalarlo y reiniciar la unidad principal."
         },
         "es": {
-          "title": "Mapas en el cuadro",
+          "title": "MGU Maps",
           "description": "Muestra el mapa de CarPlay o Android Auto en el cuadro de instrumentos y, si lo eliges, en el HUD. En los coches compatibles se activa solo tras instalarlo y reiniciar la unidad principal."
         },
         "fi": {
-          "title": "Kartat mittaristossa",
+          "title": "MGU Maps",
           "description": "Näyttää CarPlayn tai Android Auton kartan mittaristossa ja halutessasi HUD-näytössä. Tuetuissa autoissa se kytkeytyy päälle itsestään asennuksen ja pääyksikön uudelleenkäynnistyksen jälkeen."
         },
         "fr-CA": {
-          "title": "Cartes au combiné",
+          "title": "MGU Maps",
           "description": "Affiche la carte CarPlay ou Android Auto sur le combiné d'instruments et, si vous le souhaitez, sur le HUD. Sur les véhicules pris en charge, elle s'active d'elle-même après l'installation et un redémarrage du système."
         },
         "fr": {
-          "title": "Cartes au combiné",
+          "title": "MGU Maps",
           "description": "Affiche la carte CarPlay ou Android Auto sur le combiné d'instruments et, si vous le souhaitez, sur le HUD. Sur les véhicules pris en charge, elle s'active d'elle-même après l'installation et un redémarrage du système."
         },
         "he": {
-          "title": "מפות בלוח המחוונים",
+          "title": "MGU Maps",
           "description": "מציג את המפה של CarPlay או Android Auto בלוח המחוונים, וב-HUD אם תבחרו. ברכבים נתמכים היא מופעלת מעצמה לאחר ההתקנה והפעלה מחדש של המערכת."
         },
         "hu": {
-          "title": "Térkép a műszerfalon",
+          "title": "MGU Maps",
           "description": "Megjeleníti a CarPlay vagy Android Auto térképet a műszerfalon, és ha kéri, a HUD-on is. Támogatott autókon a telepítés és a fejegység újraindítása után magától bekapcsol."
         },
         "id": {
-          "title": "Peta di panel instrumen",
+          "title": "MGU Maps",
           "description": "Menampilkan peta CarPlay atau Android Auto di panel instrumen, dan di HUD jika Anda memilihnya. Pada mobil yang didukung, peta aktif dengan sendirinya setelah dipasang dan head unit dimulai ulang."
         },
         "it": {
-          "title": "Mappe sul quadro",
+          "title": "MGU Maps",
           "description": "Mostra la mappa di CarPlay o Android Auto sul quadro strumenti e, se vuoi, sull'HUD. Sulle auto supportate si attiva da sola dopo l'installazione e il riavvio del sistema."
         },
         "ja": {
-          "title": "地図 メーター表示",
+          "title": "MGU Maps",
           "description": "CarPlay または Android Auto の地図をメーターに表示します。選べば HUD にも表示します。対応車両では、インストールしてヘッドユニットを再起動すると自動でオンになります。"
         },
         "ko": {
-          "title": "지도 계기판 표시",
+          "title": "MGU Maps",
           "description": "CarPlay 또는 Android Auto 지도를 계기판에 표시하고, 선택하면 HUD에도 표시합니다. 지원되는 차량에서는 설치 후 헤드 유닛을 재시작하면 자동으로 켜집니다."
         },
         "nb": {
-          "title": "Kart i instrumentpanelet",
+          "title": "MGU Maps",
           "description": "Viser CarPlay- eller Android Auto-kartet i instrumentpanelet og, om du vil, på HUD. På støttede biler slår det seg på av seg selv etter installering og omstart av hovedenheten."
         },
         "nl": {
-          "title": "Kaarten in instrumentpaneel",
+          "title": "MGU Maps",
           "description": "Toont de CarPlay- of Android Auto-kaart in het instrumentpaneel en, als je dat kiest, op de HUD. Op ondersteunde auto's gaat hij vanzelf aan na de installatie en een herstart van de headunit."
         },
         "pl": {
-          "title": "Mapy na zegarach",
+          "title": "MGU Maps",
           "description": "Wyświetla mapę CarPlay lub Android Auto na zegarach, a jeśli wybierzesz, także na HUD. W obsługiwanych autach włącza się sama po instalacji i ponownym uruchomieniu jednostki głównej."
         },
         "pt-BR": {
-          "title": "Mapas no painel",
+          "title": "MGU Maps",
           "description": "Mostra o mapa do CarPlay ou do Android Auto no painel de instrumentos e, se você quiser, no HUD. Em carros compatíveis, liga sozinho depois de instalar e reiniciar a unidade principal."
         },
         "pt": {
-          "title": "Mapas no quadrante",
+          "title": "MGU Maps",
           "description": "Mostra o mapa do CarPlay ou do Android Auto no quadrante e, se quiser, no HUD. Em carros compatíveis, liga-se sozinho depois de o instalar e reiniciar a unidade principal."
         },
         "ro": {
-          "title": "Hărți pe bord",
+          "title": "MGU Maps",
           "description": "Afișează harta CarPlay sau Android Auto pe bord și, dacă alegeți, pe HUD. Pe mașinile compatibile pornește singură după instalare și repornirea unității."
         },
         "ru": {
-          "title": "Карты на приборах",
+          "title": "MGU Maps",
           "description": "Показывает карту CarPlay или Android Auto на приборной панели, а по желанию — на HUD. На поддерживаемых автомобилях включается сама после установки и перезапуска головного устройства."
         },
         "sk": {
-          "title": "Mapy na prístrojovke",
+          "title": "MGU Maps",
           "description": "Zobrazí mapu CarPlay alebo Android Auto na prístrojovom paneli a podľa voľby aj na HUD. Na podporovaných autách sa zapne sám po inštalácii a reštarte jednotky."
         },
         "sl": {
-          "title": "Zemljevidi na armaturi",
+          "title": "MGU Maps",
           "description": "Prikaže zemljevid CarPlay ali Android Auto na armaturi in po želji na HUD. Na podprtih avtomobilih se vklopi sam po namestitvi in ponovnem zagonu enote."
         },
         "sv": {
-          "title": "Kartor i kombiinstrumentet",
+          "title": "MGU Maps",
           "description": "Visar CarPlay- eller Android Auto-kartan i kombiinstrumentet och, om du vill, på HUD. På bilar som stöds slås den på av sig själv efter installationen och en omstart av huvudenheten."
         },
         "th": {
-          "title": "แผนที่บนหน้าปัด",
+          "title": "MGU Maps",
           "description": "แสดงแผนที่ CarPlay หรือ Android Auto บนหน้าปัด และบน HUD หากคุณเลือก ในรถที่รองรับ จะเปิดใช้งานเองหลังติดตั้งและรีสตาร์ทเฮดยูนิต"
         },
         "tr": {
-          "title": "Haritalar göstergede",
+          "title": "MGU Maps",
           "description": "CarPlay veya Android Auto haritasını göstergede, isterseniz HUD'da da gösterir. Desteklenen araçlarda kurulumdan ve ana ünitenin yeniden başlatılmasından sonra kendiliğinden açılır."
         },
         "uk": {
-          "title": "Карти на приладах",
+          "title": "MGU Maps",
           "description": "Показує карту CarPlay або Android Auto на приладовій панелі, а за бажанням — на HUD. На підтримуваних автомобілях вмикається сама після встановлення та перезапуску головного пристрою."
         },
         "vi": {
-          "title": "Bản đồ trên bảng đồng hồ",
+          "title": "MGU Maps",
           "description": "Hiển thị bản đồ CarPlay hoặc Android Auto trên bảng đồng hồ, và trên HUD nếu bạn chọn. Trên xe được hỗ trợ, tự bật sau khi cài đặt và khởi động lại hệ thống."
         },
         "zh-CN": {
-          "title": "地图仪表盘显示",
+          "title": "MGU Maps",
           "description": "在仪表盘上显示 CarPlay 或 Android Auto 地图，也可选择显示在 HUD 上。在支持的车辆上，安装并重启主机后自动开启。"
         },
         "zh-TW": {
-          "title": "地圖儀表板顯示",
+          "title": "MGU Maps",
           "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
         }
       },
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/249e5cddf578dff0f8dd5d8662066ca82f854ba2/store-assets/robertn_waze_cluster.png",
-      "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.26"
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/d68e24cba513bf61467f0441ebff7dae727c91b3/store-assets/robertn_waze_cluster.png",
+      "iconSha256": "7a72d7162ef61df8781fbd2af2e3cf18a25cb4971ed9828bd959059de172fe22",
+      "highest": "1.7.27"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
       "title": "Phone map service",
-      "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
-      "version": "1.16.22",
+      "description": "Receives phone navigation for MGU Maps. Includes stream and picture diagnostics for Save logs.",
+      "version": "1.16.23",
       "artifact": {
-        "name": "waze-on-cluster@1.16.22.tgz",
-        "size": 4221998,
-        "sha256": "9b72b9f4eae9fe7fd6cf5f7085dbef0f60b6d185c5e5c101ef0cf33acf5a7e38",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/249e5cddf578dff0f8dd5d8662066ca82f854ba2/store-assets/waze-on-cluster@1.16.22.tgz"
+        "name": "waze-on-cluster@1.16.23.tgz",
+        "size": 4223132,
+        "sha256": "08a0e54950e8283f166adf1b9b7908a4717bd8db38cb5c946028bf783c67bdc3",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/d68e24cba513bf61467f0441ebff7dae727c91b3/store-assets/waze-on-cluster@1.16.23.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
-        "cluster-render": "1.9.24"
+        "cluster-render": "1.9.25"
       },
       "mguHmi": [
         "ID7"
@@ -331,134 +331,134 @@
       "texts": {
         "ar": {
           "title": "خدمة خرائط الهاتف",
-          "description": "يشغّل خريطة لوحة العدادات في الخلفية. يُثبَّت مع تطبيق الخرائط على لوحة العدادات، ومنه تتحكم به."
+          "description": "يشغّل خريطة لوحة العدادات في الخلفية. يُثبَّت مع تطبيق MGU Maps، ومنه تتحكم به."
         },
         "cs": {
           "title": "Služba map telefonu",
-          "description": "Na pozadí spouští mapu na přístrojovém štítu. Instaluje se s aplikací Mapy na přístrojovém štítu, ve které ho ovládáte."
+          "description": "Na pozadí spouští mapu na přístrojovém štítu. Instaluje se s aplikací MGU Maps, ve které ho ovládáte."
         },
         "da": {
           "title": "Telefonkorttjeneste",
-          "description": "Kører kortet i instrumentpanelet i baggrunden. Det installeres sammen med appen Kort i instrumentpanelet, som du styrer det fra."
+          "description": "Kører kortet i instrumentpanelet i baggrunden. Det installeres sammen med appen MGU Maps, som du styrer det fra."
         },
         "de": {
           "title": "Kartendienst fürs Smartphone",
-          "description": "Betreibt die Karte im Kombiinstrument im Hintergrund. Wird mit der App Karten im Kombiinstrument installiert, über die Sie es steuern."
+          "description": "Betreibt die Karte im Kombiinstrument im Hintergrund. Wird mit der App MGU Maps installiert, über die Sie es steuern."
         },
         "el": {
           "title": "Υπηρεσία χαρτών τηλεφώνου",
-          "description": "Εκτελεί στο παρασκήνιο τον χάρτη στα όργανα. Εγκαθίσταται μαζί με την εφαρμογή Χάρτες στα όργανα, από την οποία το ελέγχετε."
+          "description": "Εκτελεί στο παρασκήνιο τον χάρτη στα όργανα. Εγκαθίσταται μαζί με την εφαρμογή MGU Maps, από την οποία το ελέγχετε."
         },
         "es-US": {
           "title": "Servicio de mapas del teléfono",
-          "description": "Ejecuta en segundo plano el mapa en el tablero. Se instala con la aplicación Mapas en el tablero, desde la que lo controlas."
+          "description": "Ejecuta en segundo plano el mapa en el tablero. Se instala con la aplicación MGU Maps, desde la que lo controlas."
         },
         "es": {
           "title": "Servicio de mapas del teléfono",
-          "description": "Ejecuta en segundo plano el mapa en el cuadro. Se instala con la app Mapas en el cuadro, desde la que lo controlas."
+          "description": "Ejecuta en segundo plano el mapa en el cuadro. Se instala con la app MGU Maps, desde la que lo controlas."
         },
         "fi": {
           "title": "Puhelimen karttapalvelu",
-          "description": "Ajaa mittariston karttaa taustalla. Asentuu Kartat mittaristossa -sovelluksen mukana, ja sitä ohjataan sovelluksesta."
+          "description": "Ajaa mittariston karttaa taustalla. Asentuu MGU Maps -sovelluksen mukana, ja sitä ohjataan sovelluksesta."
         },
         "fr-CA": {
           "title": "Service de cartes du téléphone",
-          "description": "Fait fonctionner en arrière-plan la carte au combiné. Installé avec l'application Cartes au combiné, depuis laquelle vous le contrôlez."
+          "description": "Fait fonctionner en arrière-plan la carte au combiné. Installé avec l'application MGU Maps, depuis laquelle vous le contrôlez."
         },
         "fr": {
           "title": "Service de cartes du téléphone",
-          "description": "Fait fonctionner en arrière-plan la carte au combiné. Installé avec l'app Cartes au combiné, depuis laquelle vous le contrôlez."
+          "description": "Fait fonctionner en arrière-plan la carte au combiné. Installé avec l'app MGU Maps, depuis laquelle vous le contrôlez."
         },
         "he": {
           "title": "שירות מפות הטלפון",
-          "description": "מפעיל ברקע את המפה בלוח המחוונים. מותקן יחד עם האפליקציה מפות בלוח המחוונים, שממנה שולטים בו."
+          "description": "מפעיל ברקע את המפה בלוח המחוונים. מותקן יחד עם האפליקציה MGU Maps, שממנה שולטים בו."
         },
         "hu": {
           "title": "Telefonos térképszolgáltatás",
-          "description": "A háttérben futtatja a műszerfal térképét. A Térkép a műszerfalon alkalmazással együtt települ, abból vezérelhető."
+          "description": "A háttérben futtatja a műszerfal térképét. A MGU Maps alkalmazással együtt települ, abból vezérelhető."
         },
         "id": {
           "title": "Layanan peta ponsel",
-          "description": "Menjalankan peta di panel instrumen di latar belakang. Terpasang bersama aplikasi Peta di panel instrumen, tempat Anda mengendalikannya."
+          "description": "Menjalankan peta di panel instrumen di latar belakang. Terpasang bersama aplikasi MGU Maps, tempat Anda mengendalikannya."
         },
         "it": {
           "title": "Servizio mappe del telefono",
-          "description": "Esegue in background la mappa sul quadro. Si installa con l'app Mappe sul quadro, da cui lo controlli."
+          "description": "Esegue in background la mappa sul quadro. Si installa con l'app MGU Maps, da cui lo controlli."
         },
         "ja": {
           "title": "スマートフォン地図サービス",
-          "description": "メーターの地図をバックグラウンドで動かします。地図 メーター表示アプリと一緒にインストールされ、アプリから操作します。"
+          "description": "メーターの地図をバックグラウンドで動かします。MGU Mapsアプリと一緒にインストールされ、アプリから操作します。"
         },
         "ko": {
           "title": "휴대폰 지도 서비스",
-          "description": "계기판 지도를 백그라운드에서 실행합니다. 지도 계기판 표시 앱과 함께 설치되며, 앱에서 제어합니다."
+          "description": "계기판 지도를 백그라운드에서 실행합니다. MGU Maps 앱과 함께 설치되며, 앱에서 제어합니다."
         },
         "nb": {
           "title": "Karttjeneste for telefon",
-          "description": "Kjører kartet i instrumentpanelet i bakgrunnen. Installeres sammen med appen Kart i instrumentpanelet, som du styrer det fra."
+          "description": "Kjører kartet i instrumentpanelet i bakgrunnen. Installeres sammen med appen MGU Maps, som du styrer det fra."
         },
         "nl": {
           "title": "Kaartendienst voor telefoon",
-          "description": "Laat de kaart in het instrumentpaneel op de achtergrond draaien. Wordt geïnstalleerd met de app Kaarten in instrumentpaneel, waarmee je het bedient."
+          "description": "Laat de kaart in het instrumentpaneel op de achtergrond draaien. Wordt geïnstalleerd met de app MGU Maps, waarmee je het bedient."
         },
         "pl": {
           "title": "Usługa map telefonu",
-          "description": "Obsługuje w tle mapę na zegarach. Instaluje się razem z aplikacją Mapy na zegarach, z której nim sterujesz."
+          "description": "Obsługuje w tle mapę na zegarach. Instaluje się razem z aplikacją MGU Maps, z której nim sterujesz."
         },
         "pt-BR": {
           "title": "Serviço de mapas do celular",
-          "description": "Executa em segundo plano o mapa no painel. É instalado com o app Mapas no painel, de onde você o controla."
+          "description": "Executa em segundo plano o mapa no painel. É instalado com o app MGU Maps, de onde você o controla."
         },
         "pt": {
           "title": "Serviço de mapas do telemóvel",
-          "description": "Executa em segundo plano o mapa no quadrante. É instalado com a app Mapas no quadrante, a partir da qual o controla."
+          "description": "Executa em segundo plano o mapa no quadrante. É instalado com a app MGU Maps, a partir da qual o controla."
         },
         "ro": {
           "title": "Serviciu hărți telefon",
-          "description": "Rulează în fundal harta de pe bord. Se instalează odată cu aplicația Hărți pe bord, din care îl controlați."
+          "description": "Rulează în fundal harta de pe bord. Se instalează odată cu aplicația MGU Maps, din care îl controlați."
         },
         "ru": {
           "title": "Служба карт телефона",
-          "description": "Работает в фоне и выводит карту на приборы. Устанавливается вместе с приложением Карты на приборах, через которое им и управляют."
+          "description": "Работает в фоне и выводит карту на приборы. Устанавливается вместе с приложением MGU Maps, через которое им и управляют."
         },
         "sk": {
           "title": "Služba máp telefónu",
-          "description": "Na pozadí spúšťa mapu na prístrojovke. Inštaluje sa s aplikáciou Mapy na prístrojovke, v ktorej ho ovládate."
+          "description": "Na pozadí spúšťa mapu na prístrojovke. Inštaluje sa s aplikáciou MGU Maps, v ktorej ho ovládate."
         },
         "sl": {
           "title": "Storitev zemljevidov telefona",
-          "description": "V ozadju poganja zemljevid na armaturi. Namesti se skupaj z aplikacijo Zemljevidi na armaturi, v kateri ga upravljate."
+          "description": "V ozadju poganja zemljevid na armaturi. Namesti se skupaj z aplikacijo MGU Maps, v kateri ga upravljate."
         },
         "sv": {
           "title": "Karttjänst för telefon",
-          "description": "Kör kartan i kombiinstrumentet i bakgrunden. Installeras med appen Kartor i kombiinstrumentet, som du styr den från."
+          "description": "Kör kartan i kombiinstrumentet i bakgrunden. Installeras med appen MGU Maps, som du styr den från."
         },
         "th": {
           "title": "บริการแผนที่โทรศัพท์",
-          "description": "ทำงานเบื้องหลังเพื่อแสดงแผนที่บนหน้าปัด ติดตั้งมาพร้อมแอป แผนที่บนหน้าปัด ซึ่งใช้ควบคุมการทำงาน"
+          "description": "ทำงานเบื้องหลังเพื่อแสดงMGU Maps ติดตั้งมาพร้อมแอป MGU Maps ซึ่งใช้ควบคุมการทำงาน"
         },
         "tr": {
           "title": "Telefon haritası hizmeti",
-          "description": "Gösterge haritasını arka planda çalıştırır. Haritalar göstergede uygulamasıyla birlikte kurulur ve o uygulamadan kontrol edilir."
+          "description": "Gösterge haritasını arka planda çalıştırır. MGU Maps uygulamasıyla birlikte kurulur ve o uygulamadan kontrol edilir."
         },
         "uk": {
           "title": "Служба карт телефона",
-          "description": "Працює у фоні й виводить карту на прилади. Встановлюється разом із застосунком Карти на приладах, через який ним і керують."
+          "description": "Працює у фоні й виводить карту на прилади. Встановлюється разом із застосунком MGU Maps, через який ним і керують."
         },
         "vi": {
           "title": "Dịch vụ bản đồ điện thoại",
-          "description": "Chạy bản đồ trên bảng đồng hồ ở chế độ nền. Được cài cùng ứng dụng Bản đồ trên bảng đồng hồ, nơi bạn điều khiển nó."
+          "description": "Chạy bản đồ trên bảng đồng hồ ở chế độ nền. Được cài cùng ứng dụng MGU Maps, nơi bạn điều khiển nó."
         },
         "zh-CN": {
           "title": "手机地图服务",
-          "description": "在后台运行仪表盘地图。随“地图仪表盘显示”应用一起安装，在应用中进行控制。"
+          "description": "在后台运行仪表盘地图。随“MGU Maps”应用一起安装，在应用中进行控制。"
         },
         "zh-TW": {
           "title": "手機地圖服務",
-          "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
+          "description": "在背景執行儀表板地圖。隨「MGU Maps」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.22"
+      "highest": "1.16.23"
     }
   ]
 }

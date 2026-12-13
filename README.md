@@ -13,7 +13,7 @@ on the head-up display (experimental).
 
 ![The map on the cluster](docs/hud/cluster-map.jpg)
 
-**Install:** in the Store, install **Maps on cluster** from the
+**Install:** in the Store, install **MGU Maps** from the
 `waliworld/Faster-ida` source (add the source if your Store doesn't
 list it). Restart the head unit when the Store asks, and
 in the car's settings set **Instrument cluster > Central display area** to
@@ -22,7 +22,7 @@ supported car the map turns on by itself; you don't need to press anything
 in the app.
 
 Settings, what to do if the map doesn't show, and how to send logs:
-[Maps on cluster](apps/robertn_waze_cluster/README.md).
+[MGU Maps](apps/robertn_waze_cluster/README.md).
 
 The Store installs the **Phone map service** (including diagnostics) and the
 shared **Cluster renderer** with Maps. MGU Styles can use the same renderer

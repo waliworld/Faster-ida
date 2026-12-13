@@ -1,15 +1,17 @@
 # Faster-ida packages for MGU Store
 
+If the original app or services are already installed, read the [migration guide](../docs/mgu-maps-install.md) first.
+
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
-Refresh the source and choose **Maps on cluster** to install or update.
+Refresh the source and choose **MGU Maps** to install or update.
 The Store resolves the two dependencies below. Keep MGU Styles installed.
 Follow the Store's restart prompt while parked.
 
 | Component | Version | Function |
 |---|---|---|
-| Maps on cluster | 1.7.25 | The app you open for the map, turn card, settings and logs |
-| Phone map service | 1.16.21 | Receives phone navigation and provides the counters for Save logs |
-| Cluster renderer | 1.9.24 | Shares one display service between Maps, MGU Styles and other cluster apps |
+| MGU Maps | 1.7.27 | The app you open for the map, turn card, settings and logs |
+| Phone map service | 1.16.23 | Receives phone navigation and provides the counters for Save logs |
+| Cluster renderer | 1.9.25 | Shares one display service between Maps, MGU Styles and other cluster apps |
 
 The service keeps the ID `waze-on-cluster`. Both background components
 retain their original IDs so other apps can depend on them independently.
