@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.16.22
+
+- Request Native Large (1632 × 720) for new supported CarPlay installations. Preserve existing sizes on update and the Standard option for phones that perform better at 1088 × 480.
+
 ## 1.16.21
 
 - Announce the decoded phone map size on the existing renderer connection. Keep the size while hidden on the same stream and clear it on loss. The HUD stays silent. No new status polling or frame uploads.

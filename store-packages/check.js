@@ -17,18 +17,25 @@ assert.strictEqual(listing.schema, 1);
 // Validate the dependency graph in branch exports as well as the catalog.
 // Do not infer that the three packages are installed just because they exist.
 const integration = require('./cluster-render/files/styles_integration');
-const versions = integration.requires;
+// Protocol minimums can stay fixed across app and service releases.
+// Check compatibility and require exact dependencies on the shipped tools.
+const versions = {};
 const components = new Map(listing.components.map(c => [c.id, c]));
 assert.strictEqual(components.size, listing.components.length, 'duplicate Store component');
-for (const id of Object.keys(versions)) {
+for (const id of Object.keys(integration.requires)) {
     const entry = components.get(id);
     assert(entry, 'missing Store component ' + id);
     const manifest = entry.kind === 'app' ? 'mgu-app.json' : 'component.json';
-    assert.strictEqual(json(path.join(root, entry.path, manifest)).version, versions[id], id);
+    versions[id] = json(path.join(root, entry.path, manifest)).version;
+    const authorManifest = path.join(root, entry.kind === 'app' ? 'apps' : 'native', id, manifest);
+    if (fs.existsSync(authorManifest)) assert.strictEqual(versions[id], json(authorManifest).version, id);
     const author = path.join(root, entry.kind === 'app' ? 'apps' : 'native', id,
         entry.kind === 'app' ? 'release.json' : 'component.json');
     if (fs.existsSync(author)) assert.deepStrictEqual(json(author).requires, entry.requires, id);
 }
+const inventory = Object.keys(versions).map(id => ({id, version: versions[id]}));
+const compatible = integration.check(inventory, null, null).installed;
+for (const id of Object.keys(versions)) assert.strictEqual(compatible[id], 'ok', id + ' below protocol minimum');
 assert.deepStrictEqual(components.get('robertn_waze_cluster').requires, {
     'cluster-render': versions['cluster-render'], 'waze-on-cluster': versions['waze-on-cluster']
 });

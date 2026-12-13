@@ -1,7 +1,7 @@
 {
   "id": "waze-on-cluster",
   "kind": "tool",
-  "version": "1.16.21",
+  "version": "1.16.22",
   "license": "GPL-3.0-or-later",
   "title": "Phone map service",
   "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
@@ -66,6 +66,11 @@
     {
       "path": "carplay_locate.js",
       "from": "patch/carplay_locate.js",
+      "mode": "0644"
+    },
+    {
+      "path": "phone_size.js",
+      "from": "patch/phone_size.js",
       "mode": "0644"
     },
     {

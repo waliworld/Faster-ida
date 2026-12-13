@@ -36,11 +36,13 @@ changes. The driver’s live zoom controls keep using the current map texture.
 
 ## Comparing map quality and cadence
 
-Maps on cluster 1.7.21 and Phone map service 1.16.15 add an optional
-**General → CarPlay → Size → 1632 × 720** request. Choose it while parked
-and follow any restart prompt. Leave the installed decoder configuration
-at its standard 1088 × 480. A change of style or BC view never renegotiates
-the phone connection. The default request stays at 1088 × 480.
+Maps on cluster 1.7.26 with Phone map service 1.16.22 requests **1632 × 720**
+on a fresh supported iDrive 7 CarPlay setup. Existing installations keep their
+saved size. To switch, use **General → CarPlay → Size** while parked and follow
+any restart prompt. The green dot marks the size received during live playback.
+Choose **1088 × 480** for a lower load. Leave the decoder configuration at its
+standard 1088 × 480. A change of style or BC view never renegotiates the phone
+connection. Android Auto settings are unchanged.
 
 For a live map, read `source_w` and `source_h` from `status.json`. They
 report the usable decoded pixels before the style crop, capped by the
@@ -91,6 +93,25 @@ If many tiles change together, compressed updates can soften labels until
 the exact picture returns when motion settles. The map stays on the exact
 path if motion packing is off or there is no room for the extra scratch
 buffer at admission. Use 100% zoom for the most detail in the supplied crop.
+
+### Native Large as the initial request
+
+With Cluster renderer 1.9.24, the seven-second synthetic iDrive 8.5 replay
+kept all 64 theme layers and reported no refused map updates. The moving
+stripe and band cases each sent 210 map updates at both sizes. Two full-field
+pan runs in opposite order gave these results.
+
+| Source | Updates sent per run | Longest map budget wait | Longest client interval |
+| --- | --- | --- | --- |
+| 1088 × 480 | 208, 209 | No holds | 68.88 ms |
+| 1632 × 720 | 157, 157 | 47 ms | 32.78 ms |
+
+In each Large pan, 53 unsent updates were replaced by newer pictures. The
+map reached the shared upload limit even though the theme stayed active.
+The other Large runs included a 56.48 ms client interval in the stripe case.
+Client timing includes host scheduling. These counters do not measure the
+physical display or phone decoder. Keep the existing upload limit and
+compare actual source dimensions, map waits and gauge gaps in the car.
 
 ### Reproducing the host test
 

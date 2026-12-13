@@ -4,13 +4,13 @@
 
 In MGU Store refresh **waliworld/Faster-ida → main** and update **Maps on cluster** while parked. Follow the Store's restart instructions. Use one renderer and one phone service. The normal renderer includes the compact mesh path. No Scene Lab, selector or second renderer is needed.
 
-For an MGU Styles release using the full integration, merge these minimums into its Store requirements and keep any other existing requirements.
+To include the new CarPlay default in an MGU Styles release, merge these minimums into its Store requirements and keep any other existing requirements. The direct notification protocol still works with Phone map service 1.16.21 and Maps on cluster 1.7.25.
 
 ```json
 {
   "cluster-render": "1.9.24",
-  "waze-on-cluster": "1.16.21",
-  "robertn_waze_cluster": "1.7.25"
+  "waze-on-cluster": "1.16.22",
+  "robertn_waze_cluster": "1.7.26"
 }
 ```
 
@@ -91,7 +91,7 @@ A seven-second synthetic replay used 64 layers and the same upload budget on the
 
 There were zero reported theme-layer losses in these runs. The full pan on the larger surface still hit a 45 ms map budget wait. Packed rows matched a complete repack byte for byte, including after a refused flush. Existing motion packing can itself lose detail. The change leaves that format and the exact refinement path in place.
 
-Standard 1088 × 480 stays the default. Native Large 1632 × 720 can improve detail if the phone delivers it. It supplies 2.25 times as many source pixels and can increase load. The test compares representative output textures and excludes physical phone decoding and cluster scanout. Keep saved choices, including Large. Do not change phone mode on a BC press.
+Native Large 1632 × 720 is the initial request on new supported CarPlay setups. It can improve detail if the phone delivers it. It supplies 2.25 times as many source pixels and can increase load. The test compares representative output textures and excludes physical phone decoding and cluster scanout. Keep saved choices, including Standard. Use actual decoded dimensions for crop decisions and treat absent dimensions as unknown. Do not change phone mode on a BC press.
 
 Run `node js/test/cadence_replay.js build/host/host_service large bands` under native/cluster-render after a host build. Repeat with large pan, large light and standard pan. For iDrive 8.5, verify BC cycling between Waze, music, BMW and off, same-size moves, color changes and phone reconnect. Check first visible crop, longest gaps, label clarity and uninterrupted gauges on the actual display. Test video handoff and return only while parked.
 

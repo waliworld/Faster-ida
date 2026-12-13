@@ -57,8 +57,10 @@ When the map service has released a selected output for media, the map status re
 
 ### Native Large
 
-On supported iDrive 7 CarPlay setups, go to **General → CarPlay → Size** while parked.
-Select **1632 × 720** to request more map detail for larger style windows.
+New supported iDrive 7 CarPlay installations request **1632 × 720** by default
+with Phone map service 1.16.22. Updates preserve the saved request, including
+older Standard configurations. To switch an existing car, open
+**General → CarPlay → Size** while parked and select **1632 × 720**.
 Leave **Map display → Zoom** at **100%** when comparing sizes. The setting is
 for the phone connection, so every style can use it. Switching views with the
 BC button leaves the connection alone.
@@ -70,7 +72,7 @@ press **Patch** or **Remove patch**.
 
 A phone can keep sending the smaller image. Larger images also take more work
 to decode. If labels are harder to read or the map stutters, select **1088 × 480**
-to return to the default. The size controls require Phone map service 1.16.15
+for a lower load. The size controls require Phone map service 1.16.15
 or later, the high panel and the standard CarPlay map configuration. Android
 Auto and custom display configurations keep their existing settings.
 

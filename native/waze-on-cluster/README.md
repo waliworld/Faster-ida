@@ -327,8 +327,9 @@ upload budget is cluster-render's: set it with `upload_kb_per_s` in
 "Upload budget").
 
 The map covers the cluster's central map area, 1088x480 on the 1920x720
-panel. Leave `tex_size` at 1088x480 for normal use. With Native Large selected
-in Maps on cluster, the decoder retains a genuine 1632x720 CarPlay map for
+panel. Leave `tex_size` at 1088x480 for normal use. New supported CarPlay setups request
+Native Large by default. Updates keep saved settings. When supplied, the
+decoder retains a genuine 1632x720 CarPlay map for
 hosted windows. It uses the original logical coordinates and keeps the stock
 slot at 1088x480. See [wide hosted maps](../../docs/hosted-wide-maps.md)
 for the status fields, scaling example and comparison procedure.

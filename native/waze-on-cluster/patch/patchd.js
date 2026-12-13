@@ -32,6 +32,9 @@
  *                    applies; the render joins the media bus); udp = udp://
  *                    stream sink (the bridge accepts a stream where it rejects a
  *                    file); fifo = file:// FIFO sink
+ *                    High AVB accepts native_large (boolean). With no size
+ *                    selection, use the saved choice or Native Large on a
+ *                    fresh setup. Explicit changes wait for a normal start.
  *                  {"cmd":"revert"}
  *                  {"cmd":"aa-apply"} | {"cmd":"aa-revert"}   the Android Auto patch
  *                  {"cmd":"aa-density","value":n} | {"cmd":"aa-card","value":"shown"|"hidden"}
@@ -198,6 +201,7 @@ var headUnit = require('./head_unit.js');
 var record = require('./patch_record.js');
 var wifiBand = require('./wifi_band.js');
 var inmem = require('./inmem.js');
+var phoneSize = require('./phone_size.js');
 
 var HERE = __dirname;
 var PATCHER = path.join(HERE, 'carplay_patch.js');
@@ -1960,10 +1964,9 @@ function revert(noRestart, dropBackup, done) { revertFile(CP, noRestart, dropBac
  * mode (avb: the stock sink; udp: the stream sink this tool receives;
  * fifo: the file:// FIFO). */
 function planArgs(panel, mode, nativeLarge) {
-    var args = ['--panel', panel];
-    // A fixed display choice only. Leave the default geometry, physical
-    // dimensions and the normal safe-area calculation to the display tool.
-    if (nativeLarge === true && panel === 'high' && mode === 'avb') args.push('--res', '1632x720');
+    var saved = panel === 'high' && mode === 'avb' && nativeLarge === undefined ?
+        inmem.readRecord('carplay') : null;
+    var args = phoneSize.displayArgs(panel, mode, nativeLarge, saved);
     if (mode === 'udp') args.push('--sink', 'udp://127.0.0.1:' + UDP_PORT + '?mime_type=video/H264');
     else if (mode !== 'avb') args.push('--capture', FIFO);
     return args;
@@ -2226,8 +2229,7 @@ function inmemHook(which, cb) {
          * enabled plan was made with), with this version's edits. Any build
          * whose sites the patcher finds and verifies is planned, on trial
          * until it ran healthy on this car. */
-        var keep = rec && rec.enabled === true && Array.isArray(rec.args) && rec.args.length ? rec.args : null;
-        inmemApply(CP, keep || planArgs('high', 'avb'), true, function (err, roErr, activation, conflict2, why) {
+        inmemApply(CP, phoneSize.installArgs(rec, ours), true, function (err, roErr, activation, conflict2, why) {
             if (roErr) log('WARNING: ' + roErr.message + ' — the next head-unit start mounts / read-only again');
             if (conflict2) { out(0, 'carplay left as it is: ' + conflict2, conflict2); return; }
             if (err) { out(1, 'applying the map patch failed: ' + err.message); return; }

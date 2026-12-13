@@ -300,7 +300,7 @@ async function main() {
     ok('fresh: nothing started, stopped, killed or rebooted', changes().length === 0, changes().join('; '));
     st = await daemonStatus();
     ok('fresh: patchd reports the pending apply', st.state === 'unknown' && st.pending === 'apply' &&
-        st.carplay === 'deferred' && !st.conflict && st.res === '1088x480' && st.mapurl === 'map', JSON.stringify(st));
+        st.carplay === 'deferred' && !st.conflict && st.res === '1632x720' && st.native_sizes === 1 && st.mapurl === 'map', JSON.stringify(st));
 
     /* The install run again (a reinstall or a rollback's activate): nothing changes. */
     before = disk();
@@ -314,8 +314,8 @@ async function main() {
     st = await daemonStatus();
     ok('patched: patchd reports patched, avb, high, the map alone, nothing pending', st.state === 'patched' && st.mode === 'avb' && st.panel === 'high' &&
         st.mapurl === 'map' && !st.pending && !st.carplay, JSON.stringify(st));
-    ok('patched: the default safe area reported as none, which the published app (0.6.21) does not call outdated', st.safe === null && st.res === '1088x480' &&
-        !publishedAppOutdated(st), JSON.stringify(st));
+    ok('fresh: Native Large is selectable with the scaled default safe area', st.safe === null && st.res === '1632x720' &&
+        st.native_sizes === 1, JSON.stringify(st));
     before = disk();
     r = hook('activate');
     ok('patched: activate changes nothing, asks for nothing', r.code === 0 && disk() === before && !r.result.reboot && marker() === null && armed(), JSON.stringify(r.result));

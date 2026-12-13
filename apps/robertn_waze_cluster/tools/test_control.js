@@ -685,8 +685,14 @@ test('Native Large needs advertised support, changes once and preserves a custom
     patch._broadcast(wide);
     await until('large output', () => c.phoneSize() && c.phoneSize().large && c.phoneSize().can);
     assert.strictEqual(c.canEnable(), false);
+    for (const [source_w, source_h, received] of [[1088, 480, 1088], [1632, 720, 1632], [1632, 480, 0]]) {
+        render._broadcast(Object.assign(render._status(), { state: 'showing', source_w, source_h }));
+        await until('received ' + received, () => c.phoneSize() && c.phoneSize().received === received);
+        assert.strictEqual(c.phoneSize().large, true);
+        assert.strictEqual(patch.count('apply'), 1, 'decoder changes must never renegotiate the phone');
+    }
     c.setPhoneSize(false);
-    await until('restore the default', () => patch.count('apply') === 2);
+    await until('select Standard', () => patch.count('apply') === 2);
     assert.strictEqual(patch.received.filter(m => m.cmd === 'apply')[1].native_large, false);
     c.close();
 });

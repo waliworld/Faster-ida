@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.26
+
+- Include Phone map service 1.16.22 for Native Large by default on new supported CarPlay installations. Existing setups keep their size. Use General → CarPlay → Size to switch while parked. The green dot shows the received size when the map is live.
+
 ## 1.7.25
 
 - Request Cluster renderer 1.9.24 and Phone map service 1.16.21 together so compatible styles can receive map dimensions directly. The controls, saved map size and optional Beem-Net handoff remain unchanged.
