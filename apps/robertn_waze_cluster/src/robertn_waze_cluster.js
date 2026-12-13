@@ -1016,10 +1016,11 @@ class WazeClusterApp extends OnlineApp {
         // A saved preference alone says nothing about the actual destination.
         const panel = !hosted && !failed && rs.upper_panel === 1 && rs.target === 'panel' ? 1 : 0;
         const source = clusterOn === null ? null : !on ? 'off' : held ? 'video' : panel === 1 ? 'full' : 'map';
-        const state = c.render.incompatible ? 'Update needed' : clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
+        const state = c.render.incompatible ? 'Update needed' : rs.state === 'unsupported' ? 'Unavailable'
+            : clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
             : held ? 'Paused for media' : c.hiddenByStyle() ? 'Hidden by style'
             : this._pageWish ? 'Starting…' : rs.state === 'showing' ? 'Showing' : rs.state === 'starting' ? 'Starting…' : rs.state === 'frozen' ? 'Frozen'
-            : rs.state === 'error' || rs.state === 'unsupported' ? 'Unavailable' : 'Waiting for the phone';
+            : rs.state === 'error' ? 'Unavailable' : 'Waiting for the phone';
         const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' || c.render.incompatible ? 'warn' : 'idle';
 
         const zoom = c.mapZoom(), layout = c.clusterLayout();

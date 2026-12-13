@@ -468,6 +468,9 @@ class MapsSocket extends LineSocket {
                 return notify(msg);
             }
             if (!this._accepted) {
+                // The passive unsupported-car service has no ownership
+                // capability. Preserve its diagnosis without enabling writes.
+                if (msg.state === 'unsupported') return notify(msg);
                 if (msg.maps_exclusive !== 1 || msg.maps_priority !== 1 || msg.service_provider !== 'faster-ida' ||
                     msg.service_implementation !== 'faster-ida') {
                     if (!this.incompatible) {

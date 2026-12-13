@@ -694,6 +694,20 @@ test('MGU Maps waits for service identity after an invitation and never writes t
     c.close();
 });
 
+test('the unsupported-car service retains its diagnosis and receives no commands', async (render, patch) => {
+    const c = control();
+    render._onConnect = function (socket) {
+        this._send(socket, { ev: 'status', state: 'unsupported', reason: 'Unavailable' });
+    };
+    c.open();
+    await until('unsupported', () => c.renderStatus && c.renderStatus.state === 'unsupported');
+    assert(!c.render.incompatible);
+    c.render.send({cmd:'cluster', on:1});
+    await sleep(30);
+    assert.strictEqual(render.claims.length + render.received.length, 0);
+    c.close();
+});
+
 test('priority without exclusive settings support requires a service update', async (render, patch) => {
     const c = control();
     const partial = render._status();
