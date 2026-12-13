@@ -62,6 +62,7 @@ struct LayerParams {
     /* The target whose host placed this layer here (its producer's mark,
      * PROTOCOL.md "Hosting from layers"); empty: none. */
     std::string hosted;
+    uint32_t host_token = 0;   // map producer echoes its current renderer grant
     /* The canvas it draws in (canvas.h), set when it is made; 0: the
      * target's layer stack. */
     uint32_t canvas = 0;

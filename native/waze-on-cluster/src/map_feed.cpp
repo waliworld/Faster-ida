@@ -350,6 +350,7 @@ void MapFeed::make_layer()
     /* marked as the hosted map, so a theme hosting it from its layers draws
      * it under them (an older renderer ignores the field) */
     lo_.hosted = hosted() ? cfg_.target : std::string();
+    lo_.host_token = hosted() ? host_.host_token : 0;
     cluster_area_ = q;
     lo_.x = (int)q.x;
     lo_.y = (int)q.y;
@@ -579,6 +580,7 @@ void MapFeed::set_host(const cr::Host &h)
     const int dx = h.x - host_.x, dy = h.y - host_.y;
     cr::Host old_at_new_position = host_;
     old_at_new_position.turn_card = h.turn_card;
+    old_at_new_position.host_token = h.host_token;
     old_at_new_position.x = h.x;
     old_at_new_position.y = h.y;
     /* A translation keeps the decoded crop and its output size. Preserve
@@ -589,7 +591,8 @@ void MapFeed::set_host(const cr::Host &h)
         cluster_area_.y += dy;
         lo_.x += dx;
         lo_.y += dy;
-        if (dx || dy) {
+        if (dx || dy || lo_.host_token != h.host_token) {
+            lo_.host_token = h.host_token;
             hosted_position_updated_ = true;
             client_.set(layer_, lo_);
         }

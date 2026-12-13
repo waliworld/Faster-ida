@@ -883,6 +883,62 @@ static void standalone_upper()
 }
 
 // Same renderer connection and logical host across phone mode changes.
+static void placement_confirmation() {
+    Rig r;
+    r.feed->set_canvas(1632,720,true);
+    auto full=atlas(0,1632,720);
+    r.pump(1500,&full);
+    cr::Client theme("transition",r.path);
+    std::vector<cr::Host> ready;
+    theme.on_map_ready = [&](const cr::Host &v) { ready.push_back(v); };
+    r.other=&theme;
+    cr::LayerOptions lo;
+    lo.target="panel";
+    theme.effect(lo,cr::EffectOptions{"#version 100\nvoid main(){gl_FragColor=vec4(0.0);}","",0});
+    cr::Host h;
+    h.into="panel"; h.target="map"; h.x=500; h.y=62; h.w=916; h.h=602;
+    h.src_x=184; h.src_w=720; h.src_h=472;
+    h.placement_id = 1;
+    theme.host(h);
+    r.pump(1500,&full);
+    r.part=r.feed->part();
+    auto first=atlas(1,916,602);
+    r.pump(500,&first);
+    ok("acknowledges the first picture once", ready.size()==1 && ready[0].placement_id==1 && ready[0].x==500);
+    cr::Host sleep=h;
+    sleep.x=sleep.y=0; sleep.w=64;sleep.h=32;sleep.shown=false;sleep.hide=true;
+    theme.host(sleep); r.pump(150,&first);
+    ok("hidden host has no window, only theme visible",r.st().hosted && !r.st().window_w && r.gpu.graph("panel")->visible().size()==1);
+    h.placement_id = 2;
+    h.x=1040;h.y=294;h.w=864;h.h=312;
+    theme.host(h);
+    r.pump(140);
+    auto s=r.st();
+    ok("status alone cannot confirm a new picture", ready.size()==1);
+    ok("window fields published to status builder before the new picture",s.hosted && s.window_w==864 && s.window_h==312 && s.window_x==1040 && s.window_y==294 && r.gpu.graph("panel")->visible().size()==1);
+    r.part=r.feed->part();
+    auto second=atlas(2,864,312);
+    r.pump(300,&second);
+    bool image=false;
+    for(const auto& it:r.gpu.graph("panel")->shown.quads){
+      const auto& q=it.second; auto f=q.textures.find("u_image");
+      if(q.visible && f!=q.textures.end()) image=q.r.x==1040&&q.r.y==294&&q.r.w==864&&q.r.h==312&&r.gpu.graph("panel")->shown.buffers.at(f->second).px==second;
+    }
+    ok("replacement picture at requested 864x312, pixel exact",image && r.st().state=="showing");
+    ok("only the new visible picture confirmed", ready.size()==2 && ready.back().placement_id==2 && ready.back().w==864);
+    h.x -= 2;
+    h.placement_id = 3;
+    theme.host(h);
+    r.pump(150,&second);
+    ok("same-size move confirms its new position", ready.size()==3 && ready.back().placement_id==3 && ready.back().x==1038);
+    h.placement_id = 4;
+    theme.host(h);
+    theme.host(sleep);
+    r.pump(150,&second);
+    ok("cancelled placement stays silent", ready.size()==3);
+    r.other=nullptr;
+}
+
 static void native_hosting()
 {
     MapNotice notice;
@@ -2210,6 +2266,7 @@ int main()
     layers_hosting();
     standalone_upper();
     wide_hosting();
+    placement_confirmation();
     native_hosting();
     hosted_wake();
     vpp_hosting();

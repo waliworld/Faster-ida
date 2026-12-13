@@ -943,24 +943,38 @@ class WazeClusterControl extends EventEmitter {
             xQuarter = [2, 1, 3, 2, 2, 1, 3, 1, 3][p.position];
             yQuarter = [2, 2, 2, 1, 3, 1, 1, 3, 3][p.position];
         }
-        if (areaW < 1 || areaH < 1) return null;
+        if (areaW < 2 || areaH < 2) return null;
         const w = Math.floor(areaW * pct / 100), h = Math.floor(areaH * pct / 100);
         const fitW = Math.min(w, Math.max(1, Math.round(h * width / height)));
         const fitH = Math.min(h, Math.max(1, Math.round(w * height / width)));
+        // A peer needs at least a 2x2 window. Do not release navigation
+        // into a sliver after the protected lower strip is subtracted.
+        if (fitW < 2 || fitH < 2) return null;
         return Object.freeze({ target: box.target, x: x + Math.floor((areaW - fitW) * xQuarter / 4),
             y: y + Math.floor((areaH - fitH) * yQuarter / 4), w: fitW, h: fitH });
     }
 
     _noticeWindow(status) {
         const b = status && status.map_window;
-        const next = b && !status.map_held && status.cluster === 1 &&
+        const panel = status && status.target === 'panel';
+        const next = b && !status.map_held && status.cluster === 1 && !this.hiddenByStyle() &&
             (status.target === 'map' || status.target === 'panel') &&
             [b.x, b.y, b.w, b.h].every(Number.isInteger) && b.x >= 0 && b.y >= 0 &&
-            b.w > 0 && b.h > 0 && b.x + b.w <= 1920 && b.y + b.h <= 720 ?
+            b.w > 0 && b.h > 0 && b.x + b.w <= (panel ? 1920 : 1088) && b.y + b.h <= (panel ? 720 : 480) ?
             Object.freeze({ target: status.target, x: b.x, y: b.y, w: b.w, h: b.h }) : null;
-        if (sameWindow(this.mapWindow(), next)) return;
-        this._window = next;
-        this.emit('map-window', next);
+        if (!sameWindow(this.mapWindow(), next)) {
+            this._window = next;
+            this.emit('map-window', next);
+        }
+        // A change in placement mode can affect the movie even when the map
+        // rectangle stays put. No work for clients which only show navigation.
+        if (this.listenerCount('media-window')) {
+            const media = this.mediaWindow(320, 180);
+            if (!sameWindow(this._media || null, media)) {
+                this._media = media;
+                this.emit('media-window', media);
+            }
+        }
     }
 
     // Beem-Net is a native map-control peer. It must acquire the sole
@@ -1692,6 +1706,12 @@ class WazeClusterControl extends EventEmitter {
             if (msg.fine_layout >= FINE_LAYOUT && layoutSupported(msg.fine_layout, msg)) {
                 msg.cluster_layout = msg.fine_layout;
                 if (msg.fine_upper && msg.upper_panel != null) msg.upper_panel = 1;
+            }
+            if (msg.service_version && (!this.renderStatus || this.renderStatus.service_version !== msg.service_version ||
+                this.renderStatus.service_implementation !== msg.service_implementation)) {
+                const source = msg.service_implementation === 'faster-ida' ? 'faster-ida' : 'unverified';
+                const version = /^\d+\.\d+\.\d+$/.test(msg.service_version) ? msg.service_version : 'unknown';
+                this._log.info('phone map service ' + source + ' ' + version);
             }
             const countersOnly = renderCountersOnly(this.renderStatus, msg);
             this.renderStatus = msg;

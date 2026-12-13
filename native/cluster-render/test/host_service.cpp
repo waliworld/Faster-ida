@@ -54,7 +54,7 @@ int main(int argc, char **argv)
     sc.socket_path = argv[1];
     if (const char *status = std::getenv("CR_TEST_STATUS_PATH"))
         sc.status_path = status;
-    sc.backend = "host";
+    sc.backend = std::getenv("CR_TEST_ID7") ? "id7" : "host";
     Service svc(&gpu, &port, sc);
     port.m = &svc.slots();
     std::string err;

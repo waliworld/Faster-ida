@@ -7,14 +7,17 @@ Follow the Store's restart prompt while parked.
 
 | Component | Version | Function |
 |---|---|---|
-| Maps on cluster | 1.7.22 | The app you open for the map, turn card, settings and logs |
-| Phone map service | 1.16.17 | Receives phone navigation and provides the counters for Save logs |
-| Cluster renderer | 1.9.22 | Shares one display service between Maps, MGU Styles and other cluster apps |
+| Maps on cluster | 1.7.24 | The app you open for the map, turn card, settings and logs |
+| Phone map service | 1.16.20 | Receives phone navigation and provides the counters for Save logs |
+| Cluster renderer | 1.9.23 | Shares one display service between Maps, MGU Styles and other cluster apps |
 
 The service keeps the ID `waze-on-cluster`. Both background components
 retain their original IDs so other apps can depend on them independently.
-MGU Styles has its own installer. A car using only MGU Styles can update
-**Cluster renderer** on its own.
+MGU Styles has its own installer. The [integration guide](../docs/styles-integration.md)
+lists the three minimum versions for the new handoff. Beem-Net is optional.
+If multiple repositories supply the same ID, verify the selected provider and
+versions before updating. Use the Faster-ida source. Keep one active renderer.
+Do not uninstall MGU Styles or force a second service to start.
 
 ### Upgrading from earlier versions
 

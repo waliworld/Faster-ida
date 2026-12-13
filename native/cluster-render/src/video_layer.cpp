@@ -633,6 +633,7 @@ void VideoLayer::detach(bool drop)
     atlas_buf_ = atlas_quad_ = block_quad_ = 0;
     edge_quad_[0][0] = edge_quad_[0][1] = edge_quad_[1][0] = edge_quad_[1][1] = 0;
     block_buf_[0] = block_buf_[1] = 0;
+    bank_known_[0] = bank_known_[1] = false;
     blocks_shown_ = parked_ = false;
     drawn_ = false;
     refine_due_ms_ = -1;
@@ -1012,13 +1013,15 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     }
     /* Whole: a plan of most tiles, or a buffer a failed write (or a new
      * scene) left unlike shown_. */
-    const bool whole = p.whole || buffer_stale_;
+    bool whole = p.whole || buffer_stale_;
     size_t raw = whole ? front_.size() : p.bytes;
     // A few changed labels can dirty more tiles than a full packed
     // picture costs. Decide from the exact spans, before choosing packing.
-    const bool hosted_map = !p_.always_packed && params.hosted == "map";
-    if (hosted_map && !whole)
+    const bool tight = !p_.always_packed && (params.hosted == "map" || p_.media_bounds);
+    if (tight && !first_ && !buffer_stale_) {
         raw = trim_exact(shown_.data(), front_.data(), p_.w, p.rects, true);
+        whole = whole && raw == front_.size();
+    }
     if (fresh && !first_ && p_.pan_blocks && !p_.always_packed && raw > blk_bytes &&
         pack_now(pacer_, raw)) {
         planner_.reset();   /* the atlas is not written: no tile of it is left quiet */
@@ -1048,7 +1051,8 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         staged_.packed = true;
         staged_.raw = staged_.accepted = write_packed(staged_.rects, whole, buffer_stale_, &written);
     } else {
-        if (!whole && !hosted_map && p_.trim_exact_rows)
+        bank_known_[0] = bank_known_[1] = false;  /* write_rects may reuse the scratch */
+        if (!whole && !tight && p_.trim_exact_rows)
             staged_.raw = trim_exact(shown_.data(), front_.data(), p_.w, staged_.rects, false);
         staged_.accepted = crk::write_rects(
             front_.data(), p_.w, 1, staged_.rects, &rect_scratch_,
@@ -1089,10 +1093,25 @@ Stage VideoLayer::stage_blocks(int64_t, bool fresh)
     staged_.next_bank = 1 - block_bank_;
     staged_.was_shown = blocks_shown_;
     staged_.was_parked = parked_;
-    staged_.raw = packed_.size();
-    bool written = g_->write(block_buf_[staged_.next_bank], 0, 0, crk::block_texels_w(p_.w),
-                             crk::block_texels_h(p_.h), packed_.data());
-    staged_.accepted = written ? packed_.size() : 0;
+    // Alternate banks hold different pictures. Compare only with the destination
+    // bank and only after a successful flush. Keep one contiguous upload.
+    const unsigned width = crk::block_texels_w(p_.w);
+    const size_t stride = width * 4;
+    const int bank = staged_.next_bank;
+    unsigned top = 0, end = crk::block_texels_h(p_.h);
+    if (bank_known_[bank]) {
+        const uint8_t *old = rect_scratch_.data() + bank * packed_.size();
+        const auto same = [&](unsigned y) {
+            return !std::memcmp(old + y * stride, packed_.data() + y * stride, stride);
+        };
+        while (top < end && same(top)) ++top;
+        while (top < end && same(end - 1)) --end;
+    }
+    bank_known_[bank] = false;  // also covers refused writes and failed flushes
+    staged_.raw = (end - top) * stride;
+    bool written = !staged_.raw || g_->write(block_buf_[bank], 0, top, width,
+                                              end - top, packed_.data() + top * stride);
+    staged_.accepted = written ? staged_.raw : 0;
     if (!written)
         refused_++;
     if (written)
@@ -1165,6 +1184,13 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
     pacer_.spend(s.raw);
     if (s.kind == Kind::Blocks) {
         block_bank_ = s.next_bank;
+        if ((params.hosted == "map" || p_.media_bounds) && packed_.size() <= atlas_bytes_ / 2) {
+            // Reuse the exact uploader's scratch space within its one-atlas budget.
+            if (rect_scratch_.size() < 2 * packed_.size())
+                rect_scratch_.resize(2 * packed_.size());
+            std::memcpy(rect_scratch_.data() + block_bank_ * packed_.size(), packed_.data(), packed_.size());
+            bank_known_[block_bank_] = true;
+        }
         block_src_.assign(front_.begin(), front_.end());
         motion_.reset();   /* the packed frame is front_: nothing of it is left quiet */
         refine_due_ms_ = now_ms + kRefineMs;

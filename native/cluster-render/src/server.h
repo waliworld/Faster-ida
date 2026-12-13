@@ -113,6 +113,8 @@ private:
         std::map<uint32_t, LayerSent> layer_sent;       /* by ref: the state last sent */
         std::vector<TargetSent> target_sent;            /* by target index: the status last sent */
         std::map<std::string, std::string> host_sent;   /* by hosted target: its host event last sent */
+        int pending_map = -1;  // only checked while a caller wants confirmation
+        uint32_t map_sent = 0;
         uint64_t host_gen = 0;                          /* the Server's hosts_gen_ it was compared with */
         std::map<std::string, std::string> hosting_sent;   /* by target: its last hosting event (its host from layers) */
         std::map<uint32_t, std::string> frame_error;  /* by ref: the last frame error sent */

@@ -84,7 +84,7 @@ std::string status_line(const FeedStatus &s, const char *turn_card, const char *
     const bool precise = s.cluster_layout >= kFineLayout;
     const bool fine_upper = precise && s.style.upper_panel && !s.hosted;
     return "{\"ev\":\"status\",\"state\":" + json_escape(s.state) + ",\"target\":" + json_escape(s.target) +
-           ",\"service_version\":" + json_escape(WOC_VERSION) + source.fields(live) +
+           ",\"service_implementation\":\"faster-ida\",\"service_version\":" + json_escape(WOC_VERSION) + source.fields(live) +
            ",\"page\":" + json_escape(s.page) + ",\"reason\":" + json_escape(s.reason) +
            ",\"upload_cap_kb_per_s\":" + std::to_string(s.upload_cap_kb) +
            ",\"upload_reason\":" + json_escape(s.upload_reason) +

@@ -14,6 +14,29 @@ function json(file) {
 // the component folder, falling back to its destination path or name.
 const listing = json(path.join(root, 'mgu-repo.json'));
 assert.strictEqual(listing.schema, 1);
+// Validate the dependency graph in branch exports as well as the catalog.
+// Do not infer that the three packages are installed just because they exist.
+const integration = require('./cluster-render/files/styles_integration');
+const versions = integration.requires;
+const components = new Map(listing.components.map(c => [c.id, c]));
+assert.strictEqual(components.size, listing.components.length, 'duplicate Store component');
+for (const id of Object.keys(versions)) {
+    const entry = components.get(id);
+    assert(entry, 'missing Store component ' + id);
+    const manifest = entry.kind === 'app' ? 'mgu-app.json' : 'component.json';
+    assert.strictEqual(json(path.join(root, entry.path, manifest)).version, versions[id], id);
+    const author = path.join(root, entry.kind === 'app' ? 'apps' : 'native', id,
+        entry.kind === 'app' ? 'release.json' : 'component.json');
+    if (fs.existsSync(author)) assert.deepStrictEqual(json(author).requires, entry.requires, id);
+}
+assert.deepStrictEqual(components.get('robertn_waze_cluster').requires, {
+    'cluster-render': versions['cluster-render'], 'waze-on-cluster': versions['waze-on-cluster']
+});
+assert.strictEqual(components.get('waze-on-cluster').requires['cluster-render'], versions['cluster-render']);
+for (const id of Object.keys(versions))
+    for (const dep of Object.keys(components.get(id).requires))
+        assert(dep === 'mgu-deploy' || versions[dep], 'unexpected dependency ' + dep);
+
 for (const entry of listing.components) {
     const folder = path.join(root, entry.path);
     if (entry.kind === 'app') {

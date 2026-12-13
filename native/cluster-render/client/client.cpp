@@ -352,7 +352,7 @@ void Client::read_events()
         } else if (ev == "hosting") {
             if (on_hosting)
                 on_hosting(j["target"], j["into"], j["state"], j["reason"]);
-        } else if (ev == "host") {
+        } else if (ev == "host" || ev == "map_ready") {
             Host h;
             h.target = j["target"];
             h.into = j["into"];
@@ -365,6 +365,17 @@ void Client::read_events()
                 *ints[i] = (int)std::strtol(j[ik[i]].c_str(), nullptr, 10);
                 *sizes[i] = (unsigned)std::strtoul(j[sk[i]].c_str(), nullptr, 10);
             }
+            if (ev == "map_ready") {
+                h.placement_id = (uint32_t)std::strtoul(j["placement_id"].c_str(), nullptr, 10);
+                h.shown = true;
+                if (on_map_ready)
+                    on_map_ready(h);
+                if (fd_ < 0)
+                    return;
+                continue;
+            }
+            if (j.count("host_token"))
+                h.host_token = (uint32_t)std::strtoul(j["host_token"].c_str(), nullptr, 10);
             if (h.into.empty())
                 hosts.erase(h.target);
             else
@@ -532,6 +543,8 @@ std::vector<std::pair<std::string, std::string>> Client::fields(const char *op, 
     }
     if (lo.others_fps)
         kv.push_back({"others_fps", num(lo.others_fps)});
+    if (lo.host_token)
+        kv.push_back({"host_token", num(lo.host_token)});
     if (!lo.hosted.empty())
         kv.push_back({"hosted", json_quote(lo.hosted)});
     return kv;
@@ -1001,6 +1014,8 @@ std::string Client::host_json(const std::pair<std::string, std::string> &by, con
     std::vector<std::pair<std::string, std::string>> kv = {
         {"op", json_quote("host")}, by,             {"target", json_quote(h.target)}, {"x", num(h.x)},
         {"y", num(h.y)},            {"w", num(h.w)}, {"h", num(h.h)},                  {"shown", flag(h.shown)}};
+    if (h.placement_id && h.shown)
+        kv.push_back({"placement_id", num(h.placement_id)});
     if (h.hide)
         kv.push_back({"hide", "1"});
     if (h.src_w && h.src_h)
@@ -1113,12 +1128,15 @@ void Client::set(uint32_t ref, const LayerOptions &lo)
         return;
     const std::string target = it->second.lo.target;
     const unsigned others_fps = it->second.lo.others_fps;
+    const bool reset_token = it->second.lo.host_token && !lo.host_token;
     const bool hosted = !it->second.lo.hosted.empty();
     it->second.lo = lo;
     it->second.lo.target = target;
     std::vector<std::pair<std::string, std::string>> kv = fields("set", ref, it->second.lo);
     if (others_fps && !lo.others_fps)
         kv.push_back({"others_fps", "0"});   /* the request ends */
+    if (reset_token)
+        kv.push_back({"host_token", "0"});
     if (hosted && lo.hosted.empty())
         kv.push_back({"hosted", json_quote("")});   /* not the hosted picture any more */
     if (it->second.kind != "mesh")

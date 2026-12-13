@@ -2008,6 +2008,15 @@ void Compositor::host_decided(int target, LayerHost &lh, const LayerHost *winner
     }
     if (live || !lh.replacement_until)
         lh.last_live_hidden = live && !lh.host.shown;
+    // Renew on a new host request and after any break in ownership.
+    // Never let the old producer layer acknowledge a rapid A-B-A switch.
+    if (!live || !lh.host.shown || !lh.host.placement_id)
+        lh.host.token = 0;
+    else if (!lh.host.token) {
+        if (++next_host_token_ == 0)
+            ++next_host_token_;
+        lh.host.token = next_host_token_;
+    }
     lh.live = live;
     lh.why = why;
     lh.by = by;
@@ -2111,6 +2120,26 @@ const Compositor::LayerHost *Compositor::layer_host_of(int ti, const Entry &e) c
             return &lh;
     }
     return nullptr;
+}
+
+bool Compositor::map_picture(const LayerHost &host, Rect *applied) const
+{
+    if (!host.live || !host.host.token || !host.host.shown || host.replacement_until ||
+        slots_->status(host.into).state != TargetState::Shown)
+        return false;
+    for (const auto &kv : layers_) {
+        const Entry &e = kv.second;
+        const Layer &l = *e.layer;
+        if (l.params.host_token != host.host.token || e.owner == host.owner || l.target() != host.into ||
+            l.layer_kind() != LayerKind::Video || l.params.hosted != "map" || e.composited ||
+            !l.attached() || !l.params.visible || !l.on_display() || !l.ready(now_ms_) || !e.drawn ||
+            !e.flushed.drawn || e.flushed.opacity <= 0 || e.flushed.rect != l.params.rect ||
+            e.held || !e.error.empty() || !l.refusal().empty())
+            continue;
+        *applied = e.flushed.rect;
+        return true;
+    }
+    return false;
 }
 
 std::vector<Compositor::Hosted> Compositor::hosts() const

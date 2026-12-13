@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * Copyright (C) 2026 Robert Nisipeanu */
 #include "server.h"
+#ifndef CR_VERSION
+#define CR_VERSION "host"
+#endif
 
 #include "curves.h"
 #include "rectangle_geometry.h"
@@ -479,6 +482,16 @@ bool layer_params(const cr::Json &j, LayerParams *p, std::string *err)
             return false;
         }
         n.hosted = j.at("hosted");
+    }
+    if (j.count("host_token")) {
+        double token = 0;
+        if (!num(j, "host_token", 0, UINT32_MAX, &token, err))
+            return false;
+        if (std::floor(token) != token) {
+            *err = "host_token must be an integer";
+            return false;
+        }
+        n.host_token = (uint32_t)token;
     }
     n.pivot_x = n.pivot_x || j.count("px");
     n.pivot_y = n.pivot_y || j.count("py");
@@ -1144,6 +1157,37 @@ std::string Server::scene_reason(const Client &c, uint32_t layer) const
     return "scene";
 }
 
+// The media producer already supplies a fitted window on current releases.
+// Recheck the source aspect and the usable height on both create and move.
+// Keep a peer's one-pixel rounding so repeated moves never shrink the image.
+static bool media_fit(const TargetSpec &target, const VideoParams &vp, Rect *r, std::string *err)
+{
+    const uint32_t bottom = target.name == "panel" && target.height == 720
+                          ? 646 : target.height;
+    if ((target.name != "map" && target.name != "panel") ||
+        r->x < 0 || r->y < 0 || (uint32_t)r->x >= target.width || (uint32_t)r->y >= bottom) {
+        *err = "media outside display window";
+        return false;
+    }
+    const uint32_t w = std::min(r->w, target.width - (uint32_t)r->x);
+    const uint32_t h = std::min(r->h, bottom - (uint32_t)r->y);
+    uint32_t fw = w, fh = h;
+    const int64_t delta = (int64_t)w * vp.h - (int64_t)h * vp.w;
+    if (delta > (int64_t)vp.h / 2)
+        fw = (h * vp.w + vp.h / 2) / vp.h;
+    else if (-delta > (int64_t)vp.w / 2)
+        fh = (w * vp.h + vp.w / 2) / vp.w;
+    if (fw < 2 || fh < 2) {
+        *err = "media window too small";
+        return false;
+    }
+    r->x += (w - fw) / 2;
+    r->y += (h - fh) / 2;
+    r->w = fw;
+    r->h = fh;
+    return true;
+}
+
 bool Server::apply(Layer *l, const cr::Json &j, std::string *err)
 {
     /* A style moves many effect layers together. Validate the coordinates
@@ -1162,6 +1206,11 @@ bool Server::apply(Layer *l, const cr::Json &j, std::string *err)
     LayerParams p = l->params;
     if (!layer_params(j, &p, err))
         return false;
+    if (l->layer_kind() == LayerKind::Video && (j.count("x") || j.count("y") || j.count("w") || j.count("h"))) {
+        const VideoParams &vp = static_cast<VideoLayer *>(l)->video();
+        if (vp.media_bounds && !media_fit(slots_->targets()[l->target()], vp, &p.rect, err))
+            return false;
+    }
     // Repeated visibility notifications from a style do not change the
     // layer stack. Handle only a validated, visibility-only set here.
     if (effect && j.size() == 3 && j.count("ref") && j.count("op") && j.count("visible") &&
@@ -1244,12 +1293,13 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
     double v;
     if (kind == "video") {
         VideoParams vp;
+        vp.media_bounds = c.app == "mgu_browser_video";
         struct { const char *key; double lo, hi; double cur; } k[] = {
             {"vw", 64, 1920, (double)vp.w},           {"vh", 32, 720, (double)vp.h},
             {"fps", 0, 60, (double)vp.fps},           {"level_bits", 0, 3, (double)vp.level_bits},
             {"dirty_threshold", 0, 64, (double)vp.dirty_threshold},
             {"settle_ms", 0, 3600000, (double)vp.dirty_settle_ms},
-            {"pan_blocks", 0, 1, vp.pan_blocks ? 1.0 : 0.0}, {"stall_ms", 1000, 600000, (double)vp.stall_ms},
+            {"pan_blocks", 0, 1, vp.pan_blocks ? 1.0 : 0.0}, {"stall_ms", vp.media_bounds ? 500.0 : 1000.0, 600000, (double)vp.stall_ms},
             {"always_packed", 0, 1, vp.always_packed ? 1.0 : 0.0}, {"fresh_ms", 0, 1000, (double)vp.fresh_ms}, {"zoom", 100, 160, 100}};
         for (auto &e : k)
             if (!num(j, e.key, e.lo, e.hi, &e.cur, &err)) {
@@ -1267,6 +1317,10 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
         vp.always_packed = k[8].cur != 0;
         vp.fresh_ms = (int)k[9].cur;
         vp.zoom = (unsigned)k[10].cur;
+        if (vp.media_bounds && !media_fit(spec, vp, &lp.rect, &err)) {
+            error(c, "layer", ref, err);
+            return;
+        }
         id = comp_->add_video(c.id, target, lp, vp, now_ms, &err);
     } else if (kind == "image") {
         double iw = lp.rect.w, ih = lp.rect.h, fps = 30;
@@ -1390,6 +1444,8 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"targets", cr::json_quote(targets)},
                                  {"repeat", "1"},
                                  {"implementation", cr::json_quote("faster-ida")},
+                                 {"renderer_version", cr::json_quote(CR_VERSION)},
+                                 {"map_ready", "1"},
                                  {"solid_rects", "1"},
                                  {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"}, {"video_shape", "1"},
                                  {"host_edge", "1"},
@@ -2072,6 +2128,14 @@ void Server::op_host(Client &c, uint32_t ref, const cr::Json &j)
             refuse(err);
             return;
         }
+        if (h.shown && from.name == "map" && j.count("placement_id")) {
+            double id = 0;
+            if (!num(j, "placement_id", 1, INT32_MAX, &id, &err) || std::floor(id) != id) {
+                refuse("placement_id must be a positive 31-bit integer");
+                return;
+            }
+            h.placement_id = (uint32_t)id;
+        }
         h.turn_card = card != 0;
         h.mask.radius = (unsigned)radius;
         h.mask.feather = (unsigned)feather;
@@ -2489,7 +2553,7 @@ void Server::report(int64_t now_ms)
         for (const Compositor::Hosted &x : comp_->hosts()) {
             const Host &h = x.host;
             const std::string &name = slots_->targets()[x.target].name;
-            hosts_[name] = cr::json_object({{"ev", cr::json_quote("host")},
+            std::vector<std::pair<std::string, std::string>> fields{{"ev", cr::json_quote("host")},
                                             {"target", cr::json_quote(name)},
                                             {"into", cr::json_quote(slots_->targets()[x.into].name)},
                                             {"shown", h.shown ? "1" : "0"},
@@ -2501,7 +2565,10 @@ void Server::report(int64_t now_ms)
                                             {"src_x", std::to_string(h.src.x)},
                                             {"src_y", std::to_string(h.src.y)},
                                             {"src_w", std::to_string(h.src.w)},
-                                            {"src_h", std::to_string(h.src.h)}});
+                                            {"src_h", std::to_string(h.src.h) }};
+            if (h.token)
+                fields.emplace_back("host_token", std::to_string(h.token));
+            hosts_[name] = cr::json_object(fields);
         }
     }
     /* others_fps (PROTOCOL.md): who holds the others' videos, logged as it
@@ -2545,6 +2612,7 @@ void Server::report(int64_t now_ms)
         }
         if (c.host_gen != hosts_gen_) {
             c.host_gen = hosts_gen_;
+            c.pending_map = -1;
             for (auto it = c.host_sent.begin(); it != c.host_sent.end();) {
                 if (hosts_.count(it->first)) {
                     ++it;
@@ -2579,9 +2647,25 @@ void Server::report(int64_t now_ms)
                                                         {"state", cr::json_quote(lh.live ? "live" : "waiting")},
                                                         {"reason", cr::json_quote(lh.why)},
                                                         {"by", cr::json_quote(lh.by ? app_of(lh.by) : "")}});
+                if (lh.live && lh.host.token && lh.host.token != c.map_sent)
+                    c.pending_map = kv.first.first;
                 std::string &sent = c.hosting_sent[name];
                 if (sent != ev)
                     send(c, sent = ev);
+            }
+        }
+        if (c.pending_map >= 0) {
+            const auto &hosts = comp_->layer_hosts();
+            auto h = hosts.find({c.pending_map, c.id});
+            Rect box;
+            if (h != hosts.end() && comp_->map_picture(h->second, &box)) {
+                const Host &grant = h->second.host;
+                c.map_sent = grant.token;
+                c.pending_map = -1;
+                send(c, cr::json_object({{"ev", cr::json_quote("map_ready")}, {"target", cr::json_quote("map")},
+                                         {"placement_id", std::to_string(grant.placement_id)},
+                                         {"x", std::to_string(box.x)}, {"y", std::to_string(box.y)},
+                                         {"w", std::to_string(box.w)}, {"h", std::to_string(box.h)}}));
             }
         }
         if (c.target_sent.size() < ntargets)

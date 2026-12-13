@@ -237,6 +237,9 @@ struct Host {
     bool turn_card = false;   // a navigation card may accompany the video in a layer host
     VideoEdge edge;
     VideoMask mask;
+    // A client request id stays with its owner. Only the renderer's
+    // per-grant token is echoed by a cooperating video producer.
+    uint32_t placement_id = 0, token = 0;
 };
 
 class Compositor : public Scenes {
@@ -482,6 +485,8 @@ public:
     };
     /* By (hosted target, owner). */
     const std::map<std::pair<int, uint64_t>, LayerHost> &layer_hosts() const { return layer_hosts_; }
+    // A matching layer that has already flushed its first visible picture.
+    bool map_picture(const LayerHost &host, Rect *applied) const;
     struct Hosted {
         int target = 0, into = 0;   /* the hosted target, and the content's */
         Host host;
@@ -1070,6 +1075,7 @@ private:
     uint32_t next_id_ = 1;
     uint64_t seq_ = 0;
     uint64_t host_serial_ = 0;
+    uint32_t next_host_token_ = 0;
     std::map<std::pair<std::string, Evidence>, cld::LogEvery> share_logged_;   /* evidence() for a share, by target and kind */
     uint64_t status_gen_ = 1;
     bool arrangement_dirty_ = true;

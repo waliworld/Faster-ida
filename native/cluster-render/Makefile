@@ -120,6 +120,9 @@ run-text_gl_check: $(H)/text_gl_check
 	$(H)/text_gl_check
 
 test-js: $(H)/host_service $(H)/rectangle_geometry_dump
+	$(NODE) js/test/map_window.js
+	$(NODE) js/test/integration.js
+	$(NODE) js/test/lane_mesh.js $(H)/host_service
 	$(NODE) js/test/client_test.js $(H)/host_service
 	$(NODE) test/rectangle_client.js $(H)/rectangle_geometry_dump
 
@@ -327,6 +330,10 @@ $(T)/launch/%.o: %.cpp
 	@mkdir -p $(@D)
 	g++ $(LAUNCH_FLAGS) -MD -MP -c -o $@ $<
 
+$(T)/idrive7/src/server.o: src/server.cpp component.json
+	@mkdir -p $(@D)
+	g++ $(IDRIVE7_FLAGS) -DCR_VERSION='"$(VERSION)"' -MD -MP -c -o $@ $<
+
 $(T)/idrive7/src/main.o: src/main.cpp component.json
 	@mkdir -p $(@D)
 	g++ $(IDRIVE7_FLAGS) -DCR_VERSION='"$(VERSION)"' -MD -MP -c -o $@ $<
@@ -338,6 +345,10 @@ $(T)/idrive7/src/refused.o: src/refused.cpp component.json
 $(T)/idrive7/%.o: %.cpp
 	@mkdir -p $(@D)
 	g++ $(IDRIVE7_FLAGS) -MD -MP -c -o $@ $<
+
+$(T)/idrive8/src/server.o: src/server.cpp component.json
+	@mkdir -p $(@D)
+	g++ $(IDRIVE8_FLAGS) -DCR_VERSION='"$(VERSION)"' -MD -MP -c -o $@ $<
 
 $(T)/idrive8/src/main.o: src/main.cpp component.json
 	@mkdir -p $(@D)

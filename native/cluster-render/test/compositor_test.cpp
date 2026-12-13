@@ -450,6 +450,55 @@ static void hosted_exact_bounds()
     ok("hosted bounds: byte-exact after 64 scattered luma and chroma updates", match);
 }
 
+static void hosted_motion_bands()
+{
+    const uint32_t w = 916, h = 602;
+    VideoParams vp;
+    vp.w = w;
+    vp.h = h;
+    vp.fps = vp.level_bits = vp.dirty_threshold = 0;
+    crk::UploadPacer pacer(1024 * 1024);
+    FakeGraph graph;
+    VideoLayer video(1, 0, 1, pacer, 1, 2, vp, 0);
+    video.params.hosted = "map";
+    video.params.rect = R(500, 62, w, h);
+    std::string err;
+    ok("moving bands: attach", video.attach(&graph, 0, &err));
+    video.arrange(true, 0);
+    std::vector<uint8_t> atlas((size_t)w * crk::atlas_height(h), 128);
+    std::vector<uint8_t> expected(crk::block_bytes(w, h));
+    auto update = [&](int frame, bool fail) {
+        const int at = 1 + frame * 2000;
+        if (frame) {
+            std::fill(atlas.begin() + 100 * w, atlas.begin() + 500 * w, 20 * frame);
+            pacer.ready(at);
+            pacer.spend(pacer.allowance() - 1);
+        }
+        video.offer(atlas.data(), at);
+        uint64_t before = graph.flushed_bytes + graph.written;
+        if (video.stage(at) != Stage::Wrote) return uint64_t(0);
+        graph.fail_flush = fail;
+        video.committed(graph.flush(at), at);
+        if (frame && !fail) {
+            crk::pack_blocks(atlas.data(), w, h, expected.data(), 1);
+            bool exact = false;
+            for (const auto &item : graph.shown.quads) {
+                const auto &q = item.second;
+                auto t = q.textures.find("u_image");
+                if (q.visible && t != q.textures.end() && graph.shown.buffers.at(t->second).px == expected)
+                    exact = true;
+            }
+            ok("moving bands: every visible packed byte matches a complete repack", exact);
+        }
+        return graph.flushed_bytes + graph.written - before;
+    };
+    ok("moving bands: first picture exact", update(0, false) == atlas.size());
+    ok("moving bands: seed both banks", update(1, false) == expected.size() && update(2, false) == expected.size());
+    ok("moving bands: only changed rows uploaded", update(3, false) == 100 * w * 2);
+    ok("moving bands: rejected flush", update(4, true) > 0);
+    ok("moving bands: retry refreshes the entire failed bank", update(5, false) == expected.size());
+}
+
 static void sparse_exact_rows()
 {
     const uint32_t w = 128, h = 128, ah = crk::atlas_height(h);
@@ -4348,6 +4397,7 @@ int main()
     video_basics();
     sparse_exact_rows();
     hosted_exact_bounds();
+    hosted_motion_bands();
     packed_motion();
     partial_motion();
     always_packed();

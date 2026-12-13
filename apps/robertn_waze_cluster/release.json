@@ -1,8 +1,8 @@
 {
   "build": "node tools/build.js",
   "requires": {
-    "cluster-render": "1.9.20",
-    "waze-on-cluster": "1.16.18"
+    "cluster-render": "1.9.23",
+    "waze-on-cluster": "1.16.20"
   },
   "uninstallable": true,
   "mguHmi": [

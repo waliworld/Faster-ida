@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.24
+
+- Require Cluster renderer 1.9.23 and Phone map service 1.16.20 for a matched Store update.
+- Report the connected phone service in the app log. Invalidate stale or unusable media windows on hide and support aspect-fitted placement events. Beem-Net remains optional.
+- Keep the selected phone size. Standard uses less upload capacity during full-field motion. Large can show more detail when the phone supplies it.
+
 ## 1.7.23
 
 - All options opens an in-app page with centered 70%, 85% and 100% presets. The iDrive settings list is still available there.

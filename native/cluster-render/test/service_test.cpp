@@ -1367,6 +1367,47 @@ static bool has(const std::vector<std::string> &m, const std::string &s)
     return false;
 }
 
+static void media_window()
+{
+    Rig r;
+    cr::Client a("mgu_browser_video", r.path);
+    Events ea;
+    ea.wire(a);
+    r.clients = {&a};
+    cr::LayerOptions lo;
+    lo.target = "panel";
+    lo.w = 1920;
+    lo.h = 720;
+    cr::VideoOptions vo;
+    vo.w = 320;
+    vo.h = 180;
+    vo.fps = 60;
+    vo.stall_ms = 500;
+    const uint32_t id = a.video(lo, vo);
+    std::vector<uint8_t> pixels(320 * 270, 100);
+    auto placed = [&](int x, int y, unsigned w, unsigned h) {
+        FakeGraph *g = r.gpu.graph("panel");
+        if (g) for (const auto &item : g->shown.quads) {
+            const auto &q = item.second;
+            if (q.visible && q.textures.count("u_image") && q.r == Rect{x, y, w, h}) return true;
+        }
+        return false;
+    };
+    r.pump(50);
+    a.frame(id, pixels.data(), pixels.size(), 1);
+    r.pump(200);
+    ok("media: accepts 500ms expiry and fits above lower strip", ea.errors.empty() && placed(386, 0, 1148, 646));
+    lo.x = 500;
+    lo.y = 100;
+    lo.w = 640;
+    lo.h = 480;
+    a.set(id, lo);
+    r.pump(150);
+    ok("media: recenters on move without another image", ea.errors.empty() && placed(500, 160, 640, 360));
+    r.pump(350);
+    ok("media: expires when the producer stops", ea.layer[id] != "shown");
+}
+
 static void repeats()
 {
     const std::vector<uint8_t> f1 = atlas(1);
@@ -5777,6 +5818,7 @@ int main()
     loss_guard();
     loss_guard_hud_move();
     shader_pacing();
+    media_window();
     repeats();
     fresh_frames();
     fresh_frames_give_way();

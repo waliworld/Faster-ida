@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.16.20
+
+- Echo the renderer's active placement token when the hosted map is created or moved, allowing the requesting style to distinguish a real picture from the earlier window status.
+- Identify the running Faster-ida service in status. Keep the existing map source, saved size, quality and upload limits.
+
 ## 1.16.19
 
 - Show an explicit roundabout exit number where space allows and a short, confirmed follow-on turn on the two-line CarPlay card. Clear the second cue on stale data, a reroute or a list change.

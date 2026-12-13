@@ -1289,3 +1289,9 @@ An app that bundles its client must include the updated
 `cluster_render_client.js` and `scene.js` to use compact submissions. This
 optimization reduces client-to-renderer geometry traffic. It does not
 change the cluster upload budget or the map's resolution.
+
+### Confirming a direct hosted map
+
+Faster-ida 1.9.23 adds `renderer_version` and `map_ready:1` to hello. A shown layer host of map may include a positive 31-bit `placement_id`. Give each new placement a fresh ID. A live grant gives the producer a `host_token` to echo on its hosted video layer and move updates. The requester receives one `map_ready` event with target, placement_id, x, y, w and h after a matching direct picture is drawn and flushed. Discard stale IDs and invalidate on loss. Older hosts need no changes. See the [handoff and fallback rules](../../docs/styles-integration.md).
+
+The mgu_browser_video producer may request a 500 ms stall timeout. Its map or panel video fits inside the destination rectangle and above the lower strip on the 720-row panel. Other clients retain the 1000 ms minimum.

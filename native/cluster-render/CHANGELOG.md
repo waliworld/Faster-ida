@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.9.23
+
+- Confirm requested map placement after a matching picture flushes. Expose renderer identity and version. Supply the MGU Styles install and navigation helpers.
+- Skip unchanged top and bottom rows of the destination bank during packed map motion. Retry failed uploads in full.
+- Accept Beem-Net's 500 ms timeout, fit its video inside the requested window above the reserved strip and narrow its partial writes.
+
 ## 1.9.22
 
 - Keep small changes to hosted maps sharp by sending the changed area before resorting to motion compression. Speed up motion packing on supported CPUs.

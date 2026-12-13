@@ -244,6 +244,8 @@ class ClusterRender extends EventEmitter {
         this.blocked = false;
         this.inbuf = Buffer.alloc(0);
         this.implementation = '';
+        this.rendererVersion = '';
+        this.mapReady = false;
         this.solidRects = false;
         this.backend = '';
         this.targets = '';
@@ -268,6 +270,8 @@ class ClusterRender extends EventEmitter {
         if (this.sock) this.sock.destroy();
         this.sock = null;
         this.ready = false;
+        this.mapReady = false;
+        this.rendererVersion = '';
         this._releaseFpsCap();
         this._releaseQuarantine();
     }
@@ -296,6 +300,8 @@ class ClusterRender extends EventEmitter {
             this.sock = null;
             this.ready = false;
             this.connected = false;
+            this.rendererVersion = '';
+            this.mapReady = false;
             this.pendingFrames.clear();
             this._releaseFpsCap();
             this._releaseQuarantine();
@@ -373,6 +379,8 @@ class ClusterRender extends EventEmitter {
     _event(ev) {
         if (ev.ev === 'hello') {
             this.implementation = ev.implementation || '';
+            this.rendererVersion = ev.renderer_version || '';
+            this.mapReady = ev.map_ready === 1;
             this.solidRects = ev.solid_rects === 1;
             this.backend = ev.backend;
             this.targets = ev.targets;
@@ -435,6 +443,11 @@ class ClusterRender extends EventEmitter {
             this.emit('refused', ev.op, ev.ref, ev.reason, ev.line);
         } else if (ev.ev === 'status') {
             this.emit('status', ev.text);
+        } else if (ev.ev === 'map_ready') {
+            const active = this.layerHosts.get(ev.target);
+            if (this.ready && this.mapReady && active && active.msg.shown && active.msg.placement_id &&
+                active.msg.placement_id === ev.placement_id)
+                this.emit('map_ready', ev.target, ev);
         } else if (ev.ev === 'hosting') {
             this.emit('hosting', ev.target, ev);   /* this app's host from layers: ev.state live or waiting, ev.reason */
         } else if (ev.ev === 'host') {
@@ -812,6 +825,7 @@ class ClusterRender extends EventEmitter {
             !fits(box.src_x === undefined ? 0 : box.src_x, box.src_y === undefined ? 0 : box.src_y,
                 box.src_w, box.src_h, 1088, 480)) return false;
         box.target = 'map';
+        if (this.mapReady && !hidden) box.placement_id = o.placement_id;
         box.turn_card = o.turn_card;
         if (!hidden && this.hostMask) {
             box.mask_radius = o.mask_radius == null ? (wide ? 180 : 0) : o.mask_radius;
@@ -870,6 +884,8 @@ class ClusterRender extends EventEmitter {
         m.shown = flag(opts.shown !== false);
         /* with shown false, hidden while into is on screen, not shown on the target's own slot */
         if (opts.hide) m.hide = 1;
+        if (m.into && m.target === 'map' && m.shown && Number.isInteger(opts.placement_id) &&
+            opts.placement_id > 0 && opts.placement_id <= 0x7fffffff) m.placement_id = opts.placement_id;
         /* the part: all four with src_w and src_h, else none (all of it), as the C++ client */
         if (opts.src_w && opts.src_h) {
             m.src_x = opts.src_x || 0;

@@ -81,6 +81,7 @@ struct VideoParams {
     int fresh_ms = 0;
     unsigned zoom = 100;
     bool trim_exact_rows = false;    /* leave identical edge rows unwritten on a partial exact update */
+    bool media_bounds = false;       /* fit Beem-Net video even outside a host */
 };
 
 /* A host's edge (PROTOCOL.md "host"): the picture's rows kEdgeInset in
@@ -266,6 +267,7 @@ protected:
     int atlas_buf_ = 0;
     int block_buf_[2] = {0, 0};
     int block_bank_ = 0;
+    bool bank_known_[2] = {};    /* exact inactive bank bytes in rect_scratch_ */
     bool blocks_shown_ = false, opaque_ = false;
 
 private:

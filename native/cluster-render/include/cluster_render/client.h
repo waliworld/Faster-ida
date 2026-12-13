@@ -66,6 +66,7 @@ struct LayerOptions {
      * (PROTOCOL.md "Hosting from layers"); empty: none. Sent when set,
      * and with set() also when it goes back to empty. */
     std::string hosted;
+    uint32_t host_token = 0;   // map producer echoes its current renderer grant
     float opacity = 1.0f;
     /* Video, image and effect layers: turned (degrees clockwise) and scaled about
      * the pivot, in pixels from the layer's top-left (its centre unless
@@ -273,11 +274,13 @@ struct Host {
     unsigned edge_top = 0, edge_bottom = 0, edge_fade = 0, edge_dim = 0, edge_blur = 0;
     unsigned mask_radius = 0, mask_feather = 0;
     bool turn_card = true;   // layers permit the navigation card; absent from older host events: false
+    uint32_t host_token = 0;  // producer-side echo
+    uint32_t placement_id = 0; // requester-side id
     bool operator==(const Host &o) const
     {
         return target == o.target && into == o.into && x == o.x && y == o.y && w == o.w && h == o.h &&
                src_x == o.src_x && src_y == o.src_y && src_w == o.src_w && src_h == o.src_h && shown == o.shown &&
-               hide == o.hide && turn_card == o.turn_card &&
+               hide == o.hide && turn_card == o.turn_card && host_token == o.host_token && placement_id == o.placement_id &&
                edge_top == o.edge_top && edge_bottom == o.edge_bottom && edge_fade == o.edge_fade &&
                edge_dim == o.edge_dim && edge_blur == o.edge_blur &&
                mask_radius == o.mask_radius && mask_feather == o.mask_feather;
@@ -482,6 +485,8 @@ public:
      * empty), from the service's host events; hosts holds the targets
      * hosted now, by name (none while not connected). */
     std::function<void(const Host &h)> on_host;
+    // First committed direct video quad for this client's requested map.
+    std::function<void(const Host &h)> on_map_ready;
     /* This client's host from layers of target (host(const Host &)): state
      * "live", or "waiting" with the reason (PROTOCOL.md "hosting"). */
     std::function<void(const std::string &target, const std::string &into, const std::string &state,
