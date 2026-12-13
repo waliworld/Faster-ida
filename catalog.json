@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "commit": "cb50d574b05d7455e12556cc83b8ca633b8cbe4a",
+  "commit": "b6c578ff897e63d8914e87551df482080eaf30c0",
   "components": [
     {
       "id": "cluster-render",
@@ -157,13 +157,13 @@
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
-      "description": "Adjust map size, shape and placement in iDrive. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.18",
+      "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
+      "version": "1.7.19",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.18.tgz",
-        "size": 224856,
-        "sha256": "85c382a7f41e184e084c6edff5a4c42c75b1a09d839eeefe11b87bf37f326030",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b2d7af76d8dbe94671ed349f32a21d21605dfad2/store-assets/robertn_waze_cluster@1.7.18.tgz"
+        "name": "robertn_waze_cluster@1.7.19.tgz",
+        "size": 972276,
+        "sha256": "87333661702d885608f785176f0f1abf3fa263f6fa9aebca7630119a0201e262",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b6c578ff897e63d8914e87551df482080eaf30c0/store-assets/robertn_waze_cluster@1.7.19.tgz"
       },
       "build": "unit",
       "requires": {
@@ -307,7 +307,7 @@
       },
       "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.18"
+      "highest": "1.7.19"
     },
     {
       "id": "waze-on-cluster",
