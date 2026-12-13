@@ -2805,6 +2805,10 @@ function accept(sock) {
         if (sock._initTimer) { clearTimeout(sock._initTimer); sock._initTimer = null; }
         clients = clients.filter(function (c) { return c !== sock; });
     });
+    // Send identity before logs and without starting a status poll. Short
+    // profile connections can verify the service before writing anything.
+    reply(sock, { ev: 'identity', service_provider: 'faster-ida', service_implementation: 'faster-ida',
+        service_version: '1.16.25', service_build: '44e68ce17e87f8f17c9c7b0814e68dce012faddc' });
     /* The backlog, then the current state after a brief delay so short-lived
      * one-shot clients (e.g. profile updates) do not trigger a status poll. */
     logLines.forEach(function (l) { reply(sock, { ev: 'log', line: l }); });

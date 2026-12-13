@@ -99,6 +99,20 @@ for (const file of [path.join(settingsApp, 'logs_control.js'), phoneFile('logs.j
 for (const file of [controller, phoneFile('waze-on-cluster')]) {
     assert(fs.readFileSync(file).includes('maps_exclusive'), file + ' lacks MGU Maps ownership support');
 }
+// Run this in branch-only exports as well as complete checkouts.
+const pair = require('./cluster-render/files/cluster_render_client').RELEASE;
+assert.strictEqual(pair.phone, versions['waze-on-cluster']);
+assert.strictEqual(pair.renderer, versions['cluster-render']);
+assert(/^[a-f0-9]{40}$/.test(pair.build));
+for (const file of [controller, phoneFile('patchd.js'), phoneFile('waze-on-cluster')]) {
+    const data = fs.readFileSync(file);
+    assert(data.includes(pair.build) && data.includes(pair.phone), 'wrong phone identity in ' + file);
+}
+for (const name of ['cluster-render-idrive7','cluster-render-idrive8']) {
+    const data = fs.readFileSync(path.join(root, components.get('cluster-render').path, 'files', name));
+    for (const field of [pair.build, pair.renderer, pair.phone, 'waiting_shaders', 'hidden_free'])
+        assert(data.includes(field), 'missing ' + field + ' in ' + name);
+}
 console.log('Store branch package inputs verified');
 
 // Branch updates can be staged before the commit-pinned HTTPS catalog exists.
@@ -138,6 +152,7 @@ if (process.argv.includes('--catalog')) {
     if (fs.existsSync(buildHeader)) {
         const match = fs.readFileSync(buildHeader, 'utf8').match(/#define FASTER_BUILD_ID "([a-f0-9]{40})"/);
         assert(match, 'Set the release source revision before packaging');
+        assert.strictEqual(match[1], pair.build);
         for (const binary of ['cluster-render-idrive7', 'cluster-render-idrive8', 'waze-on-cluster']) {
             const id = binary.startsWith('cluster-render-') ? 'cluster-render' : 'waze-on-cluster';
             const data = fs.readFileSync(path.join(root, components.get(id).path, 'files', binary));

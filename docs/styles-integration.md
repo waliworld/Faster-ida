@@ -4,13 +4,13 @@
 
 In MGU Store refresh **waliworld/Faster-ida → main** and update **MGU Maps** while parked. Follow the Store's restart instructions. Use one renderer and one phone service. The normal renderer includes the compact mesh path. No Scene Lab, selector or second renderer is needed.
 
-To include the new CarPlay default in an MGU Styles release, merge these minimums into its Store requirements and keep any other existing requirements. The direct notification protocol still works with Phone map service 1.16.21 and Maps on cluster 1.7.25.
+For the release that adopts verified startup, merge these minimums into the MGU Styles Store requirements. Keep its other dependencies and update the bundled client in the same release.
 
 ```json
 {
-  "cluster-render": "1.9.26",
-  "waze-on-cluster": "1.16.24",
-  "robertn_waze_cluster": "1.7.28"
+  "cluster-render": "1.9.27",
+  "waze-on-cluster": "1.16.25",
+  "robertn_waze_cluster": "1.7.29"
 }
 ```
 
@@ -24,15 +24,40 @@ Use the renderer's bundled [client](../native/cluster-render/js/cluster_render_c
 
 ```js
 const integration = require('./styles_integration');
-const result = integration.check(installedRows, cr, phoneStatus);
+const result = integration.checkFamily(stylesVersion, installedRows, cr, phoneStatus);
 ```
 
 - Pass actual installed rows with id, version and optional repository in owner/name format. Never pass the list of available downloads. If inventory is unavailable, pass null. Each required ID is reported as ok, missing, update, conflict, provider or unknown.
 - Use the existing renderer connection and current phone service status from the active integration. Pass null on disconnect. The map control socket is single-owner. Do not take it from Maps or Beem-Net for a diagnostic.
 - The renderer hello reports implementation, renderer_version and map_ready. The phone status reports service_implementation and service_version. The Maps app logs the phone identity once per connection or change.
-- On the 1.9.26 and 1.16.24 pair, the renderer hello supplies provider and build_id (cr.provider and cr.buildId). Phone status and map_source supply service_provider and service_build. Both providers should be faster-ida. Both build strings should match the [source revision](https://github.com/waliworld/Faster-ida/commit/98524bbc36c11d673966571047b32af164f93f3f) for this release. The matchedBuild flag checks equal valid revisions on a compatible live pair. Compare with the expected revision separately when identifying a specific release.
+- On the 1.9.27 and 1.16.25 pair, the renderer hello supplies provider and build_id (cr.provider and cr.buildId). Phone status and map_source supply service_provider and service_build. Both providers should be faster-ida. Both build strings should match the [source revision](https://github.com/waliworld/Faster-ida/commit/44e68ce17e87f8f17c9c7b0814e68dce012faddc) for this release. The matchedBuild flag checks equal valid revisions on a compatible live pair. Compare with the expected revision separately when identifying a specific release.
 - A [Store alias](mgu-maps-install.md) is a separate installation. A per-car release can require its actual ID after checking its owner and version, alongside the same two required tools. Never infer the owner from a suffix. The default inventory check remains conservative and looks for the canonical ID.
-- verified requires all three installation rows and both compatible live services. A version by itself cannot prove which service is active. Identity fields are compatibility hints, not cryptographic attestation. Missing inventory need not interrupt ordinary gauge rendering.
+- Pass the running Styles package version. The Styles minimum is 3.30.15, the last confirmed release baseline. The existing three-helper check is also available through integration.check. The four-component result requires a supported Styles version, all three installation rows, an approved handshake, both live native versions matching their installed versions and equal build IDs. Missing inventory is unknown. An inactive phone means the full check cannot yet pass. Use this for diagnostics, never as the condition for starting gauges.
+- The handshake checks compatibility. The build string is self-reported. Use Store package hash checks during installation.
+
+## Start and reconnect
+
+Register listeners before connecting. On every connection the JS client sends only hello until the renderer matches the bundled pair. A valid connection replays the latest kept state once and emits verified(pair), then ready. Start the gauges on ready without waiting for a phone, inventory read or timer. On mismatch(reason) ask for an update on the head unit and keep the BMW cluster available. Clear old callbacks and requests on disconnected. The C++ client checks the same native release before replay. A rejected phone publisher cannot supply map dimensions. A source conflict or withdrawal invalidates its current placement.
+
+For a rolling upgrade, distribute the Styles client first with explicit adjacent pairs in the optional third ClusterRender constructor argument. Each entry has renderer, phone and build properties copied from verified release metadata. Never learn an allowed build from the peer being checked. Only approved native releases at or above these floors can be added. Without that list the client requires its bundled pair. The phone and renderer must always be updated together. Each Store release of the tools that changes the build ID also needs a refreshed client or preapproval in Styles.
+
+## Switch without guessing the shader queue
+
+Call cr.requestCapacity(false) once before a switch. A positive ticket identifies the response on the capacity event. Zero means unavailable. Save a switch generation and ignore older replies. The latest request replaces earlier requests on this connection. Capacity is a snapshot and other clients may consume it. Preserve refusal handling for “too many layers”.
+
+| Field | Meaning |
+|---|---|
+| hidden_free | Additional hidden panel effects that fit both client and global limits |
+| regular_free | Existing staged layers that could become regular before releasing old ones |
+| regular_add | Additional ordinary layers that fit all slot limits |
+| total, mine, regular | Global use, this client's total including canvas children, and its regular use |
+| pixel_bytes_free | Remaining shared pixel bytes |
+| waiting_shaders | This client's layers held by shader pacing, including hidden layers |
+| unattached_effects, failed_layers | Effects without a graph attachment and layers with an attachment error, counted separately from pacing |
+
+Stage only what fits. After the last staged write call cr.requestCapacity(true). If waiting_shaders is positive, a second event with the same ticket follows when pacing clears. Keep the old style until replacements are ready. Check layer errors and required assets too. Zero waiting does not prove presentation. If the scene cannot attach, cancel or defer the switch with a bounded recovery path. Never loop on a timer to poll capacity. Keep the startup message first in creation order and keep BC, color and zoom changes in place.
+
+The 16-shader burst and 125 ms refill are shared across clients and targets. Hidden effects on an attached scene can spend tokens. The defaults stay at 64 regular per client, up to 16 extra hidden panel effects, 96 globally and 16 MiB of shared pixel storage.
 
 ## Receive the phone size before placing the map
 

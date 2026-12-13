@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.29
+
+- Verify the phone service and its settings connection before sending controls or driver profile changes. Show Update needed for a mixed installation.
+- Keep the original app blocked, preserve media handoff and leave the saved map size and position unchanged.
+
 ## 1.7.28
 
 - Use MGU Maps for live and saved changes. A second Store installation displays a reminder to close the original Maps on cluster.

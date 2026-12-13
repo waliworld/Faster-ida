@@ -16,9 +16,13 @@ of the old entry.
 
 | Installed component | Faster-ida version | Store ID |
 |---|---|---|
-| MGU Maps | 1.7.28 | `robertn_waze_cluster` on a standard install |
-| Phone map service | 1.16.24 | `waze-on-cluster` |
-| Cluster renderer | 1.9.26 | `cluster-render` |
+| MGU Maps | 1.7.29 | `robertn_waze_cluster` on a standard install |
+| Phone map service | 1.16.25 | `waze-on-cluster` |
+| Cluster renderer | 1.9.27 | `cluster-render` |
+
+## Update the three components together
+
+The renderer and phone service check each other's release before showing a map. MGU Maps also checks its settings service, including during driver changes. If a component is missing or out of date, finish all three updates and follow the Store restart prompt while parked. An older app that bundles a renderer client must adopt the new client to get its startup protection. The head-unit settings page remains available independently of cluster output.
 
 ## Regular installation or update
 
@@ -61,8 +65,8 @@ Maps on cluster service 0.16.6 and Maps on cluster app 0.7.1.
 ### Keep the original app and add MGU Maps
 
 1. Add [the two shared tools](https://raw.githubusercontent.com/waliworld/Faster-ida/main/move-services.json).
-   Choose the **tool** `waze-on-cluster` 1.16.24. The Store should plan the
-   renderer 1.9.26 first. Confirm that both updates completed and follow
+   Choose the **tool** `waze-on-cluster` 1.16.25. The Store should plan the
+   renderer 1.9.27 first. Confirm that both updates completed and follow
    any restart instructions. This feed contains no app.
 2. Re-add `robertnisipeanu/idrive-apps` on its original **Releases**
    channel. Leave the tools feed in place for future Faster-ida updates.
@@ -81,7 +85,7 @@ can vary. The paid catalog is managed separately.
 ### Upgrade the existing Maps entry for standard MGU Styles dependencies
 
 1. Add [the full upgrade](https://raw.githubusercontent.com/waliworld/Faster-ida/main/move-to-faster.json).
-   Choose the **app** `robertn_waze_cluster` 1.7.28. The plan should include
+   Choose the **app** `robertn_waze_cluster` 1.7.29. The plan should include
    the renderer, phone service and app in that order. This replaces the
    original Maps interface under its existing ID.
 2. Confirm all three versions, follow any restart prompt and re-add the

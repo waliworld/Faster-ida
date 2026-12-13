@@ -176,7 +176,7 @@ const MOVES = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 /* One newline-delimited-JSON stream socket, reconnecting while open.
  * link: 'down' | 'up' | 'absent' (ENOENT) | 'refused' (ECONNREFUSED) | 'failed'.
  * Emits 'connect' and 'close'; each parsed object goes to onMessage(msg). */
-const PHONE_BUILD = '98524bbc36c11d673966571047b32af164f93f3f';
+const PHONE_BUILD = '44e68ce17e87f8f17c9c7b0814e68dce012faddc';
 function phoneIdentity(msg) {
     return msg.service_provider === 'faster-ida' && msg.service_implementation === 'faster-ida' &&
         msg.service_version === '1.16.25' && msg.service_build === PHONE_BUILD;

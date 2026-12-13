@@ -58,7 +58,7 @@ const PROTO = 1;
 // Bundled with the Store release. A Styles installer can also provide
 // approved adjacent native pairs while rolling out its next catalog.
 const RELEASE = Object.freeze({ renderer: '1.9.27', phone: '1.16.25',
-    build: '98524bbc36c11d673966571047b32af164f93f3f' });
+    build: '44e68ce17e87f8f17c9c7b0814e68dce012faddc' });
 
 function rendererMismatch(ev, releases) {
     if (ev.proto !== PROTO) return 'protocol';

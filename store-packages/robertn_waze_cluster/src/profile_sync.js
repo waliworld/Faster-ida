@@ -52,7 +52,7 @@
 
 const EventEmitter = require('events');
 const net = require('net');
-const { RENDER_PATH, PATCH_PATH, renderCommands, MapsSocket } = require('./waze_cluster_control.js');
+const { RENDER_PATH, PATCH_PATH, renderCommands, MapsSocket, phoneIdentity } = require('./waze_cluster_control.js');
 
 const POLL_MS = 1000;
 /* Backoff multipliers over POLL_MS when no user is signed in or reads fail:
@@ -249,10 +249,8 @@ function askOnce(path, obj, done, ms) {
         };
         const timer = setTimeout(() => finish(null), ms);
         s.setEncoding('utf8');
-        s.on('connect', () => {
-            linked = true;
-            s.write(JSON.stringify(obj) + '\n');
-        });
+        let identified = false;
+        s.on('connect', () => { linked = true; });
         s.on('data', (chunk) => {
             buf += chunk;
             let i;
@@ -264,6 +262,12 @@ function askOnce(path, obj, done, ms) {
                     /* not ours */
                 }
                 buf = buf.slice(i + 1);
+                if (!identified) {
+                    if (!msg || msg.ev !== 'identity' || !phoneIdentity(msg)) return finish(null);
+                    identified = true;
+                    s.write(JSON.stringify(obj) + '\n');
+                    continue;
+                }
                 if (msg && done(msg)) {
                     finish(msg);
                     return;

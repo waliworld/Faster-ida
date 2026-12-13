@@ -176,11 +176,18 @@ const MOVES = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 /* One newline-delimited-JSON stream socket, reconnecting while open.
  * link: 'down' | 'up' | 'absent' (ENOENT) | 'refused' (ECONNREFUSED) | 'failed'.
  * Emits 'connect' and 'close'; each parsed object goes to onMessage(msg). */
+const PHONE_BUILD = '44e68ce17e87f8f17c9c7b0814e68dce012faddc';
+function phoneIdentity(msg) {
+    return msg.service_provider === 'faster-ida' && msg.service_implementation === 'faster-ida' &&
+        msg.service_version === '1.16.25' && msg.service_build === PHONE_BUILD;
+}
+
 class LineSocket extends EventEmitter {
     constructor(options) {
         super();
         const o = options || {};
         this.path = o.path;
+        this._requireIdentity = !!o.requireIdentity;
         this.retryMs = o.retryMs || RETRY_MS;
         this._log = o.log || { info() {}, warn() {} };
         this._onMessage = o.onMessage || function () {};
@@ -263,9 +270,10 @@ class LineSocket extends EventEmitter {
         socket.on('connect', () => {
             if (this._socket === socket) {
                 this._log.info(`connected to ${this.path}`);
-                this.link = 'up';
+                this.incompatible = false;
                 this.linkCode = null;
-                this.emit('connect');
+                this.link = this._requireIdentity ? 'checking' : 'up';
+                if (!this._requireIdentity) this.emit('connect');
             }
         });
         socket.on('data', (chunk) => {
@@ -317,6 +325,18 @@ class LineSocket extends EventEmitter {
                 this._log.warn(`bad line from ${this.path}: ${line.slice(0, 80)}`);
             }
             if (msg) {
+                if (this._requireIdentity && this.link !== 'up') {
+                    if (this.link !== 'checking') continue;
+                    if (msg.ev !== 'identity' || !phoneIdentity(msg)) {
+                        this.link = 'incompatible';
+                        this.incompatible = true;
+                        this.emit('incompatible');
+                    } else {
+                        this.link = 'up';
+                        this.emit('connect');
+                    }
+                    continue;
+                }
                 for (let i = 0; i < this._waiters.length; i += 1) {
                     if (this._waiters[i].done(msg)) {
                         const w = this._waiters.splice(i, 1)[0];
@@ -461,7 +481,7 @@ class MapsSocket extends LineSocket {
         this._onMessage = (msg) => {
             if (msg.ev !== 'status') return;
             if (msg.reason === 'busy') {
-                if (msg.maps_priority === 1 && !this._claimed) {
+                if (msg.maps_priority === 1 && msg.maps_exclusive === 1 && phoneIdentity(msg) && !this._claimed) {
                     this._claim();
                     return; // the new owner receives a full status next
                 }
@@ -471,8 +491,7 @@ class MapsSocket extends LineSocket {
                 // The passive unsupported-car service has no ownership
                 // capability. Preserve its diagnosis without enabling writes.
                 if (msg.state === 'unsupported') return notify(msg);
-                if (msg.maps_exclusive !== 1 || msg.maps_priority !== 1 || msg.service_provider !== 'faster-ida' ||
-                    msg.service_implementation !== 'faster-ida') {
+                if (msg.maps_exclusive !== 1 || msg.maps_priority !== 1 || !phoneIdentity(msg)) {
                     if (!this.incompatible) {
                         this.incompatible = true;
                         this._log.warn('MGU Maps requires the Faster-ida Phone map service');
@@ -535,6 +554,7 @@ class WazeClusterControl extends EventEmitter {
             onMessage: (msg) => this._onRender(msg)
         });
         this.patch = new LineSocket({
+            requireIdentity: true,
             path: o.patchPath || PATCH_PATH,
             retryMs: o.retryMs,
             log: this._log,
@@ -554,6 +574,7 @@ class WazeClusterControl extends EventEmitter {
         this.render.on('connect', reset);
         this.render.on('incompatible', reset);
         this.render.on('close', reset);
+        this.patch.on('incompatible', () => { this._forget(); this.emit('change'); });
         this.patch.on('connect', () => { this._forget(); this.emit('change'); });
         this.patch.on('close', () => { this._forget(); this._restartRequested = false; this.emit('change'); });
     }
@@ -1845,7 +1866,7 @@ class WazeClusterControl extends EventEmitter {
 }
 
 module.exports = {
-    WazeClusterControl, LineSocket, MapsSocket,
+    WazeClusterControl, LineSocket, MapsSocket, phoneIdentity, PHONE_BUILD,
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
     SIZE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS, CLUSTER_SIZE_STEPS, CLUSTER_POSITION_COUNT, renderCommands
 };

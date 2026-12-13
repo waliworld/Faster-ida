@@ -1303,3 +1303,10 @@ The 1.9.24 hello adds `map_source:1`. Send `{"op":"watch_map_source","on":1}` on
 The cluster phone feed publishes `op:map_source` with service_version, source_w, source_h and native_large. Width and height describe the decoded map bounded by the canvas, before any host crop. Two zeros withdraw the size. Only the cluster feed publishes. A HUD feed has no independent size authority.
 
 Consumers receive `ev:map_source` with available 1 and service_implementation plus service_version. The size fields are omitted until a decoded picture is known and on stream loss. A missing publisher sends available 0. Multiple publishers also set conflict 1. Service identity is a compatibility hint. A size event never grants window ownership or confirms a frame. Use the separate map_ready acknowledgment.
+
+
+## Faster-ida connection and capacity extension
+
+Use the [integration guide](../../docs/styles-integration.md) for current versions, checked events and upgrade order. The renderer hello has capacity 1, implementation, provider, renderer_version and build_id. A checked client holds application traffic until a matching protocol 1 hello. The phone producer also identifies itself in its outgoing hello with service_provider, service_implementation, service_version and service_build. A producer on the wrong paired release cannot create a map layer. The same build and version are checked for map_source.
+
+The capacity operation takes ticket (positive integer through 2147483647) and wait_shaders (0 or 1). The server responds after pending visibility changes, with ev equal to capacity, the ticket and the counts in the integration guide. Only the last request per connection stays active. With wait_shaders 1 and a nonzero initial backlog, a final snapshot follows once that client has no layers held by pacing. This event neither reserves resources nor certifies display presentation.
