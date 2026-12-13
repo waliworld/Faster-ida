@@ -103,6 +103,7 @@ public:
         src_[s] = State();
         if (s == CarPlay) {
             update_ = CarPlayUpdate();
+            current_pair_ = false;
             maneuvers_.clear();
         }
     }
@@ -121,6 +122,10 @@ public:
     /* A source's manoeuvres, the next first (none while it guides nowhere). */
     const std::vector<Maneuver> &list(Source s) const { return src_[s].list; }
 
+    /* The primary instruction keeps its existing lifetime. A supplementary
+     * arrow expires if the phone stops confirming current distances. */
+    Maneuver first(Source s, int64_t now) const;
+
 private:
     struct State {
         int pid = 0;
@@ -132,6 +137,8 @@ private:
 
     State src_[2];
     CarPlayUpdate update_;
+    int64_t distance_at_ = 0;
+    bool current_pair_ = false;   /* complete list and distance since the last route transition */
     std::map<uint16_t, CarPlayManeuver> maneuvers_;
 };
 

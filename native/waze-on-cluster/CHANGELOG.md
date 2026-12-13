@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.16.19
+
+- Show an explicit roundabout exit number where space allows and a short, confirmed follow-on turn on the two-line CarPlay card. Clear the second cue on stale data, a reroute or a list change.
+- Reuse the two most recent arrow tiles while distance and arrival text change. Keep the same map resolution, layer count, card bounds and upload budget.
+- Repair the recovery test's simulated restart and verify the new PID exists before simulating a second crash.
+
 ## 1.16.18
 
 - Add 21 positions on each axis for each compact size, saved separately for the style and standalone layouts. Existing placements keep the same coordinates. The Beem-Net player can fit the video to a precise upper window using its existing protocol.

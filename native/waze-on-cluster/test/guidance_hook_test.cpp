@@ -198,7 +198,7 @@ int main()
         const std::vector<Maneuver> &l = g.list(PhoneGuidance::CarPlay);
         ok("the current list in order, all six", l.size() == 6 && l[0].kind == Maneuver::Right && l[1].kind == Maneuver::Left &&
                                                      l[2].kind == Maneuver::SlightLeft && l[3].kind == Maneuver::KeepLeft &&
-                                                     l[4].kind == Maneuver::Roundabout && l[5].kind == Maneuver::Arrive);
+                                                     l[4].kind == Maneuver::Roundabout && l[4].exit_number == 3 && l[5].kind == Maneuver::Arrive);
         ok("the first with the update's distance, the others their own",
            l.size() == 6 && l[0].distance == "300 m" && l[1].distance == "450 m" && l[2].distance == "1.2 km" &&
                l[4].distance == "800 m");
@@ -260,6 +260,47 @@ int main()
         ok("another method: nothing changes", feed(&g, someip(12, {0, 0, 0, 1}), 200, 70) && !g.active(PhoneGuidance::AndroidAuto));
     }
 
+    {
+        PhoneGuidance g;
+        const auto cp = PhoneGuidance::CarPlay;
+        feed(&g, maneuver(1, 2, "First"));
+        feed(&g, update(1, "300", 2, {1, 2}));
+        ok("a missing second instruction is never guessed", g.first(cp, 1).then_kind == Maneuver::None);
+        feed(&g, maneuver(2, 1, "Second", "80", 2));
+        const auto first = g.first(cp, 2999);
+        ok("two close turns: separate distance to the first and gap from it to the second",
+           first.kind == Maneuver::Right && first.distance == "300 m" && first.then_kind == Maneuver::Left &&
+               first.then_distance == "80 m");
+        const auto stale = g.first(cp, 3000);
+        ok("no recent distance update: only the extra cue expires",
+           stale.kind == Maneuver::Right && stale.then_kind == Maneuver::None && stale.then_distance.empty() && stale != first);
+        for (const char *v : {"0", "301", "-5", "5.1", "2 0", "n/a", ""}) {
+            feed(&g, maneuver(2, 1, "Second", v, 2));
+            ok("no invalid or distant follow-on", g.first(cp, 1).then_kind == Maneuver::None);
+        }
+        feed(&g, maneuver(2, 1, "Second", "200", 1));
+        ok("miles never treated as metres", g.first(cp, 1).then_kind == Maneuver::None);
+        feed(&g, maneuver(2, 1, "Second", "200", 99));
+        ok("a gap without known units is ignored", g.first(cp, 1).then_kind == Maneuver::None);
+        feed(&g, maneuver(2, 1, "Second", "800", 4));
+        feed(&g, update(1, "150", 3, {1, 2}));
+        ok("feet and yards retain their units", g.first(cp, 0).distance == "150 yd" && g.first(cp, 0).then_distance == "800 ft");
+        feed(&g, update(5, "150", 3, {1, 2}));
+        ok("rerouting clears the second cue", g.first(cp, 0).then_kind == Maneuver::None);
+        feed(&g, update(1, "", 0, {}, 1));
+        ok("state alone does not revive a previous pair", g.first(cp, 0).then_kind == Maneuver::None);
+        feed(&g, update(1, "50", 2, {1, 1}));
+        ok("duplicated index is not another turn", g.first(cp, 0).then_kind == Maneuver::None);
+        feed(&g, maneuver(1, 2, "First", "50", 2));
+        feed(&g, update(1, "50", 2, {2, 1}));
+        ok("no reverse-ordered pair", g.first(cp, 0).then_kind == Maneuver::None);
+        feed(&g, update(1, "50", 2, {1, 2}));
+        feed(&g, update(1, "30", 2, {2}));
+        ok("past the first turn: second becomes primary, no stale arrow",
+           g.first(cp, 0).kind == Maneuver::Left && g.first(cp, 0).then_kind == Maneuver::None);
+        g.gone(cp);
+        ok("producer gone clears the cue", g.first(cp, 0).kind == Maneuver::None);
+    }
     std::printf(failures ? "%d FAILED\n" : "all ok\n", failures);
     return failures ? 1 : 0;
 }

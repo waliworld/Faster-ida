@@ -202,10 +202,14 @@ function world(impl, opts) {
     w.mark = (name, text) => fs.writeFileSync(p('var', name === 'aapd' ? 'shutdown-aapd' : 'shutdown'), BOOT + ' ' + text + '\n');
     /* `systemctl start` runs the unit again as run, pid */
     w.onStart = (name, run, pid) => {
-        fs.writeFileSync(p('on-start'), `#!/bin/sh\n[ "$1" = "${name}.service" ] || exit 0\nnode -e ${JSON.stringify(`
-            var fs = require('fs'), d = ${JSON.stringify(dir)};
+        // Write an executable script directly. JSON-quoting multi-line source for a
+        // shell's node -e leaves literal backslash-n outside the JavaScript strings.
+        fs.writeFileSync(p('on-start'), `#!/usr/bin/env node
+            const fs = require('fs'), d = __dirname;
+            if (process.argv[2] !== '${name}.service') process.exit(0);
+            fs.mkdirSync(d + '/proc/${pid}');
             fs.writeFileSync(d + '/units/${name}.service', 'InvocationID=${run}\\nExecMainStartTimestampMonotonic=2000\\nMainPID=${pid}\\nActiveState=active\\nResult=success\\nExecMainCode=0\\nExecMainStatus=0\\nUser=me\\nGroup=mine\\n');
-            fs.mkdirSync(d + '/proc/${pid}');`)}\n`, { mode: 0o755 });
+`, { mode: 0o755 });
     };
 
     w.out = '';
@@ -314,6 +318,7 @@ test('a proven patch: the first crash starts carplay again, the second in the sa
     await sleep(200);
     w.ends('carplay', 'run-1', 4001, 'crash');
     await until(() => w.started().length === 1, 9000, 'the first start');
+    await until(() => fs.existsSync(w.p('proc', '4002')), 3000, 'the new PID');
     await until(() => w.calls().filter((c) => /^show carplay\.service .*InvocationID/.test(c)).length >= 3, 5000, 'the new run probed');
     await sleep(200);
     w.ends('carplay', 'run-2', 4002, 'crash');

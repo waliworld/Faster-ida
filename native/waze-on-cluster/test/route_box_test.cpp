@@ -147,7 +147,7 @@ int main()
            e.size() == 2 && e[0].exit_angle == 270 && e[0].exit_number == 3 && e[0].direction == 2 &&
                e[1].direction == 5 && e[1].text == "Rua Seguinte");
         ok("by the third exit at 270: the ring, its exit to the left (-90), the road and distance",
-           route_box_maneuver(e, &m) && m.kind == Maneuver::Roundabout && m.exit_deg == -90 && m.road == "Rua Exemplo" &&
+           route_box_maneuver(e, &m) && m.kind == Maneuver::Roundabout && m.exit_deg == -90 && m.exit_number == 3 && m.road == "Rua Exemplo" &&
                m.distance == "200 m" && event_known(kRouteBoxRoundabout, 2));
         const struct { uint16_t angle; uint8_t exit; int deg; } exits[] = {{360, 2, 0}, {90, 1, 90}, {180, 0, 180},
                                                                            {225, 4, -135}, {1, 1, 1}};
@@ -170,6 +170,11 @@ int main()
         z.u32(0).screen(kClusterRouteBox, {roundabout("50", 4, "Rua Exemplo", 0, 1)});
         parse(z, kClusterRouteBox, &e);
         ok("a roundabout with no angle (0): the plain mark", route_box_maneuver(e, &m) && m.kind == Maneuver::Other);
+        Payload sentinel;
+        sentinel.u32(0).screen(kClusterRouteBox, {roundabout("50", 4, "Rua Exemplo", 90, 255)});
+        parse_route_box(sentinel.b.data(), sentinel.b.size(), kClusterRouteBox, &e);
+        ok("an unknown exit ordinal keeps the known angle and has no number",
+           route_box_maneuver(e, &m) && m.kind == Maneuver::Roundabout && m.exit_deg == 90 && !m.exit_number);
         Payload big;
         big.u32(0).screen(kClusterRouteBox, {roundabout("50", 4, "Rua Exemplo", 400, 1)});
         parse(big, kClusterRouteBox, &e);

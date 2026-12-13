@@ -330,6 +330,42 @@ void draw_icon(Canvas *c, const Maneuver &m, int ox, int oy, int size)
     }
 }
 
+/* The primary arrow sits on the same blank plate every time. A distance
+ * countdown need only copy its last tile. Keep two tiles per thread for
+ * alternating turns or sizes (18 KiB of pixels in total per thread),
+ * with no allocation, global lock, or cached text. */
+void primary_icon(Canvas *c, const Maneuver &m, bool compact)
+{
+    struct Tile {
+        Maneuver::Kind kind;
+        int degrees, size;
+        uint8_t px[48 * 48 * 4];
+    };
+    static thread_local Tile tiles[2] = {};
+    static thread_local unsigned recent = 0;
+    const int size = compact ? 28 : 48, y = compact ? 3 : 4;
+    const auto matches = [&](const Tile &t) {
+        return t.kind == m.kind && t.degrees == m.exit_deg && t.size == size;
+    };
+    if (!matches(tiles[recent]))
+        recent ^= 1;
+    Tile &last = tiles[recent];
+    const bool same = matches(last);
+    if (!same)
+        draw_icon(c, m, 6, y, size);
+    for (int i = 0; i < size; ++i) {
+        uint8_t *row = c->px->data() + ((y + i) * c->w + 6) * 4;
+        uint8_t *saved = last.px + i * size * 4;
+        if (same)
+            std::memcpy(row, saved, size * 4);
+        else
+            std::memcpy(saved, row, size * 4);
+    }
+    last.kind = m.kind;
+    last.degrees = m.exit_deg;
+    last.size = size;
+}
+
 /* runs with the pen at x, the baseline at y */
 void draw_line(Canvas *c, const std::vector<CardRun> &runs, int x, int y, uint8_t r, uint8_t g, uint8_t b)
 {
@@ -343,6 +379,40 @@ void draw_line(Canvas *c, const std::vector<CardRun> &runs, int x, int y, uint8_
                     c->blend(gx + px, gy + py, r, g, b, a / 255.0f);
             }
     }
+}
+
+/* Use spare space only. Neither the main instruction nor the ETA is
+ * shortened to make room for a cue. The compact card only takes an exit. */
+void cue(Canvas *c, const Maneuver &m, int start, int end, int base, bool compact)
+{
+    if (end - start < 32)
+        return;
+    const bool number = m.kind == Maneuver::Roundabout && m.exit_number && m.exit_number <= 19;
+    if (!number && (compact || m.then_kind == Maneuver::None || m.then_distance.empty()))
+        return;
+    int width = 0;
+    const auto text = card_line(card_font_road(), number ? "#" + std::to_string(m.exit_number) : m.then_distance,
+                                999, &width);
+    int join_w = 0;
+    const auto join = number ? std::vector<CardRun>() : card_line(card_font_road(), "then", 999, &join_w);
+    const int pad = number ? 8 : 30 + join_w, w = pad + width + 6;
+    if (w > end - start || text.empty())
+        return;
+    const int x = number && !compact ? start : end - w, mid = base - 7;
+    for (int dy = -12; dy < 12; ++dy)
+        for (int dx = 0; dx < w; ++dx) {
+            const int corner = dx < 6 ? 6 - dx : dx >= w - 6 ? dx - w + 7 : 0;
+            const int edge_y = dy < -6 ? -6 - dy : dy >= 6 ? dy - 5 : 0;
+            if (corner * corner + edge_y * edge_y <= 36)
+                c->blend(x + dx, mid + dy, 31, 57, 79, 1);
+        }
+    if (!number) {
+        Maneuver next;
+        next.kind = m.then_kind;
+        draw_line(c, join, x + 5, base, 183, 201, 219);
+        draw_icon(c, next, x + 8 + join_w, mid - 9, 18);
+    }
+    draw_line(c, text, x + pad, base, 159, 221, 255);
 }
 
 }  // namespace
@@ -446,7 +516,7 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
     if (compact) {
         /* one line: the arrow smaller, then the distance in bold and the
          * road after it, on one baseline */
-        draw_icon(&c, m, 6, 3, 28);
+        primary_icon(&c, m, true);
         const int tx = 42, base = 25;
         int dw = 0, rw = 0;
         card_line(df, m.distance, 999, &dw);
@@ -466,6 +536,8 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
             const std::vector<CardRun> road = card_line(rf, m.road, room_end - rx, nullptr);
             draw_line(&c, road, rx, base, 200, 208, 220);
         }
+        if (m.exit_number)
+            cue(&c, m, rx + rw + gap, room_end, base, true);
         if (!arrival.empty()) {
             divider(seg_x - gap, 7, 28);
             draw_line(&c, arrival, seg_x, base, 255, 255, 255);
@@ -474,7 +546,7 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
         }
         return;
     }
-    draw_icon(&c, m, 6, 4, 48);
+    primary_icon(&c, m, false);
     /* the text right of the arrow: the distance in bold on top, the road
      * below; the distance alone in the middle */
     const int tx = 62;
@@ -482,8 +554,11 @@ void render_turn_card(const Maneuver &m, std::vector<uint8_t> *rgba, bool compac
     const int div_x = text_end - seg_w - 12, room_end = arrival.empty() ? text_end : div_x - gap;
     const std::vector<CardRun> road = card_line(rf, m.road, room_end - tx, nullptr);
     const int base = road.empty() ? 37 : 27;
-    const std::vector<CardRun> dist = card_line(df, m.distance, room_end - tx, nullptr);
+    int dw = 0;
+    const std::vector<CardRun> dist = card_line(df, m.distance, room_end - tx, &dw);
     draw_line(&c, dist, tx, base, 255, 255, 255);
+    if (m.exit_number || m.then_kind != Maneuver::None)
+        cue(&c, m, tx + dw + 6, room_end, base, false);
     if (!road.empty())
         draw_line(&c, road, tx, 48, 200, 208, 220);
     if (!arrival.empty()) {

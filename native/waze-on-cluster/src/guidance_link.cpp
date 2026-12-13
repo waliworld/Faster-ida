@@ -599,9 +599,7 @@ bool GuidanceLink::take(Maneuver *m)
         source = phone_.pick(card_.provider());
         Maneuver shown;
         if (source >= 0) {
-            const std::vector<Maneuver> &list = phone_.list((PhoneGuidance::Source)source);
-            if (!list.empty())
-                shown = list.front();
+            shown = phone_.first((PhoneGuidance::Source)source, now_ms);
         } else {
             shown = card_.shown(now_ms);
         }

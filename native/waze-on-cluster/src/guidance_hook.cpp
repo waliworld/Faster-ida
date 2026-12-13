@@ -187,6 +187,8 @@ Maneuver carplay_maneuver(const CarPlayManeuver &c)
     }
     if (!(c.fields & kHasType))
         m.kind = Maneuver::Other;
+    if (m.kind == Maneuver::Roundabout && c.type >= kRoundaboutExit1 && c.type <= kRoundaboutExit19)
+        m.exit_number = c.type - kRoundaboutExit1 + 1;
     const std::string road = (c.fields & kHasRoad) && !blank(c.road) ? c.road : (c.fields & kHasDescription) ? c.description : "";
     m.road = road_text(road);
     if (c.fields & kHasDistanceText)
@@ -207,6 +209,7 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
         if (s.pid != pid) {   /* another carplay: nothing of the last one's */
             maneuvers_.clear();
             update_ = CarPlayUpdate();
+            current_pair_ = false;
         }
         s.pid = pid;
         s.at = now;
@@ -221,6 +224,15 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
             if (u.fields & kUpdateList)
                 update_.list = u.list;
             update_.fields |= u.fields;
+            // Keep the primary card's field-by-field updates. A second
+            // instruction needs a fresh, ordered pair from this route.
+            if (u.fields & kUpdateDistanceText)
+                distance_at_ = now;
+            if (update_.state != 1)
+                current_pair_ = false;
+            else if (u.fields & kUpdateList)
+                current_pair_ = (u.fields & kUpdateDistanceText) && (u.fields & kUpdateUnits) &&
+                                u.list.size() >= 2 && u.list[0] < u.list[1];
             if (update_.state == 0 || update_.state == 2)   /* no route, or arrived */
                 maneuvers_.clear();
         } else if (maneuvers_.size() < kMaxManeuvers || maneuvers_.count(m.index)) {
@@ -253,6 +265,36 @@ bool PhoneGuidance::on_datagram(const uint8_t *p, size_t n, int pid, int64_t now
     return true;
 }
 
+/* Only explicit short distances from the phone. Never infer units from
+ * the country or the car's speedometer, or put two long-range turns up
+ * together. Exclude blank, fractional, signed and unknown formats. */
+static bool close_turn(const Maneuver &m, uint8_t units)
+{
+    switch (m.kind) {
+    case Maneuver::Left: case Maneuver::Right:
+    case Maneuver::SlightLeft: case Maneuver::SlightRight:
+    case Maneuver::SharpLeft: case Maneuver::SharpRight:
+    case Maneuver::KeepLeft: case Maneuver::KeepRight:
+    case Maneuver::ExitLeft: case Maneuver::ExitRight:
+        break;
+    default: return false;
+    }
+    const auto &s = m.distance;
+    const size_t n = s.find(' ');
+    if (n == 0 || n > 3)
+        return false;
+    unsigned v = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (s[i] < '0' || s[i] > '9')
+            return false;
+        v = 10 * v + (s[i] - '0');
+    }
+    if (!v || (units != 2 && units != 3 && units != 4))
+        return false;
+    const char *suffix = units == 2 ? " m" : units == 3 ? " yd" : " ft";
+    return v <= (units == 4 ? 900u : 300u) && s.compare(n, std::string::npos, suffix) == 0;
+}
+
 void PhoneGuidance::rebuild_carplay()
 {
     State &s = src_[CarPlay];
@@ -268,8 +310,25 @@ void PhoneGuidance::rebuild_carplay()
             m.distance = (update_.fields & kUpdateDistanceText)
                              ? carplay_distance(update_.distance_text, (update_.fields & kUpdateUnits) ? update_.units : 0xFF)
                              : std::string();
+        if (i == 1 && current_pair_ && (it->second.fields & kHasUnits) &&
+            close_turn(s.list.front(), update_.units) && close_turn(m, it->second.units)) {
+            s.list.front().then_kind = m.kind;
+            s.list.front().then_distance = m.distance;
+        }
         s.list.push_back(m);
     }
+}
+
+Maneuver PhoneGuidance::first(Source s, int64_t now) const
+{
+    if (src_[s].list.empty())
+        return Maneuver();
+    Maneuver m = src_[s].list.front();
+    if (m.then_kind != Maneuver::None && (now < distance_at_ || now - distance_at_ >= 3000)) {
+        m.then_kind = Maneuver::None;
+        m.then_distance.clear();
+    }
+    return m;
 }
 
 int PhoneGuidance::pick(int provider) const

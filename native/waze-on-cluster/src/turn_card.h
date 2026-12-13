@@ -65,6 +65,9 @@ struct Maneuver {
      * ahead (-90 left, 0 straight on, 90 right, 180 back), driven round
      * anticlockwise as where traffic keeps right */
     int exit_deg = 0;
+    unsigned exit_number = 0;   /* explicit numbered roundabout exit only */
+    Kind then_kind = None;      /* close second turn in an ordered phone list */
+    std::string then_distance;  /* from the first turn to the second */
     std::string distance;   /* as shown: "200 m" */
     std::string road;       /* the road after the manoeuvre, or its description */
     std::string arrival;    /* the arrival time at the destination, "HH:MM"; "" none */
@@ -72,7 +75,8 @@ struct Maneuver {
 
     bool operator==(const Maneuver &o) const
     {
-        return kind == o.kind && exit_deg == o.exit_deg && distance == o.distance && road == o.road &&
+        return kind == o.kind && exit_deg == o.exit_deg && exit_number == o.exit_number &&
+               then_kind == o.then_kind && then_distance == o.then_distance && distance == o.distance && road == o.road &&
                arrival == o.arrival && remaining == o.remaining;
     }
     bool operator!=(const Maneuver &o) const { return !(*this == o); }

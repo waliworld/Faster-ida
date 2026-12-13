@@ -468,6 +468,51 @@ int main()
     ok("sharp right: up the left, the head down on the right",
        white(sharp, 12, 30, 26, 50) > 40 && white(sharp, 36, 26, 54, 46) > 25);
 
+    {
+        Maneuver a;
+        a.kind = Maneuver::Right;
+        a.distance = "300 m";
+        a.road = "West 42nd Street";
+        a.arrival = "14:08";
+        a.remaining = "12 min";
+        std::vector<uint8_t> top, small, cue, again;
+        render_turn_card(a, &top);
+        render_turn_card(a, &small, true);
+        a.then_kind = Maneuver::Left;
+        a.then_distance = "80 m";
+        render_turn_card(a, &cue);
+        bool untouched = true;
+        for (unsigned y = 0; y < kTurnCardH; ++y)
+            for (unsigned x = 0; x < kTurnCardW; ++x)
+                if ((x < 140 || x >= 270 || y >= 32) && std::memcmp(at(top, x, y), at(cue, x, y), 4))
+                    untouched = false;
+        ok("top follow-on uses only the gap between first distance and arrival", cue != top && untouched);
+        render_turn_card(a, &again, true);
+        ok("compact card keeps the primary instruction", again == small);
+        a.then_distance = "12345678901234567890 m";
+        render_turn_card(a, &again);
+        ok("a follow-on that cannot fit is omitted intact", again == top);
+        a = Maneuver();
+        a.kind = Maneuver::Roundabout;
+        a.exit_deg = -90;
+        a.distance = "200 m";
+        render_turn_card(a, &top);
+        render_turn_card(a, &small, true);
+        const Maneuver unnumbered = a;
+        a.exit_number = 3;
+        render_turn_card(a, &cue);
+        render_turn_card(a, &again, true);
+        ok("a known exit number is shown in either size", a != unnumbered && cue != top && again != small);
+        a.road = std::string(80, 'W');
+        render_turn_card(a, &again, true);
+        a.exit_number = 0;
+        render_turn_card(a, &small, true);
+        ok("no numbered exit crowds a long compact road label", again == small);
+        a = unnumbered;
+        render_turn_card(a, &again);
+        ok("a compact to top switch restores every original pixel", again == top);
+    }
+
     /* the arrival time's segment: a divider, the time in bold over the time left */
     {
         auto width = [](const CardFont &f, const char *t) {

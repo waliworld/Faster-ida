@@ -143,6 +143,8 @@ take `fresh_ms`, only a map its host hides counts as not seen.
 the cluster is hidden (cluster-render README, "Guide hold"). The app's
 **Hide BMW's turn box** checkbox turns that off and on at once.
 
+**Turn card details since 1.16.19.** Choose **Turn card → At the top** for the two-line view. A blue “then” cue shows the following turn and the distance **from the first turn**. This needs a current CarPlay route, an ordered pair of supported turns, explicit short distances for both (up to 300 m, 300 yd or 900 ft each) and room beside the first distance. It clears after three seconds without a distance update. The label “then” is in English. An explicit roundabout exit number appears as #3 for the third exit, for example. The compact view keeps just the first instruction and adds the exit number only when there is room. The existing distance, road and ETA retain priority. Some phone apps send map pictures without instructions. See the [bench results](../../docs/turn-card-1.16.19.md) and [navigation observations](../../docs/navigation-probe.md).
+
 **Turn card.** The next manoeuvre (an arrow, the distance and the road),
 the arrival time and the time left as an image layer over the cluster map
 (`src/turn_card.h`): at the top of the map, on two lines (the default);
