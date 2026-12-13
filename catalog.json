@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "commit": "b6c578ff897e63d8914e87551df482080eaf30c0",
+  "commit": "c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54",
   "components": [
     {
       "id": "cluster-render",
       "kind": "tool",
       "title": "Cluster renderer",
       "description": "Draws every app's layers on the instrument cluster and the HUD, sharing the display slots and one upload budget",
-      "version": "1.9.19",
+      "version": "1.9.20",
       "artifact": {
-        "name": "cluster-render@1.9.19.tgz",
-        "size": 1184350,
-        "sha256": "2060e7ce03686cfdc8357bb35690579b5002af0042b62cbcf7a368be09ef291e",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/cb50d574b05d7455e12556cc83b8ca633b8cbe4a/store-assets/cluster-render@1.9.19.tgz"
+        "name": "cluster-render@1.9.20.tgz",
+        "size": 1194318,
+        "sha256": "d21ae9707cba73ad37109ef52c88b1073a2ccd9bd0085c6e74aee98bea4daa11",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/cluster-render@1.9.20.tgz"
       },
       "requires": {
         "mgu-deploy": "0.4.0"
@@ -151,25 +151,24 @@
           "description": "在儀表板與 HUD 上繪製所有應用程式的圖層，共用顯示欄位與同一份上傳額度"
         }
       },
-      "highest": "1.9.18"
+      "highest": "1.9.20"
     },
     {
       "id": "robertn_waze_cluster",
       "kind": "app",
       "title": "Maps on cluster",
       "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
-      "version": "1.7.19",
+      "version": "1.7.20",
       "artifact": {
-        "name": "robertn_waze_cluster@1.7.19.tgz",
-        "size": 972276,
-        "sha256": "87333661702d885608f785176f0f1abf3fa263f6fa9aebca7630119a0201e262",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/b6c578ff897e63d8914e87551df482080eaf30c0/store-assets/robertn_waze_cluster@1.7.19.tgz"
+        "name": "robertn_waze_cluster@1.7.20.tgz",
+        "size": 971696,
+        "sha256": "ae0a6e711f8ffe4c520cface886fabf3b935c664dd8d638c97bbedc4498d8caa",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/robertn_waze_cluster@1.7.20.tgz"
       },
       "build": "unit",
       "requires": {
-        "cluster-render": "1.9.18",
-        "waze-on-cluster": "1.16.13",
-        "maps-runtime-update": "1.0.0"
+        "cluster-render": "1.9.20",
+        "waze-on-cluster": "1.16.14"
       },
       "mguHmi": [
         "ID7"
@@ -305,21 +304,21 @@
           "description": "在儀表板上顯示 CarPlay 或 Android Auto 地圖，也可選擇顯示在 HUD 上。在支援的車輛上，安裝並重新啟動主機後自動開啟。"
         }
       },
-      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/28ef32b5fe3ceaf19894ce23cfc88384b8c1a2fd/store-assets/robertn_waze_cluster.png",
+      "icon": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/robertn_waze_cluster.png",
       "iconSha256": "d12bfc8fdbf591b938ba602c802f2829673345fca665e03cb629cd22daf9d087",
-      "highest": "1.7.19"
+      "highest": "1.7.20"
     },
     {
       "id": "waze-on-cluster",
       "kind": "tool",
-      "title": "Maps on cluster",
-      "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
-      "version": "1.16.13",
+      "title": "Phone map service",
+      "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
+      "version": "1.16.14",
       "artifact": {
-        "name": "waze-on-cluster@1.16.13.tgz",
-        "size": 4210172,
-        "sha256": "5c3eeeb2364e0e257b0135edf1c97ec372b847c2f7e77351560101c049aedee4",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/e2a912e255158415f34a69094245794f38f534b5/store-assets/waze-on-cluster@1.16.13.tgz"
+        "name": "waze-on-cluster@1.16.14.tgz",
+        "size": 4211768,
+        "sha256": "924be3da8e7e0e109458c1da3e1284ecbaf67ca204c91a1c9c85144ce348a5d4",
+        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c2b26cc41bcb6782a692c5f964cfa0ccd2ce7c54/store-assets/waze-on-cluster@1.16.14.tgz"
       },
       "requires": {
         "mgu-deploy": "0.8.35",
@@ -331,354 +330,135 @@
       "uninstallable": true,
       "texts": {
         "ar": {
-          "title": "الخرائط على لوحة العدادات",
+          "title": "خدمة خرائط الهاتف",
           "description": "يشغّل خريطة لوحة العدادات في الخلفية. يُثبَّت مع تطبيق الخرائط على لوحة العدادات، ومنه تتحكم به."
         },
         "cs": {
-          "title": "Mapy na přístrojovém štítu",
+          "title": "Služba map telefonu",
           "description": "Na pozadí spouští mapu na přístrojovém štítu. Instaluje se s aplikací Mapy na přístrojovém štítu, ve které ho ovládáte."
         },
         "da": {
-          "title": "Kort i instrumentpanelet",
+          "title": "Telefonkorttjeneste",
           "description": "Kører kortet i instrumentpanelet i baggrunden. Det installeres sammen med appen Kort i instrumentpanelet, som du styrer det fra."
         },
         "de": {
-          "title": "Karten im Kombiinstrument",
+          "title": "Kartendienst fürs Smartphone",
           "description": "Betreibt die Karte im Kombiinstrument im Hintergrund. Wird mit der App Karten im Kombiinstrument installiert, über die Sie es steuern."
         },
         "el": {
-          "title": "Χάρτες στα όργανα",
+          "title": "Υπηρεσία χαρτών τηλεφώνου",
           "description": "Εκτελεί στο παρασκήνιο τον χάρτη στα όργανα. Εγκαθίσταται μαζί με την εφαρμογή Χάρτες στα όργανα, από την οποία το ελέγχετε."
         },
         "es-US": {
-          "title": "Mapas en el tablero",
+          "title": "Servicio de mapas del teléfono",
           "description": "Ejecuta en segundo plano el mapa en el tablero. Se instala con la aplicación Mapas en el tablero, desde la que lo controlas."
         },
         "es": {
-          "title": "Mapas en el cuadro",
+          "title": "Servicio de mapas del teléfono",
           "description": "Ejecuta en segundo plano el mapa en el cuadro. Se instala con la app Mapas en el cuadro, desde la que lo controlas."
         },
         "fi": {
-          "title": "Kartat mittaristossa",
+          "title": "Puhelimen karttapalvelu",
           "description": "Ajaa mittariston karttaa taustalla. Asentuu Kartat mittaristossa -sovelluksen mukana, ja sitä ohjataan sovelluksesta."
         },
         "fr-CA": {
-          "title": "Cartes au combiné",
+          "title": "Service de cartes du téléphone",
           "description": "Fait fonctionner en arrière-plan la carte au combiné. Installé avec l'application Cartes au combiné, depuis laquelle vous le contrôlez."
         },
         "fr": {
-          "title": "Cartes au combiné",
+          "title": "Service de cartes du téléphone",
           "description": "Fait fonctionner en arrière-plan la carte au combiné. Installé avec l'app Cartes au combiné, depuis laquelle vous le contrôlez."
         },
         "he": {
-          "title": "מפות בלוח המחוונים",
+          "title": "שירות מפות הטלפון",
           "description": "מפעיל ברקע את המפה בלוח המחוונים. מותקן יחד עם האפליקציה מפות בלוח המחוונים, שממנה שולטים בו."
         },
         "hu": {
-          "title": "Térkép a műszerfalon",
+          "title": "Telefonos térképszolgáltatás",
           "description": "A háttérben futtatja a műszerfal térképét. A Térkép a műszerfalon alkalmazással együtt települ, abból vezérelhető."
         },
         "id": {
-          "title": "Peta di panel instrumen",
+          "title": "Layanan peta ponsel",
           "description": "Menjalankan peta di panel instrumen di latar belakang. Terpasang bersama aplikasi Peta di panel instrumen, tempat Anda mengendalikannya."
         },
         "it": {
-          "title": "Mappe sul quadro",
+          "title": "Servizio mappe del telefono",
           "description": "Esegue in background la mappa sul quadro. Si installa con l'app Mappe sul quadro, da cui lo controlli."
         },
         "ja": {
-          "title": "地図 メーター表示",
+          "title": "スマートフォン地図サービス",
           "description": "メーターの地図をバックグラウンドで動かします。地図 メーター表示アプリと一緒にインストールされ、アプリから操作します。"
         },
         "ko": {
-          "title": "지도 계기판 표시",
+          "title": "휴대폰 지도 서비스",
           "description": "계기판 지도를 백그라운드에서 실행합니다. 지도 계기판 표시 앱과 함께 설치되며, 앱에서 제어합니다."
         },
         "nb": {
-          "title": "Kart i instrumentpanelet",
+          "title": "Karttjeneste for telefon",
           "description": "Kjører kartet i instrumentpanelet i bakgrunnen. Installeres sammen med appen Kart i instrumentpanelet, som du styrer det fra."
         },
         "nl": {
-          "title": "Kaarten in instrumentpaneel",
+          "title": "Kaartendienst voor telefoon",
           "description": "Laat de kaart in het instrumentpaneel op de achtergrond draaien. Wordt geïnstalleerd met de app Kaarten in instrumentpaneel, waarmee je het bedient."
         },
         "pl": {
-          "title": "Mapy na zegarach",
+          "title": "Usługa map telefonu",
           "description": "Obsługuje w tle mapę na zegarach. Instaluje się razem z aplikacją Mapy na zegarach, z której nim sterujesz."
         },
         "pt-BR": {
-          "title": "Mapas no painel",
+          "title": "Serviço de mapas do celular",
           "description": "Executa em segundo plano o mapa no painel. É instalado com o app Mapas no painel, de onde você o controla."
         },
         "pt": {
-          "title": "Mapas no quadrante",
+          "title": "Serviço de mapas do telemóvel",
           "description": "Executa em segundo plano o mapa no quadrante. É instalado com a app Mapas no quadrante, a partir da qual o controla."
         },
         "ro": {
-          "title": "Hărți pe bord",
+          "title": "Serviciu hărți telefon",
           "description": "Rulează în fundal harta de pe bord. Se instalează odată cu aplicația Hărți pe bord, din care îl controlați."
         },
         "ru": {
-          "title": "Карты на приборах",
+          "title": "Служба карт телефона",
           "description": "Работает в фоне и выводит карту на приборы. Устанавливается вместе с приложением Карты на приборах, через которое им и управляют."
         },
         "sk": {
-          "title": "Mapy na prístrojovke",
+          "title": "Služba máp telefónu",
           "description": "Na pozadí spúšťa mapu na prístrojovke. Inštaluje sa s aplikáciou Mapy na prístrojovke, v ktorej ho ovládate."
         },
         "sl": {
-          "title": "Zemljevidi na armaturi",
+          "title": "Storitev zemljevidov telefona",
           "description": "V ozadju poganja zemljevid na armaturi. Namesti se skupaj z aplikacijo Zemljevidi na armaturi, v kateri ga upravljate."
         },
         "sv": {
-          "title": "Kartor i kombiinstrumentet",
+          "title": "Karttjänst för telefon",
           "description": "Kör kartan i kombiinstrumentet i bakgrunden. Installeras med appen Kartor i kombiinstrumentet, som du styr den från."
         },
         "th": {
-          "title": "แผนที่บนหน้าปัด",
+          "title": "บริการแผนที่โทรศัพท์",
           "description": "ทำงานเบื้องหลังเพื่อแสดงแผนที่บนหน้าปัด ติดตั้งมาพร้อมแอป แผนที่บนหน้าปัด ซึ่งใช้ควบคุมการทำงาน"
         },
         "tr": {
-          "title": "Haritalar göstergede",
+          "title": "Telefon haritası hizmeti",
           "description": "Gösterge haritasını arka planda çalıştırır. Haritalar göstergede uygulamasıyla birlikte kurulur ve o uygulamadan kontrol edilir."
         },
         "uk": {
-          "title": "Карти на приладах",
+          "title": "Служба карт телефона",
           "description": "Працює у фоні й виводить карту на прилади. Встановлюється разом із застосунком Карти на приладах, через який ним і керують."
         },
         "vi": {
-          "title": "Bản đồ trên bảng đồng hồ",
+          "title": "Dịch vụ bản đồ điện thoại",
           "description": "Chạy bản đồ trên bảng đồng hồ ở chế độ nền. Được cài cùng ứng dụng Bản đồ trên bảng đồng hồ, nơi bạn điều khiển nó."
         },
         "zh-CN": {
-          "title": "地图仪表盘显示",
+          "title": "手机地图服务",
           "description": "在后台运行仪表盘地图。随“地图仪表盘显示”应用一起安装，在应用中进行控制。"
         },
         "zh-TW": {
-          "title": "地圖儀表板顯示",
+          "title": "手機地圖服務",
           "description": "在背景執行儀表板地圖。隨「地圖儀表板顯示」App 一起安裝，並在 App 中控制。"
         }
       },
-      "highest": "1.16.13"
-    },
-    {
-      "id": "cluster-scene-lab",
-      "kind": "tool",
-      "title": "Cluster Scene Lab",
-      "description": "Optional sample for the renderer comparison in Maps on cluster → Logs. Draw eight separate layers or one batched mesh on the existing cluster renderer.",
-      "version": "0.1.0",
-      "artifact": {
-        "name": "cluster-scene-lab@0.1.0.tgz",
-        "size": 3951,
-        "sha256": "02f2a9cd106515e04a84cf203ff894a6be1a3f71f33e229fead38e3bde97ed05",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/3a9e47dca9c088958fe2873b78cfe8f2d99cefba/store-assets/cluster-scene-lab@0.1.0.tgz"
-      },
-      "requires": {
-        "cluster-render": "1.9.17",
-        "mgu-deploy": "0.8.35"
-      },
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "highest": "0.1.0",
-      "texts": {
-        "ar": {
-          "title": "Cluster Scene Lab",
-          "description": "يقارن طريقتين لرسم العينة نفسها على لوحة العدادات. افتح مقارنة العارض من سجل تطبيق الخرائط."
-        },
-        "cs": {
-          "title": "Cluster Scene Lab",
-          "description": "Porovná dva způsoby vykreslení stejné ukázky na přístrojovém štítu. Porovnání otevřete v protokolech mapové aplikace."
-        },
-        "da": {
-          "title": "Cluster Scene Lab",
-          "description": "Sammenlign to måder at tegne det samme eksempel på i instrumentpanelet. Åbn sammenligningen under logge i kortappen."
-        },
-        "de": {
-          "title": "Cluster Scene Lab",
-          "description": "Vergleicht zwei Verfahren zum Zeichnen derselben Testszene im Kombiinstrument. Der Vergleich lässt sich im Protokollmenü der Karten-App öffnen."
-        },
-        "el": {
-          "title": "Cluster Scene Lab",
-          "description": "Συγκρίνει δύο τρόπους σχεδίασης του ίδιου δείγματος στον πίνακα οργάνων. Ανοίξτε τη σύγκριση από τα αρχεία καταγραφής της εφαρμογής χαρτών."
-        },
-        "es-US": {
-          "title": "Cluster Scene Lab",
-          "description": "Compara dos formas de dibujar la misma escena de prueba en el tablero. Abre la comparación en los registros de la app de mapas."
-        },
-        "es": {
-          "title": "Cluster Scene Lab",
-          "description": "Compara dos formas de dibujar la misma escena de prueba en el cuadro de instrumentos. Abre la comparación en los registros de la aplicación de mapas."
-        },
-        "fi": {
-          "title": "Cluster Scene Lab",
-          "description": "Vertaile kahta tapaa piirtää sama testikuva mittaristoon. Avaa vertailu karttasovelluksen lokivalikosta."
-        },
-        "fr-CA": {
-          "title": "Cluster Scene Lab",
-          "description": "Compare deux méthodes de rendu de la même scène sur le tableau de bord. Ouvrez la comparaison dans les journaux de l’application de cartes."
-        },
-        "fr": {
-          "title": "Cluster Scene Lab",
-          "description": "Compare deux méthodes de rendu de la même scène sur le combiné. Ouvrez la comparaison depuis le menu des journaux de l’application de cartes."
-        },
-        "he": {
-          "title": "Cluster Scene Lab",
-          "description": "השוואה בין שתי דרכים להצגת אותה סצנת בדיקה בלוח המחוונים. אפשר לפתוח את ההשוואה בתפריט היומנים של אפליקציית המפות."
-        },
-        "hu": {
-          "title": "Cluster Scene Lab",
-          "description": "Ugyanazon tesztábra két kirajzolási módját hasonlítja össze a műszeregységen. Az összehasonlítás a térképalkalmazás naplómenüjében nyitható meg."
-        },
-        "id": {
-          "title": "Cluster Scene Lab",
-          "description": "Bandingkan dua cara menggambar contoh yang sama pada panel instrumen. Buka perbandingan dari menu log aplikasi peta."
-        },
-        "it": {
-          "title": "Cluster Scene Lab",
-          "description": "Confronta due modi di disegnare la stessa scena di prova sul quadro strumenti. Apri il confronto dal menu dei log dell’app delle mappe."
-        },
-        "ja": {
-          "title": "Cluster Scene Lab",
-          "description": "同じテスト画面をメーターパネルに描画する 2 つの方法を比較します。地図アプリのログメニューから比較を開けます。"
-        },
-        "ko": {
-          "title": "Cluster Scene Lab",
-          "description": "계기판에 동일한 테스트 화면을 그리는 두 가지 방식을 비교합니다. 지도 앱의 로그 메뉴에서 비교를 열 수 있습니다."
-        },
-        "nb": {
-          "title": "Cluster Scene Lab",
-          "description": "Sammenlign to måter å tegne den samme testscenen på i instrumentpanelet. Åpne sammenligningen fra loggmenyen i kartappen."
-        },
-        "nl": {
-          "title": "Cluster Scene Lab",
-          "description": "Vergelijk twee manieren om dezelfde testscène op het instrumentenpaneel te tekenen. Open de vergelijking via het logboekmenu van de kaartenapp."
-        },
-        "pl": {
-          "title": "Cluster Scene Lab",
-          "description": "Porównuje dwa sposoby rysowania tej samej sceny testowej na zestawie wskaźników. Otwórz porównanie w menu dzienników aplikacji map."
-        },
-        "pt-BR": {
-          "title": "Cluster Scene Lab",
-          "description": "Compara duas formas de desenhar a mesma cena de teste no painel de instrumentos. Abra a comparação no menu de registros do aplicativo de mapas."
-        },
-        "pt": {
-          "title": "Cluster Scene Lab",
-          "description": "Compara duas formas de desenhar a mesma cena de teste no painel de instrumentos. Abra a comparação no menu de registos da aplicação de mapas."
-        },
-        "ro": {
-          "title": "Cluster Scene Lab",
-          "description": "Compară două metode de afișare a aceleiași scene de test pe tabloul de bord. Deschide comparația din meniul de jurnale al aplicației de hărți."
-        },
-        "ru": {
-          "title": "Cluster Scene Lab",
-          "description": "Сравнивает два способа отрисовки одной и той же тестовой сцены на приборной панели. Откройте сравнение в меню журналов приложения карт."
-        },
-        "sk": {
-          "title": "Cluster Scene Lab",
-          "description": "Porovná dva spôsoby vykreslenia rovnakej skúšobnej scény na prístrojovom paneli. Porovnanie otvoríte v ponuke denníkov mapovej aplikácie."
-        },
-        "sl": {
-          "title": "Cluster Scene Lab",
-          "description": "Primerja dva načina izrisa istega preizkusnega prizora na armaturni plošči. Primerjavo odprite v meniju dnevnikov aplikacije za zemljevide."
-        },
-        "sv": {
-          "title": "Cluster Scene Lab",
-          "description": "Jämför två sätt att rita samma testbild på instrumentpanelen. Öppna jämförelsen från kartappens loggmeny."
-        },
-        "th": {
-          "title": "Cluster Scene Lab",
-          "description": "เปรียบเทียบสองวิธีในการวาดภาพทดสอบเดียวกันบนแผงหน้าปัด เปิดการเปรียบเทียบจากเมนูบันทึกของแอปแผนที่"
-        },
-        "tr": {
-          "title": "Cluster Scene Lab",
-          "description": "Aynı test sahnesini gösterge paneline çizmenin iki yolunu karşılaştırır. Karşılaştırmayı harita uygulamasının günlük menüsünden açın."
-        },
-        "uk": {
-          "title": "Cluster Scene Lab",
-          "description": "Порівнює два способи відображення тієї самої тестової сцени на панелі приладів. Відкрийте порівняння в меню журналів застосунку карт."
-        },
-        "vi": {
-          "title": "Cluster Scene Lab",
-          "description": "So sánh hai cách vẽ cùng một cảnh thử nghiệm trên cụm đồng hồ. Mở phần so sánh từ mục nhật ký của ứng dụng bản đồ."
-        },
-        "zh-CN": {
-          "title": "Cluster Scene Lab",
-          "description": "比较在仪表盘上绘制同一测试场景的两种方式。可在地图应用的日志菜单中打开对比。"
-        },
-        "zh-TW": {
-          "title": "Cluster Scene Lab",
-          "description": "比較在儀表板上繪製同一測試場景的兩種方式。可從地圖應用程式的記錄選單開啟比較。"
-        }
-      }
-    },
-    {
-      "id": "faster-scene-render",
-      "kind": "tool",
-      "title": "Scene renderer preview",
-      "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
-      "requires": {
-        "cluster-render": "1.9.19",
-        "mgu-deploy": "0.8.35"
-      },
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "version": "0.1.2",
-      "highest": "0.1.1",
-      "artifact": {
-        "name": "faster-scene-render@0.1.2.tgz",
-        "size": 1183752,
-        "sha256": "834d044d76bfb9ff94fa49b7af842853a9ca6173bb3db126d6f871f9dbe159f5",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/cb50d574b05d7455e12556cc83b8ca633b8cbe4a/store-assets/faster-scene-render@0.1.2.tgz"
-      }
-    },
-    {
-      "id": "use-scene-renderer",
-      "kind": "tool",
-      "title": "Use Scene renderer",
-      "description": "Select Scene renderer preview on the next renderer start. Remove this selector to return to Faster-ida. Both engines can stay installed.",
-      "requires": {
-        "faster-scene-render": "0.1.0",
-        "cluster-render": "1.9.17",
-        "mgu-deploy": "0.8.35"
-      },
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "version": "0.1.0",
-      "highest": "0.1.0",
-      "artifact": {
-        "name": "use-scene-renderer@0.1.0.tgz",
-        "size": 899,
-        "sha256": "31c6fa5b5ab4bb41f95491297aab064c9d9e878948f6221b46c11f7826010090",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/c933c33086e3e6aaa6c68dba79e350b7dcd62688/store-assets/use-scene-renderer@0.1.0.tgz"
-      }
-    },
-    {
-      "id": "maps-runtime-update",
-      "kind": "tool",
-      "title": "Maps runtime diagnostics",
-      "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "requires": {
-        "waze-on-cluster": "1.16.13",
-        "mgu-deploy": "0.8.35"
-      },
-      "version": "1.0.2",
-      "highest": "1.0.1",
-      "artifact": {
-        "name": "maps-runtime-update@1.0.2.tgz",
-        "size": 556420,
-        "sha256": "ef11ae89cb49e9396d80c496d35c0d5eb8b37c2e76ed7fa9606976abc616e314",
-        "url": "https://raw.githubusercontent.com/waliworld/Faster-ida/cb50d574b05d7455e12556cc83b8ca633b8cbe4a/store-assets/maps-runtime-update@1.0.2.tgz"
-      }
+      "highest": "1.16.14"
     }
   ]
 }
