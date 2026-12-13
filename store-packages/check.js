@@ -78,6 +78,27 @@ for (const entry of listing.components) {
         }
     }
 }
+// Check the actual deployable files, including the socket-activated unit.
+// A partial sync must not silently route writes back to the original app.
+const settingsApp = path.join(root, components.get('robertn_waze_cluster').path, 'src');
+const phone = path.join(root, components.get('waze-on-cluster').path);
+const phoneManifest = json(path.join(phone, 'component.json'));
+function phoneFile(name) {
+    const entry = phoneManifest.files.concat(phoneManifest.units).find(f => (f.path || f.name) === name);
+    return path.join(phone, entry.from);
+}
+function checkEndpoint(file, endpoint) {
+    assert(fs.readFileSync(file, 'utf8').includes('/dev/shm/waze-on-cluster/' + endpoint), file + ' requires ' + endpoint);
+}
+const controller = path.join(settingsApp, 'waze_cluster_control.js');
+checkEndpoint(controller, 'ctl.sock');
+for (const file of [controller, phoneFile('patchd.js'), phoneFile('recovery.js')]) checkEndpoint(file, 'mgu-patch.sock');
+for (const file of [path.join(settingsApp, 'logs_control.js'), phoneFile('logs.js'), phoneFile('waze-on-cluster-logs.socket')]) {
+    checkEndpoint(file, 'mgu-logs.sock');
+}
+for (const file of [controller, phoneFile('waze-on-cluster')]) {
+    assert(fs.readFileSync(file).includes('maps_exclusive'), file + ' lacks MGU Maps ownership support');
+}
 console.log('Store branch package inputs verified');
 
 // Branch updates can be staged before the commit-pinned HTTPS catalog exists.

@@ -1001,6 +1001,11 @@ class WazeClusterApp extends OnlineApp {
     }
 
     /* What the page shows: the same state and the same "can this be changed now" as the list's rows. */
+    _secondInstall() {
+        // The Store suffixes the second copy when both launcher entries exist.
+        return /^robertn_waze_cluster[0-9]+$/.test((this._packageJson || {}).name || this.getAppId());
+    }
+
     _pageModel() {
         const c = this._control, rs = c.renderStatus || {};
         const clusterOn = c.clusterOn(), hudOn = c.hudOn(), canChoose = c.canChooseShownOn();
@@ -1011,11 +1016,12 @@ class WazeClusterApp extends OnlineApp {
         // A saved preference alone says nothing about the actual destination.
         const panel = !hosted && !failed && rs.upper_panel === 1 && rs.target === 'panel' ? 1 : 0;
         const source = clusterOn === null ? null : !on ? 'off' : held ? 'video' : panel === 1 ? 'full' : 'map';
-        const state = clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
+        const state = c.render.incompatible ? 'Update needed' : rs.state === 'unsupported' ? 'Unavailable'
+            : clusterOn === null ? 'Connecting…' : !on ? 'Off' : c.render.link !== 'up' ? 'Unavailable'
             : held ? 'Paused for media' : c.hiddenByStyle() ? 'Hidden by style'
             : this._pageWish ? 'Starting…' : rs.state === 'showing' ? 'Showing' : rs.state === 'starting' ? 'Starting…' : rs.state === 'frozen' ? 'Frozen'
-            : rs.state === 'error' || rs.state === 'unsupported' ? 'Unavailable' : 'Waiting for the phone';
-        const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' ? 'warn' : 'idle';
+            : rs.state === 'error' ? 'Unavailable' : 'Waiting for the phone';
+        const light = state === 'Showing' ? 'ok' : state === 'Frozen' || state === 'Unavailable' || c.render.incompatible ? 'warn' : 'idle';
 
         const zoom = c.mapZoom(), layout = c.clusterLayout();
         const limited = !!rs.cluster_layout_limited;
@@ -1056,6 +1062,7 @@ class WazeClusterApp extends OnlineApp {
             general,
             handoff: !!this._handoff,
             canHandoff: !this._handoff && !this._pageWish && on && c.canReleaseForMedia(),
+            alternate: this._secondInstall(),
             state, light, canChoose, source, hosted, video: held && on,
             full: hosted ? 'style' : !panelKnown ? null : failed ? 'failed' : 'ok',
             fitted: hosted && on && !held && !c.hiddenByStyle() && layout === 0 && zoom === 100,
@@ -1263,8 +1270,10 @@ class WazeClusterApp extends OnlineApp {
         this._setSelected(PROFILE_NAME, profiles.ownShown());
         this._setEnabled(PROFILE_NAME, profiles.canChooseOwn());
         const unreadable = c.ownSettings === true && profiles.unreadable();
-        this._write(PROFILE_STATUS_NAME, unreadable ? t("Driver profile can't be read") : '');
-        this._setVisibleComp(PROFILE_STATUS_NAME, unreadable);
+        const notice = unreadable ? t("Driver profile can't be read") : c.render.incompatible
+            ? t('Update needed') : this._secondInstall() ? 'Close the original Maps on cluster. Use MGU Maps only.' : '';
+        this._write(PROFILE_STATUS_NAME, notice);
+        this._setVisibleComp(PROFILE_STATUS_NAME, !!notice);
         /* the turn box's hold follows the map on the cluster */
         this._setEnabled(GUIDE_NAME, hide !== null && !unavailable && c.clusterOn() !== false);
         this._write(GUIDE_NAME, t("Hide BMW's turn box"));

@@ -227,7 +227,7 @@ function stockBackup(file, hashes) {
 
 var TARGETS = targets({
     state: process.env.WOC_RECOVERY_STATE || path.join(process.env.WOC_STATE_DIR || '/var/opt/waze-on-cluster', 'boot-recovery.json'),
-    sock: process.env.WOC_PATCH_SOCK || '/dev/shm/waze-on-cluster/patch.sock',
+    sock: process.env.WOC_PATCH_SOCK || '/dev/shm/waze-on-cluster/mgu-patch.sock',
     carplay: process.env.WOC_CARPLAY || '/usr/bin/carplay',
     aapd: process.env.WOC_AAPD || '/usr/bin/aapd',
     aapdConf: process.env.WOC_AAPD_CONF || '/etc/aapd.conf',

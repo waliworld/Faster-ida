@@ -481,7 +481,9 @@ function compose(model, ui, atlas) {
         tabX -= 12;
         return rect;
     }).reverse();
-    p.text('title', 'MGU Maps', 32, 44, WHITE, 'l', tabRects[0].x - 32 - 28);
+    const titleWidth = tabRects[0].x - 32 - 28;
+    p.text('title', 'MGU Maps', 32, model.alternate ? 29 : 44, WHITE, 'l', titleWidth);
+    if (model.alternate) caption('legacy', 32, 63, GOLD, titleWidth);
     tabRects.forEach((r) => pill('tab:' + r.id, r.x, 16, r.w, 56,
         { label: r.label, selected: ui.tab === r.id, under: INK, action: 'tab', value: r.id }));
     const light = model.light === 'ok' ? OK : model.light === 'warn' ? GOLD : MUTED;

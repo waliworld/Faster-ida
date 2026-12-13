@@ -1,14 +1,14 @@
 {
   "id": "waze-on-cluster",
   "kind": "tool",
-  "version": "1.16.23",
+  "version": "1.16.24",
   "title": "Phone map service",
   "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
   "files": [
     {
       "path": "waze-on-cluster",
       "mode": "0755",
-      "sha256": "f02ee6ed17e8da250c191e5f854b7b58b02885995cdacc14fdf665d03493c14f",
+      "sha256": "24e78e616600850b87cd6aac86a569c49b9b6cf6d5747c28ee3ebefb30a35cd2",
       "from": "files/waze-on-cluster"
     },
     {
@@ -92,13 +92,13 @@
     {
       "path": "patchd.js",
       "mode": "0644",
-      "sha256": "8a3da4064d5017e68a8b6d9b7e9449cee14599c4f02b1a6ef843fefe0d3b6841",
+      "sha256": "4a8819395f015559d19491032008e43f09063d18aeedf505adb03974ba369d84",
       "from": "files/patchd.js"
     },
     {
       "path": "recovery.js",
       "mode": "0644",
-      "sha256": "563dac95a85454382147fef678581bc319e8359304158c5d5c7b455f020e6350",
+      "sha256": "05eea5d097415ebc60fc495573b47ec2f834388e96e28e261dd0eee397dbda26",
       "from": "files/recovery.js"
     },
     {
@@ -176,7 +176,7 @@
     {
       "path": "logs.js",
       "mode": "0644",
-      "sha256": "533fae81b964c97cb65436ee462633474b21731b41c00170944bb085c4b5cbb6",
+      "sha256": "7637c4b664d29920f8a36d2a02ce2ac6cf1f7266dc6f4eb247e261b922a6459f",
       "from": "files/logs.js"
     },
     {

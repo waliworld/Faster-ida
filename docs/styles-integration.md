@@ -8,9 +8,9 @@ To include the new CarPlay default in an MGU Styles release, merge these minimum
 
 ```json
 {
-  "cluster-render": "1.9.25",
-  "waze-on-cluster": "1.16.23",
-  "robertn_waze_cluster": "1.7.27"
+  "cluster-render": "1.9.26",
+  "waze-on-cluster": "1.16.24",
+  "robertn_waze_cluster": "1.7.28"
 }
 ```
 
@@ -30,7 +30,7 @@ const result = integration.check(installedRows, cr, phoneStatus);
 - Pass actual installed rows with id, version and optional repository in owner/name format. Never pass the list of available downloads. If inventory is unavailable, pass null. Each required ID is reported as ok, missing, update, conflict, provider or unknown.
 - Use the existing renderer connection and current phone service status from the active integration. Pass null on disconnect. The map control socket is single-owner. Do not take it from Maps or Beem-Net for a diagnostic.
 - The renderer hello reports implementation, renderer_version and map_ready. The phone status reports service_implementation and service_version. The Maps app logs the phone identity once per connection or change.
-- On the 1.9.25 and 1.16.23 pair, the renderer hello supplies provider and build_id (cr.provider and cr.buildId). Phone status and map_source supply service_provider and service_build. Both providers should be faster-ida. Both build strings should match the [source revision](https://github.com/waliworld/Faster-ida/commit/6b2b129af91d3cdf4bf81587d4b32bd247203e95) for this release. The matchedBuild flag checks equal valid revisions on a compatible live pair. Compare with the expected revision separately when identifying a specific release.
+- On the 1.9.26 and 1.16.24 pair, the renderer hello supplies provider and build_id (cr.provider and cr.buildId). Phone status and map_source supply service_provider and service_build. Both providers should be faster-ida. Both build strings should match the [source revision](https://github.com/waliworld/Faster-ida/commit/98524bbc36c11d673966571047b32af164f93f3f) for this release. The matchedBuild flag checks equal valid revisions on a compatible live pair. Compare with the expected revision separately when identifying a specific release.
 - A [Store alias](mgu-maps-install.md) is a separate installation. A per-car release can require its actual ID after checking its owner and version, alongside the same two required tools. Never infer the owner from a suffix. The default inventory check remains conservative and looks for the canonical ID.
 - verified requires all three installation rows and both compatible live services. A version by itself cannot prove which service is active. Identity fields are compatibility hints, not cryptographic attestation. Missing inventory need not interrupt ordinary gauge rendering.
 
