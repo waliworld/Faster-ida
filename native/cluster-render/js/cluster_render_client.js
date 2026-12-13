@@ -149,6 +149,48 @@ function meshMessage(ref, part, g) {
     return m;
 }
 
+// R stores the source pixel rectangles. Keep that immutable payload for
+// reconnect. A renderer without solid_rects gets the equivalent M message.
+function rectangleMessage(ref, part, width, height, nodes) {
+    const integer = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    if (!integer(width, 1, 1920) || !integer(height, 1, 720) ||
+        !Array.isArray(nodes) || !integer(nodes.length, 1, 2048)) return null;
+    const body = Buffer.allocUnsafe(12 + nodes.length * 11);
+    body.writeUInt32LE(ref, 0);
+    body.writeUInt32LE(part, 4);
+    body.writeUInt16LE(width, 8);
+    body.writeUInt16LE(height, 10);
+    for (let i = 0; i < nodes.length; ++i) {
+        const n = nodes[i];
+        if (!n || n.kind !== 'solid' || Object.keys(n).some(k => !['kind','x','y','w','h','rgb'].includes(k)) ||
+            !integer(n.x, 0, width) || !integer(n.y, 0, height) ||
+            !integer(n.w, 1, width - n.x) || !integer(n.h, 1, height - n.y) ||
+            !Array.isArray(n.rgb) || n.rgb.length !== 3 || ![0,1,2].every(k => integer(n.rgb[k], 0, 255))) return null;
+        const off = 12 + i * 11;
+        body.writeUInt16LE(n.x, off);
+        body.writeUInt16LE(n.y, off + 2);
+        body.writeUInt16LE(n.w, off + 4);
+        body.writeUInt16LE(n.h, off + 6);
+        for (let k = 0; k < 3; ++k) body[off + 8 + k] = n.rgb[k];
+    }
+    return message(0x52, body);
+}
+
+function expandedRectangles(packet) {
+    const w = packet.readUInt16LE(13), h = packet.readUInt16LE(15);
+    const g = {positions:[], colors:[], indices:[]};
+    for (let off = 17; off < packet.length; off += 11) {
+        const x = packet.readUInt16LE(off), y = packet.readUInt16LE(off + 2);
+        const left = 2*x/w - 1, right = 2*(x + packet.readUInt16LE(off + 4))/w - 1;
+        const top = 1 - 2*y/h, bottom = 1 - 2*(y + packet.readUInt16LE(off + 6))/h;
+        const i = g.positions.length / 3;
+        g.positions.push(left,bottom,0, right,bottom,0, right,top,0, left,top,0);
+        for (let j=0; j<4; ++j) g.colors.push(packet[off+8]/255, packet[off+9]/255, packet[off+10]/255, 1);
+        g.indices.push(i,i+1,i+2,i,i+2,i+3);
+    }
+    return meshMessage(packet.readUInt32LE(5), packet.readUInt32LE(9), g);
+}
+
 function flag(v) { return v ? 1 : 0; }
 
 /* A scene edit line's key (../PROTOCOL.md "edit", cr::edit_key): its kind,
@@ -201,6 +243,8 @@ class ClusterRender extends EventEmitter {
         this.pendingFrames = new Map();   /* ref -> frame message waiting for the socket */
         this.blocked = false;
         this.inbuf = Buffer.alloc(0);
+        this.implementation = '';
+        this.solidRects = false;
         this.backend = '';
         this.targets = '';
         this.fpsCap = 0;        /* another app's others_fps holding this one's videos (fps_cap); 0: none */
@@ -293,6 +337,7 @@ class ClusterRender extends EventEmitter {
                 l.parts.forEach((p) => {
                     this._send(p.msg);
                     if (p.geometry) this._write(p.geometry);
+                    else if (p.rectangles && this.ready) this._writeRectangles(p);
                     if (p.transform) this._send(p.transform);
                 });
             Object.keys(l.uniforms).forEach((k) => this._send(l.uniforms[k]));
@@ -327,6 +372,8 @@ class ClusterRender extends EventEmitter {
 
     _event(ev) {
         if (ev.ev === 'hello') {
+            this.implementation = ev.implementation || '';
+            this.solidRects = ev.solid_rects === 1;
             this.backend = ev.backend;
             this.targets = ev.targets;
             this.hostMask = ev.host_mask === 1;   /* supports a hosted video mask */
@@ -353,6 +400,14 @@ class ClusterRender extends EventEmitter {
             /* after the layers, which went at connect */
             if (this.hostLayers) this.layerHosts.forEach((h) => this._send(h.msg));
             if (this.cuts) this.cutouts.forEach((m) => this._send(m));
+            // The first replay created normal parts before hello. Their
+            // rectangle encoding can now be selected for this connection.
+            this.layers.forEach(l => {
+                if (l.kind !== 'mesh' || ClusterRender._late(l)) return;
+                l.parts.forEach(p => {
+                    if (p.rectangles) this._writeRectangles(p);
+                });
+            });
             if (this.canvases || this.texts) this._replay(true);
             this._pump();
             this.emit('ready');
@@ -992,11 +1047,28 @@ class ClusterRender extends EventEmitter {
             return false;
         }
         for (let i = 0; i < g.indices.length; i++) if (!(g.indices[i] < v)) return false;
+        p.rectangles = null;
         p.geometry = meshMessage(ref, part, g);
         if (!this._held(ref)) this._write(p.geometry);
         return true;
     }
 
+    // Replace one part's geometry with a run of ordered, opaque RGB8 rectangles.
+    rectangles(ref, part, w, h, nodes) {
+        const l = this.layers.get(ref);
+        const p = l && l.parts.get(part);
+        if (!p || !Number.isInteger(part) || part < 1 || part > 0xffffffff) return false;
+        const packet = rectangleMessage(ref, part, w, h, nodes);
+        if (!packet) return false;
+        p.rectangles = packet;
+        p.geometry = null;
+        if (this.ready && !this._held(ref)) this._writeRectangles(p);
+        return true;
+    }
+
+    _writeRectangles(p) {
+        this._write(this.solidRects ? p.rectangles : expandedRectangles(p.rectangles));
+    }
     /* t: tx, ty, tz, rx, ry, rz (degrees, right-handed), sx, sy, sz.
      * False, and nothing sent, when a value is out of the service's range. */
     transform(ref, part, t) {

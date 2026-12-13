@@ -21,9 +21,6 @@ void put16(std::string *s, uint16_t v)
     s->push_back((char)(v >> 8));
 }
 
-uint32_t get32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-uint16_t get16(const unsigned char *p) { return (uint16_t)(p[0] | p[1] << 8); }
-
 void skip_ws(const std::string &s, size_t *i)
 {
     while (*i < s.size() && (s[*i] == ' ' || s[*i] == '\t' || s[*i] == '\r' || s[*i] == '\n'))

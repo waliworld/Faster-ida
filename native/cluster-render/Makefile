@@ -119,8 +119,9 @@ run-refused: $(H)/refused_test
 run-text_gl_check: $(H)/text_gl_check
 	$(H)/text_gl_check
 
-test-js: $(H)/host_service
+test-js: $(H)/host_service $(H)/rectangle_geometry_dump
 	$(NODE) js/test/client_test.js $(H)/host_service
+	$(NODE) test/rectangle_client.js $(H)/rectangle_geometry_dump
 
 test-kit-bin: $(KIT_TESTS)
 
@@ -244,6 +245,9 @@ $(H)/idle_memory_test: $(O)/test/idle_memory_test.o $(CORE_OBJ) $(O)/client/clie
 
 $(H)/host_service: $(O)/test/host_service.o $(CORE_OBJ)
 	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread
+
+$(H)/rectangle_geometry_dump: $(O)/test/rectangle_geometry_dump.o
+	$(CXX) $(CXXFLAGS) -o $@ $^
 
 $(H)/map_upload_test: $(KO)/test/map_upload_test.o $(KO)/kit/map_geometry.o $(KO)/kit/dirty_tiles.o
 	$(CXX) $(CXXFLAGS) -o $@ $^

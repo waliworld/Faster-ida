@@ -4,15 +4,11 @@
     "description": "Tekent de lagen van alle apps op het instrumentpaneel en de HUD en verdeelt de weergaveplaatsen en één gedeeld uploadbudget"
   },
   "waze-on-cluster": {
-    "title": "Kaarten in instrumentpaneel",
+    "title": "Kaartendienst voor telefoon",
     "description": "Laat de kaart in het instrumentpaneel op de achtergrond draaien. Wordt geïnstalleerd met de app Kaarten in instrumentpaneel, waarmee je het bedient."
   },
   "robertn_waze_cluster": {
     "title": "Kaarten in instrumentpaneel",
     "description": "Toont de CarPlay- of Android Auto-kaart in het instrumentpaneel en, als je dat kiest, op de HUD. Op ondersteunde auto's gaat hij vanzelf aan na de installatie en een herstart van de headunit."
-  },
-  "cluster-scene-lab": {
-    "title": "Cluster Scene Lab",
-    "description": "Vergelijk twee manieren om dezelfde testscène op het instrumentenpaneel te tekenen. Open de vergelijking via het logboekmenu van de kaartenapp."
   }
 }

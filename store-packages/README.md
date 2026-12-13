@@ -1,45 +1,40 @@
 # Faster-ida packages for MGU Store
 
 Follow **waliworld/Faster-ida** on its **main** branch in MGU Store on iDrive 7.
-Refresh the source and update **Cluster renderer** to 1.9.19 and **Maps on cluster** to 1.7.19.
-The app uses the installed **Waze on Cluster** service 1.16.13 and pulls in
-**Maps runtime diagnostics** 1.0.2. The receiver picks up the extra counters
-at its next normal start. Open **Maps on cluster → Save logs** to export them.
+Refresh the source and choose **Maps on cluster** to install or update.
+The Store resolves the two dependencies below. Keep MGU Styles installed.
+Follow the Store's restart prompt while parked.
 
-For the optional renderer comparison, install **Cluster Scene Lab 0.1.0**.
-Show a standard standalone cluster map, then open **Maps on cluster → Logs →
-Renderer comparison**. Both choices draw the same sample on the installed
-Cluster renderer. Scene Lab can be uninstalled separately.
+| Component | Version | Function |
+|---|---|---|
+| Maps on cluster | 1.7.20 | The app you open for the map, turn card, settings and logs |
+| Phone map service | 1.16.14 | Receives phone navigation and provides the counters for Save logs |
+| Cluster renderer | 1.9.20 | Shares one display service between Maps, MGU Styles and other cluster apps |
 
-### Test the preview with Maps and MGU Styles
+The service keeps the ID `waze-on-cluster`. Both background components
+retain their original IDs so other apps can depend on them independently.
+MGU Styles has its own installer. A car using only MGU Styles can update
+**Cluster renderer** on its own.
 
-From this same Faster-ida Store source, install **Scene renderer preview
-0.1.2** alongside **Cluster renderer 1.9.19** or later. Installing the preview
-alone leaves the usual renderer selected.
+### Upgrading from earlier versions
 
-1. While parked, install **Use Scene renderer 0.1.0**. At the next normal
-   renderer service start, the preview takes over the existing service and socket.
-2. Use Maps and MGU Styles as usual. In the saved renderer log, look for
-   `active renderer: faster-apps-scene 0.1.2` to confirm which engine ran.
-3. To restore the usual renderer, uninstall **Use Scene renderer**. The change
-   takes effect on the next renderer start. You can keep both engines installed.
+- If you installed **Use Scene renderer**, uninstall that selector in the
+  Store while parked. At the next normal service start the shared renderer
+  takes over. Installing **Scene renderer preview** alone never switched engines.
+- Update Maps and its dependencies before removing **Maps runtime diagnostics**.
+  The old diagnostics launcher automatically defers to the updated service.
+  You can leave the old component installed or remove it after the upgrade.
+- **Cluster Scene Lab** is a sample for developers. On cars with the sample
+  installed, its comparison remains available under Logs. The
+  [previous test catalog](https://raw.githubusercontent.com/waliworld/Faster-ida/41ee4ff52deec4d54ec119853f59435bc51640e0/catalog.json)
+  is preserved for reference. Use main for current client installs.
 
-The Maps **Logs → Renderer comparison** control selects how the sample is drawn
-on the active renderer. Engine selection happens through the Store.
+### Drawing and map settings
 
-The [preview source patch](../store-assets/source/faster-scene-render-0.1.2.patch)
-applies to the stable renderer source in this release. It includes the preview’s
-negotiated rectangle protocol and the Store selector.
-
-### Future MGU Styles bundle
-
-Today's Faster-ida Maps app and background service use the upstream Store IDs
-`robertn_waze_cluster` and `waze-on-cluster`. The Store treats each ID as one
-installed component. Side-by-side installation of the two Maps versions needs
-distinct app and service IDs and separate settings. Before bundling, test that
-selecting Faster-ida releases the original service's phone feed and display
-resources before ours starts. Switching back, uninstalling, or recovering from
-a failed start must restore the previous selection and its settings for other apps.
+The [compact rectangle format](../native/cluster-render/PROTOCOL.md#compact-rectangle-geometry)
+from the Scene preview is built into the shared renderer. A client has to
+submit eligible shapes as a group to use it. Ordinary map textures, text
+and shader layers keep their existing rendering paths.
 
 On a compatible 1920 × 720 head unit, the Maps tile opens a full-screen page with Cluster, Map display and Turn card tabs. Use **All options** to open the settings list. On other units the tile opens the settings list directly. **Map shape** groups
 the square, rounded and capsule outlines with the soft-edge settings.
@@ -58,3 +53,7 @@ windows when configured with a compatible feed. See the
 Run `node store-packages/check.js` to verify the branch installer inputs.
 
 [Archive checksums](https://github.com/waliworld/Faster-ida/blob/main/catalog.json)
+
+For releases, run `node store-packages/check.js --catalog` after pinning
+the archives. This checks the component list, versions, dependencies, file
+sizes and SHA-256 checksums across both installation methods.

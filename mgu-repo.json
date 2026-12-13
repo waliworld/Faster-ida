@@ -22,9 +22,8 @@
       "title": "Maps on cluster",
       "description": "Adjust the map and turn guidance on the full-screen Maps page or in iDrive settings. Standalone Upper panel can cover the stock gauges and leaves BMW's bottom strip visible.",
       "requires": {
-        "cluster-render": "1.9.18",
-        "waze-on-cluster": "1.16.13",
-        "maps-runtime-update": "1.0.0"
+        "cluster-render": "1.9.20",
+        "waze-on-cluster": "1.16.14"
       },
       "mguHmi": [
         "ID7"
@@ -36,8 +35,8 @@
       "id": "waze-on-cluster",
       "kind": "tool",
       "path": "store-packages/waze-on-cluster",
-      "title": "Maps on cluster",
-      "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
+      "title": "Phone map service",
+      "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
       "requires": {
         "mgu-deploy": "0.8.35",
         "cluster-render": "1.9.11"
@@ -46,67 +45,6 @@
         "ID7"
       ],
       "uninstallable": true
-    },
-    {
-      "id": "cluster-scene-lab",
-      "kind": "tool",
-      "title": "Cluster Scene Lab",
-      "description": "Optional sample for the renderer comparison in Maps on cluster → Logs. Draw eight separate layers or one batched mesh on the existing cluster renderer.",
-      "requires": {
-        "cluster-render": "1.9.17",
-        "mgu-deploy": "0.8.35"
-      },
-      "uninstallable": true,
-      "mguHmi": [
-        "ID7"
-      ],
-      "path": "store-packages/cluster-scene-lab"
-    },
-    {
-      "id": "faster-scene-render",
-      "kind": "tool",
-      "title": "Scene renderer preview",
-      "description": "Native renderer with compact rectangle batches. Install Use Scene renderer to select it. Installing the engine alone keeps the current renderer active.",
-      "requires": {
-        "cluster-render": "1.9.19",
-        "mgu-deploy": "0.8.35"
-      },
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "path": "store-packages/faster-scene-render"
-    },
-    {
-      "id": "use-scene-renderer",
-      "kind": "tool",
-      "title": "Use Scene renderer",
-      "description": "Select Scene renderer preview on the next renderer start. Remove this selector to return to Faster-ida. Both engines can stay installed.",
-      "requires": {
-        "faster-scene-render": "0.1.0",
-        "cluster-render": "1.9.17",
-        "mgu-deploy": "0.8.35"
-      },
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "path": "store-packages/use-scene-renderer"
-    },
-    {
-      "id": "maps-runtime-update",
-      "kind": "tool",
-      "title": "Maps runtime diagnostics",
-      "description": "Adds stream and map-picture counters to Save logs and checks both phone projection services in parallel at shutdown.",
-      "mguHmi": [
-        "ID7"
-      ],
-      "uninstallable": true,
-      "path": "store-packages/maps-runtime-update",
-      "requires": {
-        "waze-on-cluster": "1.16.13",
-        "mgu-deploy": "0.8.35"
-      }
     }
   ]
 }

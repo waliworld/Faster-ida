@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.20
+
+The shared renderer accepts compact batches of opaque rectangles from Scene clients. The bundled client negotiates the format on each connection and falls back to ordinary mesh geometry on older services.
+
 ## 1.9.19
 
 Keep upload totals when a style replaces a map layer or a composite buffer between samples.

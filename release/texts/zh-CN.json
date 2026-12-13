@@ -4,15 +4,11 @@
     "description": "在仪表盘和 HUD 上绘制所有应用的图层，共享显示槽位和同一上传额度"
   },
   "waze-on-cluster": {
-    "title": "地图仪表盘显示",
+    "title": "手机地图服务",
     "description": "在后台运行仪表盘地图。随“地图仪表盘显示”应用一起安装，在应用中进行控制。"
   },
   "robertn_waze_cluster": {
     "title": "地图仪表盘显示",
     "description": "在仪表盘上显示 CarPlay 或 Android Auto 地图，也可选择显示在 HUD 上。在支持的车辆上，安装并重启主机后自动开启。"
-  },
-  "cluster-scene-lab": {
-    "title": "Cluster Scene Lab",
-    "description": "比较在仪表盘上绘制同一测试场景的两种方式。可在地图应用的日志菜单中打开对比。"
   }
 }

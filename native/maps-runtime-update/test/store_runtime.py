@@ -4,6 +4,7 @@ import os
 import shlex
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import time
 
@@ -24,9 +25,14 @@ with tempfile.TemporaryDirectory() as tmp:
     for name in ("shutdown-queries.sh", "file-digest.sh"):
         shutil.copy2(source / name, addon / name)
     shutil.copy2(root / "native/waze-on-cluster/patch/shutdown_mark.sh", addon / "shutdown_mark.sh")
-    for name in ("shutdown_mark.sh", "waze-on-cluster"):
-        shutil.copy2(base_files / name, base / name)
-    shutil.copy2(source / "build/select-receiver", addon / "select-receiver")
+    # The legacy selector only knows the hashes from this specific release.
+    with tarfile.open(root / "store-assets/waze-on-cluster@1.16.13.tgz") as archive:
+        for name in ("shutdown_mark.sh", "waze-on-cluster"):
+            (base / name).write_bytes(archive.extractfile("files/" + name).read())
+            assert (base / name).read_bytes() != (base_files / name).read_bytes()
+    (base / "waze-on-cluster").chmod(0o755)
+    shutil.copy2(root / "store-packages/maps-runtime-update/files/select-receiver", addon / "select-receiver")
+    (addon / "select-receiver").chmod(0o755)
     receiver = addon / "receiver"
     receiver.write_text('#!/bin/sh\nprintf "metrics %s\\n" "$*"\n')
     receiver.chmod(0o755)
@@ -83,13 +89,28 @@ print('ActiveState=active\\nResult=success\\nExecMainStartTimestampMonotonic=1')
     baseline.chmod(0o755)
     assert run(addon / "select-receiver", *args, env=env, capture_output=True).stdout == b"new base -c saved.conf -s src_crop=old\n"
 
-    def check_shutdown(a, b, expected, max_wait=None):
+    # The two older shell selectors must also hand over to a newer base.
+    for version in ("1.0.0", "1.0.1"):
+        with tarfile.open(root / f"store-assets/maps-runtime-update@{version}.tgz") as archive:
+            for name in ("receiver.sh", "file-digest.sh"):
+                if "files/" + name in archive.getnames():
+                    (addon / name).write_bytes(archive.extractfile("files/" + name).read())
+        assert run("sh", addon / "receiver.sh", *args, env=env, capture_output=True).stdout == (
+            b"new base -c saved.conf -s src_crop=old\n"
+        )
+
+    def check_shutdown(a, b, expected, max_wait=None, standalone=False):
         for name in ("shutdown", "shutdown-aapd"):
             (state / name).unlink(missing_ok=True)
         (d / "count").write_text("")
         e = dict(env, A=a, B=b)
         start = time.monotonic()
-        for command in ([addon / "shutdown-queries.sh", "prepare"], [base / "shutdown_mark.sh"]):
+        commands = [[base / "shutdown_mark.sh"]]
+        if standalone:
+            e["WOC_SYSTEMCTL"] = str(ctl)
+        else:
+            commands.insert(0, [addon / "shutdown-queries.sh", "prepare"])
+        for command in commands:
             run("sh", *command, env=e, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         elapsed = time.monotonic() - start
         assert sorted((d / "count").read_text().splitlines()) == ["A", "B"]
@@ -105,10 +126,12 @@ print('ActiveState=active\\nResult=success\\nExecMainStartTimestampMonotonic=1')
     check_shutdown("9", "0", {"shutdown-aapd"}, 5.5)
     check_shutdown("0", "9", {"shutdown"}, 5.5)
     check_shutdown("9", "9", set(), 5.5)
-    # A package with a different reader keeps its own query behavior.
-    with (base / "shutdown_mark.sh").open("a") as f:
-        f.write("\n# new release\n")
+    # Test the current reader both with and without the old companion.
+    shutil.copy2(base_files / "shutdown_mark.sh", base / "shutdown_mark.sh")
     run("sh", addon / "shutdown-queries.sh", "prepare", env=env)
     assert not list(cache.glob("*.service*"))
     check_shutdown("0", "0", {"shutdown", "shutdown-aapd"})
+    check_shutdown("9", "9", set(), 5.5)
+    check_shutdown("0", "0", {"shutdown", "shutdown-aapd"}, standalone=True)
+    check_shutdown("9", "9", set(), 5.5, standalone=True)
 print("Receiver selection, arguments, rollback and shutdown query checks passed")

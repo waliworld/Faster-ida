@@ -155,6 +155,7 @@ private:
     void drop_client(size_t i);
     void on_json(Client &c, const std::string &body, int64_t now_ms);
     void on_frame(Client &c, const char *body, size_t n, int64_t now_ms);
+    void on_rectangles(Client &c, const char *body, size_t n, int64_t now_ms);
     void on_mesh(Client &c, const char *body, size_t n, int64_t now_ms);
     void send(Client &c, const std::string &json);
     static void log_refusal(Client &c, const std::string &op, uint32_t ref, const std::string &why);

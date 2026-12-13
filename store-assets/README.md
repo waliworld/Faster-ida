@@ -1,8 +1,10 @@
 # Faster-ida iDrive 7 test packages
 
-The main Store branch offers Cluster renderer 1.9.10, Waze on Cluster
-1.16.9 and the Maps on cluster app 1.7.10. Follow `waliworld/Faster-ida`
-on branch `main` in MGU Store or use its HTTPS catalog.
+Install **Maps on cluster** from `waliworld/Faster-ida` on branch `main`
+or use the [HTTPS catalog](https://raw.githubusercontent.com/waliworld/Faster-ida/main/catalog.json).
+The [upgrade guide](../store-packages/README.md) lists current packages and
+how to return from the previous preview renderer. The catalog pins each
+download to its source revision. Older archives here support previous releases.
 
 Open **Maps on cluster → Logs → Save logs** to export rendering and map
 timings. Download the archive through the car's Wi-Fi hotspot using the

@@ -1126,17 +1126,21 @@ class WazeClusterApp extends OnlineApp {
     _renderComparison() {
         if (!this._pages.logs || !this._logsState || this._shutdownPromise) return;
         const test = this._comparison;
+        this._setVisibleComp(COMPARE, test.available);
+        this._setVisibleComp(COMPARISON_RESULT, test.available);
+        if (!test.available) {
+            if (test.mode) test.stop();
+            return;
+        }
         const at = placement(this._control);
         if (test.mode && at !== test.at) test.stop();
-        this._setVisibleComp(COMPARE, test.available);
         this._writeCell(COMPARE, 'HeaderText', t('Renderer comparison'), 'Text');
         const labels = [t('Off'), 'Faster-ida · ' + t('8 layers'), 'Scene Lab · ' + t('1 layer')];
         labels.forEach((label, i) => this._writeCell(COMPARE, 'ItemText', label, 'Text', i));
         this._writeCell(COMPARE, 'SelectedItem', test.mode, 'UInt');
-        this._setEnabled(COMPARE, test.available && !!at);
+        this._setEnabled(COMPARE, !!at);
         let status;
-        if (!test.available) status = t('Install Cluster Scene Lab from the Store');
-        else if (!at) status = t('Show a standalone cluster map to compare');
+        if (!at) status = t('Show a standalone cluster map to compare');
         else {
             const timing = mode => {
                 const r = test.results[mode];

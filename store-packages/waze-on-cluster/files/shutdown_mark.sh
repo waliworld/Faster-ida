@@ -18,8 +18,8 @@
 # 2, status 9; an oom-kill stays failed), which its watcher takes for no
 # crash either: aapd.service has no SuccessExitStatus=SIGKILL, as
 # carplay.service's drop-in gives carplay. It writes nothing for a service
-# whose state cannot be read within WAIT seconds, and always exits 0, so it
-# never holds up the remount.
+# whose state cannot be read within WAIT seconds, and queries both services in parallel
+# so the remount waits for only one timeout.
 DIR=${WOC_STATE_DIR:-/var/opt/waze-on-cluster}
 BOOT_ID=${WOC_BOOT_ID:-/proc/sys/kernel/random/boot_id}
 SYSTEMCTL=${WOC_SYSTEMCTL:-systemctl}
@@ -27,6 +27,38 @@ WAIT=${WOC_MARK_WAIT:-3}
 SIN=${WOC_SIN_DIR:-/var/opt/public/sin}
 UPTIME=${WOC_UPTIME:-/proc/uptime}
 PROC_STAT=${WOC_PROC_STAT:-/proc/stat}
+
+# Save one complete systemctl response, bounded by the per-unit timeout.
+query() {
+  "$SYSTEMCTL" show "$1" -p ActiveState -p Result -p ExecMainCode -p ExecMainStatus -p ExecMainStartTimestampMonotonic > "$2" 2>/dev/null &
+  pid=$!
+  (
+    trap 'kill "$timer" 2>/dev/null; exit 0' TERM
+    sleep "$WAIT" & timer=$!
+    wait "$timer"
+    kill -KILL "$pid"
+  ) >/dev/null 2>&1 &
+  guard=$!
+  wait "$pid" 2>/dev/null
+  status=$?
+  kill "$guard" 2>/dev/null
+  wait "$guard" 2>/dev/null
+  return "$status"
+}
+
+# The Store companion supplies these two replies to the installed reader,
+# which still classifies the units and writes its normal recovery records.
+if [ "$1" = --queries ] && [ -d "$2" ]; then
+  cached_query() {
+    query "$1" "$2/$1.tmp" || : > "$2/$1.tmp"
+    mv -f "$2/$1.tmp" "$2/$1"
+  }
+  cached_query carplay.service "$2" &
+  carplay=$!
+  cached_query aapd.service "$2"
+  wait "$carplay"
+  exit 0
+fi
 
 [ -d "$DIR" ] || exit 0
 boot=$(cat "$BOOT_ID" 2>/dev/null) || exit 0
@@ -49,17 +81,8 @@ RUN=${WOC_RUN_DIR:-/run}
 
 # mark <unit> <file> [sigkill-is-stopped]
 mark() {
-  # The unit has no timeout(1) on its path: systemctl runs in the background
-  # and is killed after WAIT seconds.
   out="$RUN/woc-$2.$$.show"
-  "$SYSTEMCTL" show "$1" -p ActiveState -p Result -p ExecMainCode -p ExecMainStatus -p ExecMainStartTimestampMonotonic > "$out" 2>/dev/null &
-  pid=$!
-  ( sleep "$WAIT"; kill "$pid" 2>/dev/null ) &
-  guard=$!
-  wait "$pid"
-  status=$?
-  kill "$guard" 2>/dev/null
-  [ "$status" -eq 0 ] || { rm -f "$out"; return; }
+  query "$1" "$out" || { rm -f "$out"; return; }
   show=$(cat "$out")
   rm -f "$out"
   case "$show" in
@@ -82,6 +105,8 @@ mark() {
   printf '%s %s%s%s up %s\n' "$boot" "$state" "$crash" "$ran" "$up" > "$DIR/$2.tmp" && mv -f "$DIR/$2.tmp" "$DIR/$2"
 }
 
-mark carplay.service shutdown
+mark carplay.service shutdown &
+carplay=$!
 mark aapd.service shutdown-aapd sigkill
+wait "$carplay"
 exit 0

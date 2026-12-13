@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-The Faster-ida Maps runtime diagnostics companion packages the parallel shutdown reader and receiver stream counters from upstream changes #382 and #383.
+## 1.16.14
+
+Phone map service includes the stream and picture counters for Save logs and parallel shutdown checks in one installation. These changes build on upstream #382 and #383.
 
 ## 1.16.13
 

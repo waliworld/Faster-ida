@@ -1,10 +1,10 @@
 # Cluster Scene Lab
 
-Maps on cluster 1.7.17 can compare two ways to draw the same eight colored bars on the installed Faster-ida cluster-render service. The ordinary path sends eight effect layers. Scene Lab compiles the rectangles into one indexed mesh. Both paths use the same 96 × 32 area, palette, target and stacking order.
+An optional developer tool introduced with Maps on cluster 1.7.17 can compare two ways to draw the same eight colored bars on the installed Faster-ida cluster-render service. The ordinary path sends eight effect layers. Scene Lab compiles the rectangles into one indexed mesh. Both paths use the same 96 × 32 area, palette, target and stacking order.
 
 ## Run the comparison
 
-1. In MGU Store, install **Cluster Scene Lab** from Faster-ida and update **Maps on cluster**. Keep Cluster renderer installed.
+1. Use a test unit with **Cluster Scene Lab** already installed from the [previous test catalog](https://raw.githubusercontent.com/waliworld/Faster-ida/41ee4ff52deec4d54ec119853f59435bc51640e0/catalog.json). Update Maps from main. The production catalog omits the sample.
 2. With the car parked, show a phone map in the standard standalone cluster map slot. A hosted map, an upper-panel map, a media hold or an inactive map makes the test unavailable.
 3. Open **Maps on cluster → Logs → Renderer comparison**. Select **Faster-ida · 8 layers** and wait for its time to appear. Select **Scene Lab · 1 layer** and wait for its time. A photo of the results includes both measurements. Repeat in reverse order to check whether the first run costs more.
 4. Select **Off**, leave Logs, or wait 20 seconds to clear the sample. The Store can uninstall **Cluster Scene Lab** independently. Maps and MGU Styles continue to use the installed Cluster renderer.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.20
+
+Install Maps on cluster to get the shared Cluster renderer and Phone map service. Save logs includes the stream and picture counters through the service. Existing map settings carry over. Logs shows the comparison controls only on units with the test service installed.
+
 ## 1.7.19
 
 - On iDrive 7, Maps on cluster opens on a full-screen page. Choose what the cluster shows in one place: Phone map, Full screen or Off, with the HUD beside it. Map display and Turn card hold the map and turn card settings. Use touch or the controller. All options opens the settings list.

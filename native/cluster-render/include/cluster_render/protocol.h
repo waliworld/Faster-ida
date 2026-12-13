@@ -49,6 +49,10 @@ const unsigned kShmMaxSlots = 4;
 const uint8_t kJson = 'J';
 const uint8_t kFrame = 'F';
 const uint8_t kMesh = 'M';
+inline uint32_t get32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+inline uint16_t get16(const unsigned char *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+const uint8_t kRectangles = 'R';
 const uint8_t kSlot = 'S';
 
 struct FrameRect {

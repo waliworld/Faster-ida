@@ -1,14 +1,14 @@
 {
   "id": "waze-on-cluster",
   "kind": "tool",
-  "version": "1.16.13",
-  "title": "Maps on cluster",
-  "description": "Runs the cluster map in the background. It is installed with the Maps on cluster app, which you use to control it.",
+  "version": "1.16.14",
+  "title": "Phone map service",
+  "description": "Receives phone navigation for Maps on cluster. Includes stream and picture diagnostics for Save logs.",
   "files": [
     {
       "path": "waze-on-cluster",
       "mode": "0755",
-      "sha256": "4fc5ac2191ba493e34ad50fd13260788d9ea063e495a3864dc164d2e82d2cb10",
+      "sha256": "c13f2dc0cb378133abc101a86e1a8ac5c512d4d6bdea28cf27acadaa803cb6a3",
       "from": "files/waze-on-cluster"
     },
     {
@@ -152,7 +152,7 @@
     {
       "path": "shutdown_mark.sh",
       "mode": "0755",
-      "sha256": "56a4ea7934c8e2864a6440274ddb18ba429838e99413672eda54fb9d60457f7f",
+      "sha256": "c60c150360279884ab861957ff1e2ec6789c6db6501e51ab4e55502f376201f4",
       "from": "files/shutdown_mark.sh"
     },
     {

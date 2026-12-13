@@ -987,7 +987,7 @@ async function main() {
 
         const app = OnlineApp.instance;
         assert.strictEqual(byName.wocCompare.visible, false);
-        assert.strictEqual(byName.wocComparisonResult.text, 'Install Cluster Scene Lab from the Store');
+        assert.strictEqual(byName.wocComparisonResult.visible, false);
         const testEndpoint = `/tmp/woc-sample-${process.pid}.sock`;
         let testPeer;
         const lab = net.createServer(socket => {
@@ -1004,7 +1004,7 @@ async function main() {
             logsState.emit('visible', { visible: true });
             app._control._onRender(Object.assign({}, priorStatus, { ev: 'status', state: 'showing', target: 'map',
                 cluster: 1, hosted: 0, map_held: 0, map_window: {x: 0, y: 0, w: 1088, h: 480} }));
-            await until('installed comparison is available', () => byName.wocCompare.visible && byName.wocCompare.enabled);
+            await until('installed comparison is available', () => byName.wocCompare.visible && byName.wocCompare.enabled && byName.wocComparisonResult.visible);
             byName.wocCompare.emit('action', { row: 1 });
             await until('direct result', () => byName.wocComparisonResult.text.includes('Faster-ida 4.5 ms'));
             byName.wocCompare.emit('action', { row: 2 });
@@ -1017,7 +1017,7 @@ async function main() {
             if (priorStatus) app._control._onRender(priorStatus);
             logsState.emit('visible', { visible: true });
         }
-        await until('removing the optional component hides the selector', () => !byName.wocCompare.visible);
+        await until('removing the optional component hides the selector', () => !byName.wocCompare.visible && !byName.wocComparisonResult.visible);
         const getBundle = rhmi.getResourceBundle;
         let failedQr;
         rhmi.getResourceBundle = () => ({

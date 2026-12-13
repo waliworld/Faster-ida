@@ -1246,3 +1246,46 @@ the fade width as its corner radius when the host provides no mask.
 An explicit producer shape keeps at least the host's radius and fade.
 The rectangle, original texture and zoom stay in place. Older producers
 can continue sending just `px`.
+
+## Compact rectangle geometry
+
+Use the `solid_rects: 1` capability in the connection hello. Faster-ida
+1.9.20 and the earlier Scene preview both accept this format. An
+`R` geometry message can replace the ordinary `M` geometry of an owned mesh
+part. Use the normal five-byte message framing. Its body starts with
+little-endian u32 layer ref, u32 part number, u16 viewport width and u16
+viewport height, followed by 1–2048 records. A record is four little-endian
+u16 values (x, y, width, height) followed by three RGB8 bytes. Rectangles
+must have positive area and fit a viewport of at most 1920 × 720.
+
+The service expands the records in order to triangle indices and opaque vertex
+colors. The normal part replacement rate, memory, layer, geometry and upload
+limits apply. Surface ownership, shaders and blending are specified using
+the existing mesh and part operations. The client negotiates the encoding on
+each connection. A producer can always send ordinary mesh geometry.
+
+The bundled JavaScript helper accepts one consecutive group of static,
+opaque, solid RGB8 rectangles. Use integer coordinates local to the
+viewport. Share the same target, z, clip, transform, visibility and lifetime.
+End the group at text, images, custom effects or other changes of state.
+Keep existing map placement and masks outside the group.
+
+```js
+// After the renderer's ready event, reserve a free area in the style.
+const scene = require('./scene');
+const group = scene.submitSolids(client,
+    {target: 'panel', x: 300, y: 200, w: 40, h: 8, z: 4},
+    [{kind: 'solid', x: 0, y: 0, w: 12, h: 8, rgb: [50, 105, 211]},
+     {kind: 'solid', x: 16, y: 0, w: 12, h: 8, rgb: [80, 160, 240]}]);
+// On a color change, update the accent without replacing geometry.
+scene.accent(client, group, [200, 80, 42]);
+scene.accent(client, group, null);  // Restore the original colors.
+// When the style releases the group, also release any shared uniform.
+client.drop(group.ref);
+if (group.shared) client.drop(group.shared);
+```
+
+An app that bundles its client must include the updated
+`cluster_render_client.js` and `scene.js` to use compact submissions. This
+optimization reduces client-to-renderer geometry traffic. It does not
+change the cluster upload budget or the map's resolution.

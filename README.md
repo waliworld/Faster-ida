@@ -22,8 +22,10 @@ in the app.
 Settings, what to do if the map doesn't show, and how to send logs:
 [Maps on cluster](apps/robertn_waze_cluster/README.md).
 
-The optional Scene Lab sample and native preview renderer are available from
-the same Faster-ida Store source. [Test the renderer and switch back](store-packages/README.md#test-the-preview-with-maps-and-mgu-styles).
+The Store installs the **Phone map service** (including diagnostics) and the
+shared **Cluster renderer** with Maps. MGU Styles can use the same renderer
+independently. See the [upgrade guide](store-packages/README.md) if you
+previously selected the experimental renderer.
 
 ### On the head-up display
 

@@ -3,6 +3,7 @@
 #include "server.h"
 
 #include "curves.h"
+#include "rectangle_geometry.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -1020,6 +1021,8 @@ void Server::read_client(Client &c, int64_t now_ms)
                 on_frame(c, body, body_len, now_ms);
             else if (type == cr::kMesh)
                 on_mesh(c, body, body_len, now_ms);
+            else if (type == cr::kRectangles)
+                on_rectangles(c, body, body_len, now_ms);
             else if (type == cr::kSlot)
                 on_slot(c, body, body_len, now_ms);
             if (c.closing)
@@ -1386,6 +1389,8 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
                                  {"backend", cr::json_quote(backend_)},
                                  {"targets", cr::json_quote(targets)},
                                  {"repeat", "1"},
+                                 {"implementation", cr::json_quote("faster-ida")},
+                                 {"solid_rects", "1"},
                                  {"always_packed", "1"}, {"video_zoom", "1"}, {"video_feather", "1"}, {"video_shape", "1"},
                                  {"host_edge", "1"},
                                  {"preload", "1"},
@@ -2403,6 +2408,32 @@ void floats_le(const uint8_t *src, size_t n, std::vector<float> *out)
 }
 
 }  // namespace
+
+void Server::on_rectangles(Client &c, const char *body, size_t n, int64_t now_ms)
+{
+    if (c.parked)
+        return;
+    const uint8_t *p = reinterpret_cast<const uint8_t *>(body);
+    const uint32_t ref = n >= 4 ? cr::get32(p) : 0;
+    if (n < 12) {
+        error(c, "rectangles", ref, "incomplete rectangle header");
+        return;
+    }
+    auto it = c.refs.find(ref);
+    if (it == c.refs.end()) {
+        error(c, "rectangles", ref, "no such layer");
+        return;
+    }
+    MeshData data;
+    if (!rectangle_geometry(p + 12, n - 12, cr::get16(p + 8), cr::get16(p + 10), &data)) {
+        error(c, "rectangles", ref, "invalid rectangle batch");
+        return;
+    }
+    std::string err;
+    ++status_gen_;
+    if (!comp_->geometry(c.id, it->second, cr::get32(p + 4), std::move(data), now_ms, &err))
+        error(c, "rectangles", ref, err);
+}
 
 void Server::on_mesh(Client &c, const char *body, size_t n, int64_t now_ms)
 {

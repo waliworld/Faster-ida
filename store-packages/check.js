@@ -49,3 +49,29 @@ for (const entry of listing.components) {
     }
 }
 console.log('Store branch package inputs verified');
+
+// Branch updates can be staged before the commit-pinned HTTPS catalog exists.
+// At publication, check the two install paths together.
+if (process.argv.includes('--catalog')) {
+    const catalog = json(path.join(root, 'catalog.json'));
+    const ids = list => list.components.map(c => c.id).sort();
+    assert.deepStrictEqual(ids(catalog), ids(listing));
+    assert.strictEqual(new Set(ids(catalog)).size, listing.components.length);
+    assert(/^[0-9a-f]{40}$/.test(catalog.commit));
+    for (const entry of listing.components) {
+        const name = entry.kind === 'app' ? 'mgu-app.json' : 'component.json';
+        const source = json(path.join(root, entry.path, name));
+        const row = catalog.components.find(c => c.id === entry.id);
+        for (const field of ['kind', 'title', 'description', 'requires', 'mguHmi', 'build', 'uninstallable'])
+            assert.deepStrictEqual(row[field], entry[field], entry.id + ' ' + field);
+        assert.strictEqual(row.version, source.version);
+        const file = entry.id + '@' + source.version + '.tgz';
+        const archive = fs.readFileSync(path.join(root, 'store-assets', file));
+        assert.strictEqual(row.artifact.name, file);
+        assert.strictEqual(row.artifact.size, archive.length);
+        assert.strictEqual(row.artifact.sha256, crypto.createHash('sha256').update(archive).digest('hex'));
+        assert.strictEqual(row.artifact.url,
+            'https://raw.githubusercontent.com/waliworld/Faster-ida/' + catalog.commit + '/store-assets/' + file);
+    }
+    console.log('Store branch and HTTPS catalog agree');
+}
