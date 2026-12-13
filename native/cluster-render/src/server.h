@@ -225,6 +225,9 @@ private:
     bool own_path_ = false;
     std::string path_;
     std::vector<Client> clients_;
+    // One command at a time. Uniforms::set copies the values before the
+    // next message. At most 1024 numbers, independent of client count.
+    std::vector<float> uniform_scratch_;
     uint64_t next_client_ = 1;
     /* The host events as of the compositor's host_serial(); hosts_gen_
      * counts each time they were made again (report()). */

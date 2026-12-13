@@ -9,7 +9,7 @@ Follow the Store's restart prompt while parked.
 |---|---|---|
 | Maps on cluster | 1.7.21 | The app you open for the map, turn card, settings and logs |
 | Phone map service | 1.16.16 | Receives phone navigation and provides the counters for Save logs |
-| Cluster renderer | 1.9.21 | Shares one display service between Maps, MGU Styles and other cluster apps |
+| Cluster renderer | 1.9.22 | Shares one display service between Maps, MGU Styles and other cluster apps |
 
 The service keeps the ID `waze-on-cluster`. Both background components
 retain their original IDs so other apps can depend on them independently.

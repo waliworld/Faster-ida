@@ -128,6 +128,64 @@ frames per batch gave median times of 1.343 and 0.600 ms per 1080 × 708 to
 that crop matched over four rounding settings. This measures the software
 filter alone. It excludes phone decoding, hardware scaling and display time.
 
+### Renderer 1.9.22 with synthetic text
+
+The hosted map can now leave unchanged rows and four-byte column groups
+at the edges of partial writes in place. It compares against the last
+successful upload before deciding whether the frame needs compression.
+This keeps the existing map dimensions, crop, zoom, noise threshold and
+upload cap. The first and recovery pictures still go whole. In a sparse
+test, 75 isolated one-byte marks needed 300 bytes of exact writes together.
+The test also checks the final chroma byte, a refused flush and recovery.
+
+Run the current replay script with each host service as above.
+
+```sh
+node js/test/cadence_replay.js build/host/host_service large light mesh
+node js/test/cadence_replay.js build/host/host_service large pan mesh
+node js/test/cadence_replay.js build/host/host_service large light grouped
+node js/test/cadence_replay.js build/host/host_service large light effects
+```
+
+Each scene has 37 gauge effects and 27 synthetic twelve-slot labels with
+a shared atlas. The client changes glyphs ten times per second and all
+label colours twice in seven seconds. The mesh versions assert exactly 27
+geometry uploads including startup. Four runs per row and version
+alternated service order, with 840 map changes offered per case.
+
+| Map and 27 separate mesh views | 1.9.21 | 1.9.22 |
+|---|---:|---:|
+| Stripe updates sent | 836 | 837 |
+| Stripe upload, total KiB | 84,952 | 48,606 |
+| Stripe, longest client interval | 83.79 ms | 76.51 ms |
+| Stripe, client intervals over 33.33 ms | 3 | 6 |
+| Grid updates sent | 626 | 630 |
+| Grid upload, total KiB | 162,496 | 162,326 |
+| Grid, longest client interval | 57.27 ms | 49.34 ms |
+| Grid, client intervals over 33.33 ms | 5 | 4 |
+
+The stripe used 42.9% fewer bytes per sent update with zero budget holds
+in either version. Timing varied between runs. The full grid still hit
+the cap, with a longest observed map budget wait of 46 ms on 1.9.22.
+The layer status measures this from the first blocked stage attempt until
+the next allowed attempt, including scheduling between checks. It applies
+to the current map layer. Save the status before switching the map away.
+
+The alternative stripe runs on 1.9.22 used three nine-part views (40 total
+layers) or 27 effect labels (64 total). Both sent 840 updates. No style
+layer disappeared and no write was refused across these 24 runs. This
+replay uses the host fake display, synthetic inputs and the normal host
+compiler flags. It measures client timing and renderer work. It cannot
+establish a GPU advantage for either layout or measure what the driver
+sees. Compare on the same car before changing the style.
+
+In a separate CPU test with SSE4.2 enabled, motion packing produced the
+same bytes as 1.9.21 for 48 generated 916 × 602 pictures. Across 16
+alternating batches per version with three threads, median packing time
+went from 0.792 to 0.757 ms for the grid and from 0.737 to 0.702 ms for
+the street pattern. The slowest batches varied, particularly on random
+noise. These are host CPU measurements.
+
 ## Turns and arrival time
 
 With an active route, Maps on cluster can draw the next arrow, distance,

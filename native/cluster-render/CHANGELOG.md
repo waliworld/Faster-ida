@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.9.22
+
+- Keep small changes to hosted maps sharp by sending the changed area before resorting to motion compression. Speed up motion packing on supported CPUs.
+- Reduce repeated work on mesh text and colour updates. Show the longest observed wait for map upload capacity in the video layer status.
+
 ## 1.9.21
 
 Hosted maps with two extra scan lines such as the 916 × 602 iDrive 8.5 window can use temporary motion packing during fast pans. Keep the whole window and restore exact pixels after motion. Fall back to exact uploads when the extra buffer would exceed the memory budget.

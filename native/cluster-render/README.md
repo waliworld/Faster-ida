@@ -248,6 +248,18 @@ within one budget (`src/governor.h`, `kit/upload_pacer.h`):
   write the budget cannot cover (on the HUD: while the cluster's writes
   wait, below) goes as packed 4x4 blocks (with `pan_blocks`), the exact
   picture follows when the budget allows, and only the newest frame waits.
+- **Hosted map updates.** From 1.9.22 a partial exact update to a layer
+  hosted as `map` excludes matching rows and four-byte columns at the
+  edges of each write. The renderer uses the smaller size when deciding
+  whether motion compression is necessary. First and recovery uploads
+  stay whole. Other video still follows `trim_exact_video_rows`.
+- **Map budget wait.** When a visible hosted map has had to wait, its
+  layer status reports `longest map budget wait` in milliseconds. It runs
+  from the first blocked upload attempt until the next allowed attempt,
+  including time between checks even if a newer frame arrives. Hiding
+  the layer ends the interval. The maximum belongs to this layer instance.
+  Phone latency, flush duration and cluster presentation are measured
+  separately where available.
 - **Always packed.** A video layer sent with `always_packed` 1 (optional,
   PROTOCOL.md; only to a service whose hello has `always_packed` 1) writes
   every update as packed 4x4 blocks, never the exact atlas, for about a

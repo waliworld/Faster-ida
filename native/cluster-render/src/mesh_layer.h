@@ -92,13 +92,7 @@ public:
     void place() override;
     Stage stage(int64_t now_ms) override;
     void committed(bool ok, int64_t now_ms) override;
-    bool pending_upload() const
-    {
-        for (const auto &kv : parts_)
-            if (kv.second.upload)
-                return true;
-        return false;
-    }
+    bool pending_upload() const { return pending_upload_; }
     size_t staged_bytes() const override { return staged_; }
     std::string stats() const override;
     int drawable(uint32_t part) const override;
@@ -134,6 +128,7 @@ private:
 
     std::map<uint32_t, Part> parts_;
     int view_ = 0;
+    bool pending_upload_ = false;   // also collected during staging to avoid a second pass over idle parts
     size_t staged_ = 0;   /* geometry bytes this tick */
     std::string refusal_;
     uint64_t uploads_ = 0, upload_bytes_ = 0;

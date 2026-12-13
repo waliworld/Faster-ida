@@ -12,6 +12,9 @@
 
 #if defined(__SSE2__)
 #include <emmintrin.h>
+#if defined(__SSE4_1__)
+#include <smmintrin.h>
+#endif
 #endif
 
 namespace crk {
@@ -303,11 +306,23 @@ void fit_block(const Block &p, uint8_t *out, bool simd)
         b_lo = _mm_unpacklo_epi8(vb, zero);
         b_hi = _mm_unpackhi_epi8(vb, zero);
         const __m128i w77 = _mm_set1_epi16(77), w150 = _mm_set1_epi16(150), w29 = _mm_set1_epi16(29);
-        const __m128i sign_bit = _mm_set1_epi16((short)-32768);
         const __m128i l_lo = _mm_add_epi16(_mm_add_epi16(_mm_mullo_epi16(r_lo, w77), _mm_mullo_epi16(g_lo, w150)),
                                            _mm_mullo_epi16(b_lo, w29));
         const __m128i l_hi = _mm_add_epi16(_mm_add_epi16(_mm_mullo_epi16(r_hi, w77), _mm_mullo_epi16(g_hi, w150)),
                                            _mm_mullo_epi16(b_hi, w29));
+#if defined(__SSE4_1__)
+        // The minimum and its first index in each half. Invert for the
+        // maximum. Prefer the first half on ties, like the scalar fit.
+        auto first_min = [](__m128i a, __m128i b) {
+            const unsigned x = (unsigned)_mm_cvtsi128_si32(_mm_minpos_epu16(a));
+            const unsigned y = (unsigned)_mm_cvtsi128_si32(_mm_minpos_epu16(b));
+            return (x & 65535) <= (y & 65535) ? x >> 16 : (y >> 16) + 8;
+        };
+        const __m128i ones = _mm_set1_epi16(-1);
+        lo = first_min(l_lo, l_hi);
+        hi = first_min(_mm_xor_si128(l_lo, ones), _mm_xor_si128(l_hi, ones));
+#else
+        const __m128i sign_bit = _mm_set1_epi16((short)-32768);
         const __m128i bl_lo = _mm_xor_si128(l_lo, sign_bit);
         const __m128i bl_hi = _mm_xor_si128(l_hi, sign_bit);
         __m128i mn = _mm_min_epi16(bl_lo, bl_hi);
@@ -328,6 +343,7 @@ void fit_block(const Block &p, uint8_t *out, bool simd)
         const uint32_t mx_lo = (uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi16(bl_lo, mx));
         hi = mx_lo ? (__builtin_ctz(mx_lo) >> 1)
                    : 8 + (__builtin_ctz((uint32_t)_mm_movemask_epi8(_mm_cmpeq_epi16(bl_hi, mx))) >> 1);
+#endif
     } else
 #endif
     {

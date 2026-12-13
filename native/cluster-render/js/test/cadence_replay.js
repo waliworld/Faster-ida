@@ -2,7 +2,9 @@
 /* Synthetic command replay on the fake display. Run after building host_service:
  * node js/test/cadence_replay.js build/host/host_service
  * Optional third argument off, standard or large for the iDrive 8.5
- * window under 64 synthetic layers. Append pan for full-field motion. */
+ * window under 64 synthetic layers. Append pan for full-field motion,
+ * or light for the moving stripe. An optional final effects, mesh or
+ * grouped replaces 27 static effects with the synthetic labels. */
 'use strict';
 
 const assert = require('assert');
@@ -17,7 +19,7 @@ const { ClusterRender } = require('../cluster_render_client');
 const seconds = 7;
 const mode = process.argv[3];
 const stress = ['off', 'standard', 'large'].includes(mode);
-const layers = stress ? 64 : 48;
+const textMode = stress && process.argv[5];
 const fw = !stress ? 480 : mode === 'large' ? 916 : 720;
 const fh = !stress ? 240 : mode === 'large' ? 602 : 472;
 const windowRect = stress ? { x: 500, y: 62, w: 916, h: 602 } : { x: 675, y: 180, w: fw, h: fh };
@@ -73,9 +75,11 @@ async function play(bin, mapOn, forceArrangement = false) {
             if (state === 'shown') shown.add(ref);
             else if (shown.delete(ref)) ++losses;
         });
-        const refs = Array.from({ length: layers }, (_, i) =>
+        const refs = Array.from({ length: textMode ? 37 : stress ? 64 : 48 }, (_, i) =>
             theme.effect({ target: 'panel', x: 75 + (i % 8) * 210, y: 40 + Math.floor(i / 8) * (stress ? 75 : 100),
                 w: 205, h: stress ? 70 : 92, z: i, fs: shader }));
+        const labels = textMode && require('./text_scene')(theme, textMode);
+        const layers = refs.length + (labels ? labels.layers : 0);
         let map, ref;
         const atlases = mapOn ? Array.from({ length: 12 }, (_, i) => mapAtlas(i)) : [];
         if (mapOn) {
@@ -86,7 +90,10 @@ async function play(bin, mapOn, forceArrangement = false) {
         }
         await sleep(500);
 
-        if (stress) assert.strictEqual(shown.size, layers);
+        if (stress) {
+            assert.deepStrictEqual(failures, []);
+            assert.strictEqual(shown.size, layers);
+        }
         const gaps = [];
         const start = performance.now();
         let prior = start;
@@ -105,6 +112,7 @@ async function play(bin, mapOn, forceArrangement = false) {
                     theme.set(refs[j], move);
                 }
             }
+            if (labels) labels.update(i);
             theme.sock.uncork();
             if (mapOn && i % 2 === 0)
                 assert(map.frame(ref, atlases[(i / 2) % atlases.length], i + 2));
@@ -123,10 +131,11 @@ async function play(bin, mapOn, forceArrangement = false) {
             assert.deepStrictEqual(failures, []);
             assert.strictEqual(losses, 0);
             assert.strictEqual(shown.size, layers);
+            if (labels) labels.check(text);
             const video = text.split('\n').filter(line => line.includes('superseded'));
             if (mapOn) assert.strictEqual(video.length, 1);
             gaps.sort((a, b) => a - b);
-            console.log(JSON.stringify({ mode, layers, pan: process.argv[4] === 'pan', losses,
+            console.log(JSON.stringify({ mode, layers, textMode, pan: process.argv[4] === 'pan', losses,
                 clientIntervals: gaps.length, clientP99: gaps[Math.ceil(gaps.length * 0.99) - 1],
                 clientMax: gaps[gaps.length - 1], clientLate: gaps.filter(g => g > 1000 / 30).length,
                 video: video[0], loop: snapshot.slice(snapshot.indexOf('host loop passes')).trimEnd() }));

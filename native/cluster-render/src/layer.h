@@ -117,6 +117,7 @@ public:
     /* name follows a shared value (on) and is not staged, or does not any
      * more and goes again with its own value, if it has one. */
     void link(const std::string &name, bool on);
+    bool pending() const { return !pending_.empty(); }
     /* Sends the changed ones to drawable; whether any went. One the shader
      * does not have is the client's mistake: dropped, not retried every
      * tick. */

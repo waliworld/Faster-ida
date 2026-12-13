@@ -197,6 +197,7 @@ void VideoLayer::offer(const uint8_t *atlas, int64_t now_ms)
 
 void VideoLayer::on_screen_again(int64_t now_ms)
 {
+    budget_since_ms_ = -1;
     if (p_.fresh_ms > 0 && front_pending_ && !repeated_ && !source_ && (shown_ms_ >= 0 || wrote_) &&
         picture_ms_ < now_ms) {
         hold_from_ms_ = picture_ms_;
@@ -223,6 +224,7 @@ void VideoLayer::repeat(int64_t now_ms)
 void VideoLayer::to_source()
 {
     source_ = true;
+    budget_since_ms_ = -1;
     /* The newest frame into front_, as attach() finds it. */
     if (!front_pending_ && !planner_.quiet() && !held_n_ && shown_.size() == atlas_bytes_) {
         front_.swap(shown_);
@@ -361,6 +363,7 @@ bool VideoLayer::ready(int64_t now_ms) const
 bool VideoLayer::attach(Graph *g, int64_t now_ms, std::string *err)
 {
     g_ = g;
+    budget_since_ms_ = -1;
     drawn_zoom_ = p_.zoom;
     /* The scene starts from the newest frame: one not yet written, the
      * newest partly written (quiet or held tiles), or what the last scene's
@@ -684,6 +687,8 @@ void VideoLayer::arrange(bool drawn, int32_t order)
     if (!g_)
         return;
     drawn_ = drawn;
+    if (!drawn)
+        budget_since_ms_ = -1;
     show_blocks(blocks_shown_);
     if (atlas_quad_)
         g_->order(atlas_quad_, order);
@@ -742,7 +747,16 @@ Stage VideoLayer::stage(int64_t now_ms)
     if (!(front_pending_ || settle || refine || uncover) || (!clock_.due(now_ms) && !parked_ && !uncover))
         return zoomed ? Stage::Wrote : Stage::Idle;
     const bool paced = pacer_.ready(now_ms);
-    if (!paced && !(force_ && uncover)) {
+    const bool blocked = !paced && !(force_ && uncover);
+    if (budget_since_ms_ >= 0) {
+        if (front_pending_)
+            longest_budget_ms_ = std::max(longest_budget_ms_, now_ms - budget_since_ms_);
+        if (!blocked || !front_pending_)
+            budget_since_ms_ = -1;
+    }
+    if (blocked) {
+        if (front_pending_ && budget_since_ms_ < 0 && params.hosted == "map")
+            budget_since_ms_ = now_ms;
         held_budget_++;
         return zoomed ? Stage::Wrote : Stage::Idle;
     }
@@ -893,10 +907,12 @@ static bool pack_now(const crk::UploadPacer &pacer, size_t raw)
     return pacer.share() ? pacer.contended() : pacer.allowance() < (int64_t)raw;
 }
 
-/* Trim identical rows at the edges of an exact update. This is used only
- * while shown is a valid copy of the display's atlas. */
-static size_t trim_equal_rows(const uint8_t *shown, const uint8_t *front, uint32_t stride,
-                              std::vector<PixelRect> &rects)
+/* Compare against the last successfully written atlas. Keep each write
+ * inside the planner's rectangle so the hidden and quiet tiles stay put.
+ * The planner's x and width are multiples of four, including the last
+ * tile. Keep that alignment for the R8 texture upload. */
+static size_t trim_exact(const uint8_t *shown, const uint8_t *front, uint32_t stride,
+                         std::vector<PixelRect> &rects, bool columns)
 {
     size_t bytes = 0;
     for (PixelRect &r : rects) {
@@ -910,6 +926,29 @@ static size_t trim_equal_rows(const uint8_t *shown, const uint8_t *front, uint32
         }
         while (r.h > 1 && same(r.y + r.h - 1))
             --r.h;
+        if (columns && r.w > 4) {
+            uint32_t left = r.w, right = 0;
+            // Only inspect columns outside the bounds already found.
+            // Dense updates usually stop at the first row.
+            for (uint32_t y = r.y; y < r.y + r.h && (left || right < r.w); ++y) {
+                const size_t off = size_t(y) * stride + r.x;
+                const auto equal = [&](uint32_t x) {
+                    return std::memcmp(shown + off + x, front + off + x, 4) == 0;
+                };
+                uint32_t x = 0;
+                while (x < left && equal(x))
+                    x += 4;
+                left = x;
+                x = r.w;
+                while (x > right && equal(x - 4))
+                    x -= 4;
+                right = x;
+            }
+            if (right > left) {
+                r.x += left;
+                r.w = right - left;
+            }
+        }
         bytes += size_t(r.w) * r.h;
     }
     return bytes;
@@ -974,7 +1013,12 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
     /* Whole: a plan of most tiles, or a buffer a failed write (or a new
      * scene) left unlike shown_. */
     const bool whole = p.whole || buffer_stale_;
-    const size_t raw = whole ? front_.size() : p.bytes;
+    size_t raw = whole ? front_.size() : p.bytes;
+    // A few changed labels can dirty more tiles than a full packed
+    // picture costs. Decide from the exact spans, before choosing packing.
+    const bool hosted_map = !p_.always_packed && params.hosted == "map";
+    if (hosted_map && !whole)
+        raw = trim_exact(shown_.data(), front_.data(), p_.w, p.rects, true);
     if (fresh && !first_ && p_.pan_blocks && !p_.always_packed && raw > blk_bytes &&
         pack_now(pacer_, raw)) {
         planner_.reset();   /* the atlas is not written: no tile of it is left quiet */
@@ -1004,8 +1048,8 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
         staged_.packed = true;
         staged_.raw = staged_.accepted = write_packed(staged_.rects, whole, buffer_stale_, &written);
     } else {
-        if (!whole && p_.trim_exact_rows)
-            staged_.raw = trim_equal_rows(shown_.data(), front_.data(), p_.w, staged_.rects);
+        if (!whole && !hosted_map && p_.trim_exact_rows)
+            staged_.raw = trim_exact(shown_.data(), front_.data(), p_.w, staged_.rects, false);
         staged_.accepted = crk::write_rects(
             front_.data(), p_.w, 1, staged_.rects, &rect_scratch_,
             [this](const uint8_t *px, const PixelRect &r) { return g_->write(atlas_buf_, r.x, r.y, r.w, r.h, px); },
@@ -1214,6 +1258,8 @@ std::string VideoLayer::stats() const
                   (unsigned long long)packed_writes_, (unsigned long long)refines_,
                   (unsigned long long)held_budget_);
     std::string s = b;
+    if (longest_budget_ms_)
+        s += ", longest map budget wait " + std::to_string(longest_budget_ms_) + " ms";
     if (clock_.fps() != p_.fps)
         s += ", at most " + std::to_string(clock_.fps()) + " a second for another client (others_fps)";
     if (!hidden_tiles_)

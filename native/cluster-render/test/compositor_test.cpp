@@ -379,6 +379,77 @@ static void video_basics()
     ok("and shows that frame once its tiles within the threshold settle", v.atlas && v.atlas->px == rounded(b));
 }
 
+// The hosted map uses four-byte-aligned subrectangles within the
+// planner's original disjoint writes. The first and recovery frames
+// still need a whole texture.
+static void hosted_exact_bounds()
+{
+    const uint32_t w = 916, h = 602;
+    VideoParams vp;
+    vp.w = w;
+    vp.h = h;
+    vp.fps = 0;
+    vp.level_bits = 0;
+    vp.dirty_threshold = 0;
+    crk::UploadPacer pacer(1024 * 1024);
+    FakeGraph graph;
+    VideoLayer video(1, 0, 1, pacer, 1, 2, vp, 0);
+    video.params.hosted = "map";
+    video.params.rect = R(500, 62, w, h);
+    std::string err;
+    ok("hosted bounds: attach", video.attach(&graph, 0, &err));
+    video.arrange(true, 0);
+    std::vector<uint8_t> atlas((size_t)w * crk::atlas_height(h), 128);
+    auto update = [&](int64_t at) {
+        // The fake keeps accepted bytes pending across a refused flush.
+        const uint64_t before = graph.flushed_bytes + graph.written;
+        video.offer(atlas.data(), at);
+        if (video.stage(at) != Stage::Wrote)
+            return uint64_t(0);
+        video.committed(graph.flush(at), at);
+        return graph.flushed_bytes + graph.written - before;
+    };
+    auto exact = [&]() {
+        const VideoView v = video_view(&graph);
+        return v.atlas && v.atlas->px == atlas && graph.shown.quads[v.atlas_quad].visible;
+    };
+    ok("hosted bounds: first write exact and whole", update(1) == atlas.size() && exact());
+    atlas[0] = 30;
+    atlas[w * 63 + 3] = 170;
+    atlas.back() = 21;
+    ok("hosted bounds: first column, final chroma byte and four-byte alignment",
+       update(2) == 4 * 64 + 4 && exact());
+    // Staggered marks in alternate tiles. The raw plan costs more than a
+    // packed frame and more than the allowance, the tight spans fit both.
+    for (uint32_t y = 0; y < h; y += 64)
+        for (uint32_t x = ((y / 64) % 2) * 64; x < w; x += 128)
+            atlas[(size_t)(y + 1) * w + x + 1] = 42;
+    ok("hosted bounds: sparse motion stays exact under pressure", update(3) == 75 * 4 && exact());
+    for (uint32_t y = 144; y < 173; ++y)
+        std::fill_n(atlas.data() + (size_t)y * w + 101, 26, 56);
+    pacer.spend(pacer.allowance() + 20000);
+    video.offer(atlas.data(), 4);
+    ok("hosted bounds: map blocked by budget", video.stage(4) == Stage::Idle && video.stage(14) == Stage::Idle);
+    graph.fail_flush = true;
+    update(24);
+    ok("hosted bounds: a newer frame does not reset the budget wait",
+       video.stats().find("longest map budget wait 20 ms") != std::string::npos);
+    ok("hosted bounds: rejected flush leaves original pixels", !exact());
+    graph.fail_flush = false;
+    ok("hosted bounds: full recovery write", update(2000) == atlas.size() && exact());
+
+    bool match = true;
+    uint32_t seed = 98;
+    for (int i = 1; i <= 64; ++i) {
+        for (int n = 0; n < 23; ++n) {
+            seed = seed * 1664525u + 1013904223u;
+            atlas[seed % atlas.size()] ^= 113;
+        }
+        match = update(2000 + i * 200) && exact() && match;
+    }
+    ok("hosted bounds: byte-exact after 64 scattered luma and chroma updates", match);
+}
+
 static void sparse_exact_rows()
 {
     const uint32_t w = 128, h = 128, ah = crk::atlas_height(h);
@@ -2073,16 +2144,17 @@ static void meshes()
     ok("each part drawn as asked", p1 && p2 && parts[p1].look.cull == Cull::Back &&
                                         parts[p1].look.blend == Blend::Alpha && parts[p2].look.cull == Cull::None &&
                                         parts[p2].look.blend == Blend::Add && !parts[p2].look.depth);
-    ok("geometry goes within the budget: one part in the first flush", parts[p1].geometry && !parts[p2].geometry);
+    MeshLayer *m = static_cast<MeshLayer *>(r.comp->layer(1, id));
+    ok("geometry goes within the budget: one part in the first flush",
+       parts[p1].geometry && !parts[p2].geometry && m->pending_upload());
     r.run(400);
-    ok("the other once the budget allows", g->shown.parts[p2].geometry);
+    ok("the other once the budget allows", g->shown.parts[p2].geometry && !m->pending_upload());
     ok("a part's geometry is replaced at most once a second",
        !r.comp->geometry(1, id, 1, fan(3, true), r.now, &err) && err.find("once a second") != std::string::npos);
     r.run(1000);
     ok("and then is", r.comp->geometry(1, id, 1, fan(3, true), r.now, &err));
     r.run(500);
     ok("made again, once", g->shown.parts[p1].geometries == 2 && g->shown.parts[p1].vertices == 5);
-    MeshLayer *m = static_cast<MeshLayer *>(r.comp->layer(1, id));
     m->mesh.projection.ortho = false;
     m->mesh.camera.t[2] = 12;
     m->params.rect = R(10, 20, 300, 200);
@@ -4275,6 +4347,7 @@ int main()
     share_hud();
     video_basics();
     sparse_exact_rows();
+    hosted_exact_bounds();
     packed_motion();
     partial_motion();
     always_packed();

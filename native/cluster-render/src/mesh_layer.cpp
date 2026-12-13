@@ -46,6 +46,7 @@ bool MeshLayer::create(uint32_t number, Part &p)
     }
     p.uniforms.dirty_all();
     p.upload = p.have;
+    pending_upload_ = pending_upload_ || p.upload;
     return true;
 }
 
@@ -144,6 +145,7 @@ bool MeshLayer::set_geometry(uint32_t part, MeshData &&data, int64_t now_ms, std
     p.have = true;
     p.geometry_ms = now_ms;
     p.upload = g_ != nullptr;
+    pending_upload_ = pending_upload_ || p.upload;
     refusal_.clear();
     return true;
 }
@@ -229,6 +231,7 @@ void MeshLayer::detach(bool drop)
         g_->drop_view(view_);
     g_ = nullptr;
     view_ = 0;
+    pending_upload_ = false;
     drawn_ = false;
     staged_ = 0;
 }
@@ -258,6 +261,7 @@ Stage MeshLayer::stage(int64_t now_ms)
     if (!g_ || !drawn_)
         return Stage::Idle;
     bool wrote = false;
+    pending_upload_ = false;
     for (auto &kv : parts_) {
         Part &p = kv.second;
         /* Geometry goes while the budget has room, charged at once;
@@ -275,7 +279,9 @@ Stage MeshLayer::stage(int64_t now_ms)
                 log_error("layer %u: %s", id_, refusal_.c_str());
             }
         }
-        wrote = p.uniforms.stage(g_, p.handle) || wrote;
+        pending_upload_ = pending_upload_ || p.upload;
+        if (p.uniforms.pending())
+            wrote = p.uniforms.stage(g_, p.handle) || wrote;
     }
     return wrote ? Stage::Wrote : Stage::Idle;
 }
@@ -286,7 +292,8 @@ void MeshLayer::committed(bool ok, int64_t)
     if (!ok)
         return;   /* uniforms still dirty: sent again with the next flush */
     for (auto &kv : parts_)
-        kv.second.uniforms.committed();
+        if (kv.second.uniforms.pending())
+            kv.second.uniforms.committed();
 }
 
 std::string MeshLayer::stats() const

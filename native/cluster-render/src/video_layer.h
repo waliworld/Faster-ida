@@ -304,6 +304,9 @@ private:
      * outlives the scene so the next one starts from it. */
     std::vector<uint8_t> front_, shown_, rect_scratch_;
     bool front_pending_ = false;
+    // First blocked stage until the map can be staged again, even if the
+    // phone replaced a pending frame. Exclude time spent off the screen.
+    int64_t budget_since_ms_ = -1, longest_budget_ms_ = 0;
     /* repeated_: front_ waits as a repeat of the picture last staged.
      * front_stale_: a whole write swapped the newest frame into shown_. */
     bool repeated_ = false, front_stale_ = false;

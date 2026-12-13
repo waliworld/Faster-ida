@@ -2296,11 +2296,15 @@ void Server::op_uniform(Client &c, uint32_t ref, Layer *l, const cr::Json &j)
         error(c, op, ref, "no such part");
         return;
     }
-    const std::string name = str(j, "name");
+    const auto value = j.find("v"), key = j.find("name");
+    static const std::string empty;
+    const std::string &name = key == j.end() ? empty : key->second;
+    const std::string &text = value == j.end() ? empty : value->second;
     if (j.count("type")) {
         int type = 0;
-        std::vector<float> v;
-        if (!choice(j, "type", {"float", "vec2", "vec3", "vec4", "mat4"}, &type, &err)) {
+        auto &v = uniform_scratch_;
+        static const std::vector<std::string> choices = {"float", "vec2", "vec3", "vec4", "mat4"};
+        if (!choice(j, "type", choices, &type, &err)) {
             error(c, op, ref, err);
             return;
         }
@@ -2308,7 +2312,7 @@ void Server::op_uniform(Client &c, uint32_t ref, Layer *l, const cr::Json &j)
                                             UniformType::Vec4, UniformType::Mat4};
         const UniformType t = types[type];
         const uint32_t width = uniform_width(t);
-        if (name.empty() || name.size() > 64 || !numbers(str(j, "v"), 1024, &v) || v.size() % width) {
+        if (name.empty() || name.size() > 64 || !numbers(text, 1024, &v) || v.size() % width) {
             error(c, op, ref, "a uniform needs a name and 1 to 1024 finite numbers in v, whole elements of its type");
             return;
         }
@@ -2323,7 +2327,6 @@ void Server::op_uniform(Client &c, uint32_t ref, Layer *l, const cr::Json &j)
     }
     float vals[4];
     int n = 0;
-    const std::string text = str(j, "v");
     const char *p = text.c_str();
     char *end = nullptr;
     bool finite = true;
